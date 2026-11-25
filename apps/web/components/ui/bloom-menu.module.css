@@ -1,5 +1,6 @@
 .layer { position: fixed; z-index: var(--z-shell-popover); pointer-events: none; color-scheme: light; }
 .surface { background: var(--catalog-paper); box-shadow: none !important; }
+.layer[data-open="false"][data-closing-focus="true"] .surface { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .surface::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--catalog-border); border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) ease-out; }
 .layer[data-expanded="true"] .surface::after { opacity: 1; }
 .layer [role="button"] { border-radius: inherit; }
@@ -13,6 +14,13 @@
 .item:disabled { opacity: .5; cursor: default; }
 .caption { padding: 6px 10px; font-size: 12px; color: var(--catalog-muted); }
 .rule { height: 1px; margin: 4px 0; background: var(--catalog-border); }
+
+/* The portal exists only during interaction. Isolate the two fading surfaces
+   so their animated blur can be composited without repainting the reader. */
+@media (prefers-reduced-motion: no-preference) {
+  .layer { isolation: isolate; will-change: transform; }
+  .layer :is([role="menu"], [role="button"]) { will-change: opacity, filter; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .layer .surface { transform: none !important; }

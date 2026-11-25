@@ -64,8 +64,8 @@ export default function StudentLessonScreen({ lessonId }: { lessonId: string }) 
     const onPop = () => {
       if (historyReturnId() === lessonId) rememberTitle(lessonId, 'return', heading.current);
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
   }, [lessonId, ready]);
 
   return (

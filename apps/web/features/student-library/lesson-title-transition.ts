@@ -11,7 +11,13 @@ type TitleOrigin = {
 let origin: TitleOrigin | undefined;
 let returningId: string | undefined;
 let openingId: string | undefined;
-let catalogPosition: { id: string; url: string; scrollY: number } | undefined;
+type CatalogPosition = { id: string; url: string; scrollY: number };
+let catalogPosition: CatalogPosition | undefined;
+
+function entryPosition(): CatalogPosition | undefined {
+  const saved = history.state?.continuumLessonReturn;
+  if (saved?.url === location.pathname + location.search && typeof saved.id === 'string' && Number.isFinite(saved.scrollY)) return saved;
+}
 
 export function rememberTitle(id: string, direction: TitleOrigin['direction'], title: HTMLElement | null) {
   origin = undefined;
@@ -19,6 +25,7 @@ export function rememberTitle(id: string, direction: TitleOrigin['direction'], t
   returningId = direction === 'return' ? id : undefined;
   if (direction === 'open') {
     catalogPosition = { id, url: location.pathname + location.search, scrollY: window.scrollY };
+    history.replaceState({ ...history.state, continuumLessonReturn: catalogPosition }, '');
   }
   if (!title || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const { left, top, bottom } = title.getBoundingClientRect();
@@ -26,25 +33,31 @@ export function rememberTitle(id: string, direction: TitleOrigin['direction'], t
   origin = { id, direction, x: left, y: top, fontSize: parseFloat(getComputedStyle(title).fontSize), time: performance.now() };
 }
 
-export function pendingReturnId() { return returningId; }
+export function pendingReturnId() { return returningId ?? entryPosition()?.id; }
 
 export function historyReturnId() {
   return catalogPosition?.url === location.pathname + location.search ? catalogPosition.id : undefined;
 }
 
 export function restoreCatalogPosition(id: string, link: HTMLElement) {
-  const previous = catalogPosition;
+  const previous = entryPosition() ?? catalogPosition;
   catalogPosition = undefined;
   returningId = undefined;
   if (previous?.id === id) window.scrollTo({ top: previous.scrollY, behavior: 'instant' });
   const bounds = link.getBoundingClientRect();
-  if (!previous || bounds.bottom <= 0 || bounds.top >= innerHeight) link.scrollIntoView?.({ block: 'center' });
+  if (previous?.id !== id || bounds.bottom <= 0 || bounds.top >= innerHeight) link.scrollIntoView?.({ block: 'center' });
   link.focus({ preventScroll: true });
 }
 
 export function animateTitle(id: string, direction: TitleOrigin['direction'], title: HTMLElement | null) {
   if (direction === 'open' && openingId === id) {
     openingId = undefined;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused !== document.documentElement && focused !== title) {
+      // The reader may already be using a navigation control while the lesson loads.
+      origin = undefined;
+      return;
+    }
     title?.focus({ preventScroll: true });
   }
   const from = origin;

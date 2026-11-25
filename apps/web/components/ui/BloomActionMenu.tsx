@@ -46,6 +46,7 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hoverReady, setHoverReady] = useState(false);
+  const [closingFocus, setClosingFocus] = useState(false);
   const lastFirst = useRef(false);
   const search = useRef({ text: "", time: 0 });
   const enabled = () => Array.from(layer.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
@@ -54,6 +55,7 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
   function show(last = false) {
     if (!trigger.current || button.disabled || button["aria-disabled"] === true) return;
     setHoverReady(false);
+    setClosingFocus(false);
     lastFirst.current = last;
     setPlacement(locate(trigger.current, width, height, align));
     setOpen(true);
@@ -63,6 +65,8 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
     setOpen(false);
     setHoverReady(false);
     if (restore) trigger.current?.focus({ preventScroll: true });
+    setClosingFocus(restore && Boolean(trigger.current?.matches(':focus-visible')));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlacement(null);
   }
 
   useLayoutEffect(() => {
@@ -137,6 +141,7 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
   return <>
     <button type="button" {...button} ref={trigger} aria-haspopup="menu" aria-expanded={open}
       data-state={open ? "open" : "closed"} style={mounted ? { ...button.style, opacity: 0 } : button.style}
+      onBlur={event => { setClosingFocus(false); button.onBlur?.(event); }}
       onClick={event => {
         button.onClick?.(event);
         if (!event.defaultPrevented) { if (open) close(true); else show(); }
@@ -148,7 +153,7 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
         }
       }}>{children}</button>
     {placement && createPortal(
-      <div ref={layer} className={styles.layer} data-open={open} data-expanded={expanded} data-hover-ready={hoverReady} data-direction={placement.direction} data-anchor={placement.anchor}
+      <div ref={layer} className={styles.layer} data-open={open} data-closing-focus={closingFocus} data-expanded={expanded} data-hover-ready={hoverReady} data-direction={placement.direction} data-anchor={placement.anchor}
         onKeyDown={navigate} style={{ left: placement.left, top: placement.top,
           "--button-width": placement.buttonSize.width + "px", "--button-height": placement.buttonSize.height + "px",
           "--menu-radius": menuRadius + "px", "--menu-width": placement.width + "px", "--menu-height-limit": placement.maxHeight + "px" } as CSSProperties}>
