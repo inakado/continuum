@@ -11,8 +11,10 @@
 .textAction:hover { text-decoration: underline; text-underline-offset: 3px; }
 .controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
 .views { display: flex; align-items: center; gap: 3px; }
-.views button { min-height: 36px; padding: 9px 14px; border: 0; border-radius: var(--catalog-control-radius); background: transparent; color: #353b49; font: inherit; font-size: 13px; cursor: pointer; }
-.views button[aria-current] { background: var(--catalog-selected); color: var(--catalog-accent); font-weight: 600; }
+.views button { position: relative; min-height: 36px; padding: 9px 14px; border: 0; border-radius: var(--catalog-control-radius); background: transparent; color: #353b49; font: inherit; font-size: 13px; cursor: pointer; }
+.viewIndicator { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: var(--catalog-selected); }
+.viewLabel { position: relative; }
+.views button[aria-current] { color: var(--catalog-accent); font-weight: 600; }
 .views button:hover { background: var(--catalog-hover); }
 .classFilter { display: flex; align-items: center; gap: 12px; color: var(--catalog-muted); font-size: 13px; min-width: 0; }
 .report .classFilter select, .report .toolbar select, .report .comparisonSelect select { min-height: 36px; height: 36px; width: auto; max-width: 100%; padding-top: 7px; padding-bottom: 7px; font-size: 13px; }

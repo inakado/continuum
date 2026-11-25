@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { LayoutGroup, MotionConfig, motion } from 'framer-motion';
 import type { AssessmentStatistics } from '@continuum/shared';
 import WorksShell from '@/features/teacher-works/WorksShell';
 import WorkSelect from '@/features/teacher-works/WorkSelect';
@@ -18,6 +19,7 @@ import styles from './teacher-statistics.module.css';
 const views = [{ id: 'tasks', label: 'По заданиям' }, { id: 'students', label: 'По ученикам' }, { id: 'classes', label: 'Сравнение классов' }] as const;
 export function StatisticsReportView({ data }: { data: AssessmentStatistics }) {
   const context = useStatisticsFilters();
+  const indicatorGroup = useId();
   const classId = data.classes.some((group) => group.id === context.classId) ? context.classId : '';
   const task = data.tasks.find((task) => task.id === context.taskId);
   const filters = { ...context, classId, taskId: task?.id ?? '', score: task && context.score <= task.maxPoints ? context.score : -1 };
@@ -38,9 +40,12 @@ export function StatisticsReportView({ data }: { data: AssessmentStatistics }) {
     <Link href={filters.listHref} className={styles.breadcrumb}>← Статистика работ</Link>
     <div className={styles.heading}><div><h1>{data.title}</h1><p>Версия {data.versionNumber} · Заданий: {data.tasks.length} · Учеников: {scope.summary.studentCount}<span> · Итог готов у {scope.summary.finalCount} из {scope.summary.studentCount}</span></p></div><Link href={`/teacher/works/assignments/${data.versionId}${classId ? `?class=${classId}` : ''}`} className={styles.textAction}>Выполнение работы →</Link></div>
     <div className={styles.controls}>
-      <nav ref={navigation} aria-label="Представление статистики" className={styles.views}>{views.map((view) => <button key={view.id} aria-current={filters.view === view.id ? 'page' : undefined} onClick={() => {
+      <MotionConfig reducedMotion="user"><LayoutGroup id={indicatorGroup}><nav ref={navigation} aria-label="Представление статистики" className={styles.views}>{views.map((view) => <button key={view.id} aria-current={filters.view === view.id ? 'page' : undefined} onClick={() => {
         if (filters.view !== view.id) filters.update({ view: view.id, score: '', result: '', page: '1', ...(view.id === 'classes' && !task ? { task: data.tasks[0]?.id } : {}) });
-      }}>{view.label}</button>)}</nav>
+      }}>
+        {filters.view === view.id && <motion.span aria-hidden="true" className={styles.viewIndicator} layoutId="current-view" transition={{ duration: 0.16, ease: 'easeOut' }} />}
+        <span className={styles.viewLabel}>{view.label}</span>
+      </button>)}</nav></LayoutGroup></MotionConfig>
       <label className={styles.classFilter}>Класс<WorkSelect aria-label="Класс" value={classId} onChange={(event) => filters.update({ class: event.target.value, page: '1' })}><option value="">Все назначенные классы</option>{data.classes.map((group) => <option key={group.id} value={group.id}>{group.title} · {group.academicYear}–{group.academicYear + 1}</option>)}</WorkSelect></label>
     </div>
     <section ref={body} tabIndex={-1} aria-label={views.find((view) => view.id === filters.view)?.label}>

@@ -1,4 +1,4 @@
-.page { min-height: 100vh; background: var(--catalog-paper); color: var(--catalog-ink); }
+.page { overflow-x: clip; min-height: 100vh; background: var(--catalog-paper); color: var(--catalog-ink); }
 .gradeNav { display: flex; align-items: stretch; height: 71px; padding: 0 48px; gap: 43px; border-bottom: 1px solid var(--catalog-border); background: var(--catalog-paper); }
 .gradeNav button { position: relative; padding: 2px 2px 0; border: 0; background: transparent; color: var(--catalog-ink); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
 .gradeNav button:hover, .gradeNav .activeGrade { color: var(--catalog-accent); }
