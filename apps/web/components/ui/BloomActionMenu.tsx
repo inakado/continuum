@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSP
 import { createPortal } from "react-dom";
 import styles from "./bloom-menu.module.css";
 
+const menuRadius = 8;
+
 type Action = { label: string; icon?: ReactNode; href?: string; run?: () => void; disabled?: boolean; danger?: boolean; divider?: boolean };
 type Props = {
   button: ButtonHTMLAttributes<HTMLButtonElement>;
@@ -149,9 +151,9 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
       <div ref={layer} className={styles.layer} data-open={open} data-expanded={expanded} data-hover-ready={hoverReady} data-direction={placement.direction} data-anchor={placement.anchor}
         onKeyDown={navigate} style={{ left: placement.left, top: placement.top,
           "--button-width": placement.buttonSize.width + "px", "--button-height": placement.buttonSize.height + "px",
-          "--menu-width": placement.width + "px", "--menu-height-limit": placement.maxHeight + "px" } as CSSProperties}>
+          "--menu-radius": menuRadius + "px", "--menu-width": placement.width + "px", "--menu-height-limit": placement.maxHeight + "px" } as CSSProperties}>
         <Menu.Root open={expanded} direction={placement.direction} anchor={placement.anchor} closeOnEscape={false} closeOnClickOutside={false}>
-          <Menu.Container buttonSize={placement.buttonSize} menuWidth={placement.width} buttonRadius={placement.radius} menuRadius={5} className={styles.surface}>
+          <Menu.Container buttonSize={placement.buttonSize} menuWidth={placement.width} buttonRadius={placement.radius} menuRadius={menuRadius} className={styles.surface}>
             <div inert aria-hidden="true"><Menu.Trigger className={button.className} style={{ color: placement.color,
               font: placement.font, gap: placement.gap, padding: placement.padding, border: placement.border }}>
               {children}
