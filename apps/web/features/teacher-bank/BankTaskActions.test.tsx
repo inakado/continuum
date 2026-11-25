@@ -60,3 +60,17 @@ it('не закрывает диалог и не дублирует запрос
   pending.resolve(receipt);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
+
+it('открывает меню с клавиатуры, меняет выбранное действие и возвращает фокус по Escape', async () => {
+  setup();
+  const user = userEvent.setup();
+  const trigger = screen.getByRole('button', { name: 'Действия с заданием' });
+  trigger.focus();
+  await user.keyboard('{ArrowUp}');
+  expect(screen.getByRole('menuitem', { name: 'Удалить из банка' })).toHaveFocus();
+  await user.keyboard('{Home}');
+  expect(screen.getByRole('menuitem', { name: 'Исправить задачу' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});

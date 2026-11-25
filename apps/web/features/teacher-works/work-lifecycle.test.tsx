@@ -52,8 +52,8 @@ it('filters archives without a new navigation tab and restores through the same 
 it('never offers deletion for an assigned work but keeps archiving and copying', async () => {
   vi.mocked(teacherWorksApi.list).mockResolvedValue([{ ...work, canDelete: false, hasAssignments: true }]);
   setup(); const user = userEvent.setup(); await user.click(await screen.findByRole('button', { name: 'Действия с работой: МКТ' }));
-  expect(screen.getByRole('menuitem', { name: 'В архив' })).toBeVisible();
-  expect(screen.getByRole('menuitem', { name: 'Создать копию' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'В архив' })).toBeVisible());
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Создать копию' })).toBeVisible());
   expect(screen.queryByRole('menuitem', { name: 'Удалить черновик' })).not.toBeInTheDocument();
 });
 it('repeats the same archive transition after an uncertain network result', async () => {
@@ -106,7 +106,7 @@ it('opens row actions without locking body scroll and returns keyboard focus on 
   setup(); const user = userEvent.setup();
   const trigger = await screen.findByRole('button', { name: 'Действия с работой: МКТ' });
   await user.click(trigger);
-  expect(screen.getByRole('menuitem', { name: 'Создать копию' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Создать копию' })).toBeVisible());
   expect(document.body).not.toHaveAttribute('data-scroll-locked');
   expect(document.body.style.pointerEvents).not.toBe('none');
   await user.keyboard('{Escape}');
