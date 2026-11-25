@@ -21,7 +21,7 @@
 .positions h3 { margin: 0 0 16px; font-size: 16px; }
 .positionList, .graphPositions { display: grid; gap: 12px; }
 .positionRow { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--catalog-border); }
-.positionRow img { margin-top: 0; }
+.positionRow img, .positionRow button:has(> img) { margin-top: 0; }
 @container (min-width: 580px) { .graphPositions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } }
 .options > div { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--catalog-border); }
 .optionNumber { color: var(--catalog-muted); font-size: 14px; padding-top: 2px; }

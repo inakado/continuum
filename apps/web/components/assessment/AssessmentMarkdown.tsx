@@ -86,7 +86,9 @@ function LiveAssessmentFormula({ value, display, punctuation = '' }: FormulaProp
   // MathJax owns these children; React must not reconcile replaced text nodes.
   return <span className={display ? styles.displayMath : styles.inlineMath} ref={slot} />;
 }
-function renderNodes(nodes: AssessmentMarkdownNode[], images: Record<string, string>, prefix = 'n'): React.ReactNode[] {
+type EnlargeImage = (image: HTMLImageElement) => void;
+
+function renderNodes(nodes: AssessmentMarkdownNode[], images: Record<string, string>, prefix = 'n', onEnlarge?: EnlargeImage): React.ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${prefix}-${index}`;
     if (node.kind === 'text') {
@@ -100,15 +102,15 @@ function renderNodes(nodes: AssessmentMarkdownNode[], images: Record<string, str
     }
     if (node.kind === 'image') {
       const src = imageUrl(images[node.src] ?? '');
-      return src ? <AssessmentImage key={`${key}-${src}`} src={src} alt={node.alt} /> : <span key={key} role="alert">Рисунок недоступен: {node.alt}</span>;
+      return src ? <AssessmentImage key={`${key}-${src}`} src={src} alt={node.alt} onEnlarge={onEnlarge} /> : <span key={key} role="alert">Рисунок недоступен: {node.alt}</span>;
     }
     if (node.kind === 'link') return <a key={key} href={node.href} target="_blank" rel="noopener noreferrer">{renderNodes(node.children, images, key)}</a>;
-    const content = createElement(node.tag, { key, style: node.align ? { textAlign: node.align } : undefined }, ...(node.tag === 'br' ? [] : renderNodes(node.children, images, key)));
+    const content = createElement(node.tag, { key, style: node.align ? { textAlign: node.align } : undefined }, ...(node.tag === 'br' ? [] : renderNodes(node.children, images, key, onEnlarge)));
     return node.tag === 'table' ? <div key={key} className={styles.tableScroll} tabIndex={0} role="region" aria-label="Таблица данных">{content}</div> : content;
   });
 }
-const AssessmentMarkdown = memo(function AssessmentMarkdown({ text, images }: { text: string; images: Record<string, string> }) {
-  try { return <div className={styles.markdown}>{renderNodes(parseAssessmentMarkdown(text), images)}</div>; }
+const AssessmentMarkdown = memo(function AssessmentMarkdown({ text, images, onEnlarge }: { text: string; images: Record<string, string>; onEnlarge?: EnlargeImage }) {
+  try { return <div className={styles.markdown}>{renderNodes(parseAssessmentMarkdown(text), images, 'n', onEnlarge)}</div>; }
   catch { return <p role="alert">Не удалось отобразить текст задания.</p>; }
 });
 export default AssessmentMarkdown;

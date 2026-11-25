@@ -64,13 +64,10 @@ it('reveals the answer and original metadata from one row, switches and collapse
   const user = userEvent.setup(); setup();
   const answer = screen.getByRole('button', { name: 'Ответ' });
   const metadata = screen.getByRole('button', { name: 'Метаданные' });
-  const scroll = vi.fn();
-  screen.getByRole('region', { name: 'Ответ и информация о задаче' }).scrollIntoView = scroll;
   expect(answer).toHaveAttribute('aria-expanded', 'false');
   expect(metadata).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Ответ' })).not.toBeInTheDocument();
   await user.click(answer);
-  expect(scroll).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('region', { name: 'Ответ' })).toHaveTextContent('Допустимая погрешность: 0');
   await user.tab();
   expect(metadata).toHaveFocus();
@@ -78,12 +75,10 @@ it('reveals the answer and original metadata from one row, switches and collapse
   expect(answer).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Ответ' })).not.toBeInTheDocument();
   const info = screen.getByRole('region', { name: 'Метаданные' });
-  expect(scroll).toHaveBeenCalledTimes(2);
   expect(info).toHaveAttribute('id', metadata.getAttribute('aria-controls'));
   expect(info).toHaveTextContent('Школково');
   expect(info).toHaveTextContent('Дата загрузки13.11.2026');
   await user.keyboard(' ');
   expect(metadata).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Метаданные' })).not.toBeInTheDocument();
-  expect(scroll).toHaveBeenCalledTimes(2);
 });

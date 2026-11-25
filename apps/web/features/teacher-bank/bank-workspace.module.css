@@ -10,6 +10,11 @@
 .collectionHeading h1 { margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
 .collectionActions { display: flex; gap: 8px; margin-top: 10px; }
 .collectionActions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 7px 10px; border: 1px solid var(--catalog-control-border); border-radius: 4px; background: white; color: var(--catalog-accent); font-size: 12px; }
+.collectionActions .exportButton { display: inline-grid; }
+.exportButton > span { grid-area: 1 / 1; }
+.exportMeasure { visibility: hidden; }
+.collectionActions .exportButton:active:not(:disabled), .collectionActions .exportButton[aria-busy="true"] { background: var(--catalog-selected); }
+.collectionActions .exportButton[aria-busy="true"] { cursor: progress; }
 .collectionActions .uploadButton { background: var(--catalog-accent); border-color: var(--catalog-accent); color: white; }
 .importing { height: auto; min-height: 100dvh; }
 .importPage { width: calc(100% - 64px); max-width: 1600px; margin: 0 auto; padding: 24px 0 40px; }
@@ -67,17 +72,33 @@
 .readerBody > article { max-width: 820px; margin: 0 auto; }
 .readerBody > article > label { display: none; }
 .readerBody img { max-height: min(38dvh, 320px); }
-.taskDetails { margin-top: 12px; scroll-margin-top: 8px; }
+.taskDetails { margin-top: 12px; }
 .detailActions { display: flex; gap: 24px; }
 .detailActions button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--catalog-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .detailActions button[aria-expanded="true"] svg { transform: rotate(180deg); }
-.detailPanel { padding: 8px 0 12px; }
+.detailPanel { display: grid; grid-template-rows: 0fr; }
+.detailPanel[data-open="true"] { grid-template-rows: 1fr; }
+.detailClip { min-height: 0; overflow: hidden; }
+.detailContent { padding: 8px 0 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .detailPanel { transition: grid-template-rows var(--motion-fast) ease-out; }
+}
 .detailPanel dl { margin: 0; font-size: 13px; line-height: 1.5; }
 .detailPanel dl > div { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 1fr); gap: 18px; padding: 7px 0; }
 .detailPanel dt { color: var(--catalog-muted); }
 .detailPanel dd { margin: 0; overflow-wrap: anywhere; }
 .readerEmpty { margin: auto; padding: 32px; text-align: center; color: var(--catalog-muted); font-size: 14px; }
 .readerEmpty h2 { font-size: 20px; }
+.loadingState { margin: 0; padding: 16px 8px; color: var(--catalog-muted); font-size: 13px; }
+.loadingState::after {
+  content: ""; display: block; height: 54px; max-width: 38rem; margin-top: 12px;
+  background: linear-gradient(var(--catalog-hover), var(--catalog-hover)) left top / 78% 9px,
+    linear-gradient(var(--catalog-hover), var(--catalog-hover)) left center / 93% 9px,
+    linear-gradient(var(--catalog-hover), var(--catalog-hover)) left bottom / 55% 9px;
+  background-repeat: no-repeat;
+  animation: showLoadingLines 0s 220ms backwards;
+}
+@keyframes showLoadingLines { from { visibility: hidden; } to { visibility: visible; } }
 .message { padding: 20px 8px; font-size: 13px; color: var(--catalog-muted); }
 .message h2 { font-size: 17px; }
 .message button, .pagination button { padding: 8px 10px; border: 1px solid var(--catalog-control-border); border-radius: 4px; background: white; color: var(--catalog-accent); font-size: 12px; }

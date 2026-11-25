@@ -13,16 +13,38 @@ it('names the answer by its actual content and omits it when the task has no ans
   expect(screen.getByRole('button', { name: 'Метаданные' })).toBeVisible();
 });
 
-it.each([false, true])('scrolls to opened details and respects reduced motion: %s', async reducedMotion => {
+it('opens in place and keeps the closed panel inert for the exit transition', async () => {
   const user = userEvent.setup();
-  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  vi.spyOn(window, 'matchMedia').mockReturnValue({ ...preference, matches: reducedMotion });
   render(<BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} hasSolution={false} />);
-  const scroll = vi.fn();
-  screen.getByRole('region', { name: 'Ответ и информация о задаче' }).scrollIntoView = scroll;
-  expect(scroll).not.toHaveBeenCalled();
-  await user.click(screen.getByRole('button', { name: 'Метаданные' }));
-  expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: reducedMotion ? 'instant' : 'smooth' });
-  await user.click(screen.getByRole('button', { name: 'Метаданные' }));
-  expect(scroll).toHaveBeenCalledTimes(1);
+  const section = screen.getByRole('region', { name: 'Ответ и информация о задаче' });
+  section.scrollIntoView = vi.fn();
+  const trigger = screen.getByRole('button', { name: 'Метаданные' });
+  expect(screen.queryByText('Источник')).not.toBeInTheDocument();
+  await user.click(trigger);
+  const panel = screen.getByRole('region', { name: 'Метаданные' });
+  expect(panel).toHaveTextContent('Источник');
+  await user.keyboard('{Enter}');
+  expect(panel).toHaveAttribute('inert');
+  expect(panel).toHaveAttribute('aria-hidden', 'true');
+  expect(trigger).toHaveFocus();
+  expect(section.scrollIntoView).not.toHaveBeenCalled();
+});
+
+it.each([
+  { controlsBottom: 500, contentHeight: 400, expected: 0 },
+  { controlsBottom: 793, contentHeight: 400, expected: 124 },
+  { controlsBottom: 793, contentHeight: 48, expected: 28 },
+])('reveals only the clipped beginning inside the reader ($controlsBottom, $contentHeight)', async ({ controlsBottom, contentHeight, expected }) => {
+  const user = userEvent.setup();
+  const { container } = render(<div data-bank-reader><BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} hasSolution={false} /></div>);
+  const reader = container.firstElementChild as HTMLElement;
+  const trigger = screen.getByRole('button', { name: 'Метаданные' });
+  const controls = trigger.parentElement;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const bottom = this === reader ? 813 : this === controls ? controlsBottom - reader.scrollTop : contentHeight;
+    return new DOMRect(0, 0, 320, bottom);
+  });
+  await user.click(trigger);
+  expect(reader.scrollTop).toBe(expected);
+  expect(trigger).toHaveFocus();
 });

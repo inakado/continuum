@@ -88,3 +88,26 @@ it.each(tasks)('shows the task type and grading policy in existing metadata', (t
   expect(screen.queryByText('Источник и сведения')).not.toBeInTheDocument();
   expect(screen.queryByText(policy)).not.toBeInTheDocument();
 });
+
+it('enlarges only standalone figures in visible teacher preview content', () => {
+  const image = (label: string) => `![${label}](images/graph.png)`;
+  const task: AssessmentPackageTask = { ...base, type: 'matching',
+    rows: [{ id: 'a', content: image('График А') }, { id: 'b', content: image('График Б') }],
+    options: [{ id: 'one', content: image('Вариант') }, { id: 'two', content: 'Второй' }],
+    grading: { matches: { a: 'one', b: 'two' } },
+  };
+  const data = { id: 'task', version: 1, task, images: { 'images/graph.png': '/teacher/assessment-bank/tasks/task/images/graph.png?version=1' },
+    statement: `[${image('Ссылка')}](https://example.org/source)`, solution: image('Разбор') };
+  const view = render(<BankTaskPreview compact zoomFigures data={data} />);
+  for (const label of ['График А', 'График Б', 'Вариант']) {
+    expect(screen.getByRole('button', { name: `Увеличить рисунок: ${label}` })).toBeVisible();
+  }
+  expect(screen.getByRole('link', { name: 'Ссылка' }).querySelector('button')).toBeNull();
+  const answer = screen.getByText('Ответ и проверка').parentElement!;
+  expect(within(answer).getByText('Ответ и проверка')).toBeVisible();
+  expect(within(answer).getByRole('img', { hidden: true })).not.toBeVisible();
+  fireEvent.click(screen.getByText('Ответ и проверка'));
+  expect(within(answer).getByRole('button', { name: 'Увеличить рисунок: Разбор' })).toBeVisible();
+  view.rerender(<BankTaskPreview compact data={data} />);
+  expect(screen.queryByRole('button', { name: /Увеличить рисунок/ })).not.toBeInTheDocument();
+});
