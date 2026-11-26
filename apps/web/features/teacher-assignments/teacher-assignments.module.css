@@ -43,9 +43,11 @@
 .testFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 12px; }
 .filterLabel { font-size: 13px; color: var(--catalog-muted); }
 .statusOptions { display: flex; flex-wrap: wrap; gap: 4px; }
-.statusFilter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.statusFilter:hover { background: var(--catalog-hover); }
-.statusFilter[aria-pressed="true"] { border-color: var(--catalog-accent); background: var(--catalog-selected); color: var(--catalog-accent); }
+.statusFilter { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.statusFilter:hover:not([aria-pressed="true"]) { background: var(--catalog-hover); }
+.statusFilter[aria-pressed="true"] { color: var(--catalog-accent); }
+.statusIndicator { position: absolute; inset: -1px; border: 1px solid var(--catalog-accent); border-radius: inherit; background: var(--catalog-selected); pointer-events: none; }
+.statusFilter > :not(.statusIndicator) { position: relative; z-index: 1; }
 .statusFilter[data-status="in_progress"] > svg { color: var(--catalog-accent); }
 .statusFilter[data-status="completed"] > svg { color: var(--catalog-success); }
 .statusFilter[data-status="not_started"] > svg { color: var(--catalog-muted); }
