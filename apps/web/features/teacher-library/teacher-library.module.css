@@ -5,6 +5,7 @@
 }
 
 .gradeNav {
+  composes: surface from "../../components/ui/scrollbar.module.css";
   display: flex;
   align-items: center;
   padding: 0 48px;

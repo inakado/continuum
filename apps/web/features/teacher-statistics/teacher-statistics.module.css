@@ -30,7 +30,7 @@
 .report .toolbar > :first-child > button { width: 34px; height: 34px; flex-basis: 34px; }
 .report .toolbarRight select { max-width: 220px; }
 .report .toolbar:not(.studentToolbar) .toolbarRight select { border-color: transparent; }
-.tableScroll { overflow: auto; max-width: 100%; max-height: min(70vh, 760px); border: 1px solid #dfe3e7; border-radius: var(--catalog-control-radius); }
+.tableScroll { composes: surface from "../../components/ui/scrollbar.module.css"; overflow: auto; max-width: 100%; max-height: min(70vh, 760px); border: 1px solid #dfe3e7; border-radius: var(--catalog-control-radius); }
 .tableScroll:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .scoreTable { min-width: var(--score-table-min-width); width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .numberColumn { width: 40px; }

@@ -1,13 +1,13 @@
 :global(body):has(.chrome) { overflow-x: clip; }
 .chrome { container-type: scroll-state; position: sticky; top: 0; z-index: 20; background: var(--catalog-paper); color: var(--catalog-ink); }
-.nav { position: relative; display: flex; --nav-height: 64px; gap: 40px; min-height: var(--nav-height); padding: 0 48px; border-bottom: 1px solid var(--catalog-border); overflow-x: auto; }
+.nav { composes: surface from "../../components/ui/scrollbar.module.css"; position: relative; display: flex; --nav-height: 64px; gap: 40px; min-height: var(--nav-height); padding: 0 48px; border-bottom: 1px solid var(--catalog-border); overflow-x: auto; }
 .nav {
   /* The paper covers travel with the links; the edge hints stay in the viewport. */
   background:
     linear-gradient(to right, var(--catalog-paper) 8px, transparent) left / 18px 100% local no-repeat,
     linear-gradient(to left, var(--catalog-paper) 8px, transparent) right / 18px 100% local no-repeat,
-    linear-gradient(to right, rgb(32 38 51 / 12%), transparent) left / 8px 100% scroll no-repeat,
-    linear-gradient(to left, rgb(32 38 51 / 12%), transparent) right / 8px 100% scroll no-repeat,
+    linear-gradient(to right, rgb(32 38 51 / 12%), transparent) left / 12px 100% scroll no-repeat,
+    linear-gradient(to left, rgb(32 38 51 / 12%), transparent) right / 12px 100% scroll no-repeat,
     var(--catalog-paper);
 }
 @container scroll-state(stuck: top) {

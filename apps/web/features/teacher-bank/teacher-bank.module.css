@@ -77,7 +77,7 @@
 .taskActionsTrigger:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .taskActionsTrigger:disabled { opacity: .5; cursor: default; }
 .deleteOverlay { position: fixed; inset: 0; z-index: 120; background: rgb(9 13 19 / 24%); }
-.deleteDialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 121; display: grid; gap: 16px; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 24px; border: 1px solid var(--catalog-border); border-radius: 0; background: #fff; color: var(--catalog-ink); color-scheme: light; }
+.deleteDialog { composes: surface from "../../components/ui/scrollbar.module.css"; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 121; display: grid; gap: 16px; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 24px; border: 1px solid var(--catalog-border); border-radius: 0; background: #fff; color: var(--catalog-ink); color-scheme: light; }
 .deleteDialog h2 { margin: 0; font-size: 22px; line-height: 1.3; letter-spacing: -.02em; }
 .deleteDialog p { margin: 0; color: var(--catalog-muted); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
 .deleteDialog .error { color: var(--catalog-danger); }

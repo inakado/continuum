@@ -17,7 +17,7 @@
 .chips svg { flex: 0 0 auto; }
 .chips .reset { border: 0; background: transparent; color: var(--catalog-muted); }
 .overlay { position: fixed; inset: 0; z-index: 120; background: transparent; }
-.panel { position: fixed; z-index: 121; overflow: auto; color-scheme: light; background: #fff; color: var(--catalog-ink); border: 1px solid var(--catalog-border); border-radius: var(--catalog-control-radius); box-shadow: 0 10px 28px rgb(9 13 19 / 12%); font: 14px/1.5 var(--font-ui), system-ui, sans-serif; overscroll-behavior: contain; }
+.panel { composes: surface from "../../components/ui/scrollbar.module.css"; position: fixed; z-index: 121; overflow: auto; color-scheme: light; background: #fff; color: var(--catalog-ink); border: 1px solid var(--catalog-border); border-radius: var(--catalog-control-radius); box-shadow: 0 10px 28px rgb(9 13 19 / 12%); font: 14px/1.5 var(--font-ui), system-ui, sans-serif; overscroll-behavior: contain; }
 .panel button { color: inherit; background: transparent; border: 0; border-radius: var(--catalog-control-radius); }
 .panelHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--catalog-border); }
 .panelHeading h2 { margin: 0; font-size: 15px; font-weight: 600; }

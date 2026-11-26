@@ -4,7 +4,7 @@
 .surface::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--catalog-border); border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) ease-out; }
 .layer[data-expanded="true"] .surface::after { opacity: 1; }
 .layer [role="button"] { border-radius: inherit; }
-.items { width: var(--menu-width); max-height: var(--menu-height-limit); overflow-y: auto; overscroll-behavior: contain; padding: 4px; font-family: var(--font-ui), sans-serif; }
+.items { composes: surface from "./scrollbar.module.css"; width: var(--menu-width); max-height: var(--menu-height-limit); overflow-y: auto; overscroll-behavior: contain; padding: 4px; font-family: var(--font-ui), sans-serif; }
 .layer[data-open="true"] .items { pointer-events: auto; }
 .item { display: flex; width: 100%; justify-content: flex-start; align-items: center; gap: 10px; min-height: 44px; padding: 8px 10px; border: 0; border-radius: calc(var(--menu-radius) - 4px); background: transparent; color: var(--catalog-ink); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
 .item > svg { flex: none; }

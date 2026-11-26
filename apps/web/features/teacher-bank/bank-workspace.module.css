@@ -44,7 +44,7 @@
 .listHeading { display: flex; align-items: center; flex-shrink: 0; min-height: 44px; margin-top: 6px; gap: 6px; border-bottom: 1px solid var(--catalog-border); color: var(--catalog-muted); font-size: 12px; }
 .listHeading > div { flex: 1; min-width: 0; border-top: 0; }
 .total { margin-left: auto; white-space: nowrap; }
-.taskList { --row-padding-y: 10px; list-style: none; padding: 4px 4px 8px 0; margin: 0; overflow-y: auto; flex: 1; min-height: 0; scrollbar-gutter: stable; scroll-padding-block: 4px; }
+.taskList { composes: surface from "../../components/ui/scrollbar.module.css"; --row-padding-y: 10px; list-style: none; padding: 4px 4px 8px 0; margin: 0; overflow-y: auto; flex: 1; min-height: 0; scrollbar-gutter: stable; scroll-padding-block: 4px; }
 .taskList li { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; font-size: 13px; line-height: 1.4; border-bottom: 1px solid var(--catalog-border); }
 .taskList li > label { display: grid; grid-template-rows: 1lh; align-content: start; justify-items: center; padding-top: var(--row-padding-y); }
 .taskRow { min-width: 0; width: 100%; padding: var(--row-padding-y) 6px; display: grid; gap: 6px; border: 0; background: transparent; border-radius: 0; color: var(--catalog-ink); text-align: left; }
@@ -68,13 +68,7 @@
 .readerActions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .position { padding: 0 6px; color: var(--catalog-muted); white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
 .iconButton { display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 36px; padding: 0; border: 1px solid var(--catalog-control-border); border-radius: 4px; background: white; color: var(--catalog-accent); }
-.readerBody { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 8px 8px 4px; }
-@media (pointer: fine) and (prefers-contrast: no-preference) and (forced-colors: none) {
-  .taskList, .readerBody {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--catalog-muted) 76%, var(--catalog-paper)) transparent;
-  }
-}
+.readerBody { composes: surface from "../../components/ui/scrollbar.module.css"; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 8px 8px 4px; }
 @media (width > 800px) {
   .taskList { padding-inline-end: 8px; }
   .rowTitle { column-gap: 4px; }
