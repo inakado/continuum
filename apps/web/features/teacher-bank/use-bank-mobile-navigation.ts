@@ -1,15 +1,22 @@
 "use client";
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { BankListOrigin, useBankFilters } from './use-bank-filters';
 
 function savedOrigin(): BankListOrigin | null {
   const value = window.history.state?.bankListOrigin;
   return value && typeof value.id === 'string' && Number.isFinite(value.scrollY) ? value : null;
 }
-const mobile = () => window.matchMedia('(max-width: 800px)').matches;
+const mobileQuery = '(max-width: 800px)';
+const mobile = () => window.matchMedia(mobileQuery).matches;
+const subscribeViewport = (listener: () => void) => {
+  const query = window.matchMedia(mobileQuery);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+};
 
 export function useBankMobileNavigation(taskId: string | null, update: ReturnType<typeof useBankFilters>['update']) {
+  const isMobile = useSyncExternalStore(subscribeViewport, mobile, () => false);
   const sidebar = useRef<HTMLElement>(null);
   const reader = useRef<HTMLElement>(null);
   const origin = useRef<BankListOrigin | null>(null);
@@ -71,5 +78,5 @@ export function useBankMobileNavigation(taskId: string | null, update: ReturnTyp
     return () => animation?.cancel();
   }, [taskId]);
 
-  return { sidebar, reader, select, back };
+  return { sidebar, reader, select, back, isMobile };
 }

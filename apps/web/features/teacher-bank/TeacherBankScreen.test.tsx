@@ -235,3 +235,18 @@ it('restores the originating mobile row after paging within a task', async () =>
   expect(window.location.search).toBe('');
   expect(scroll).toHaveBeenLastCalledWith({ top: 720, behavior: 'instant' });
 });
+
+it('returns keyboard focus to the mobile list on browser Back from expanded reading', async () => {
+  const media = window.matchMedia('(max-width: 800px)');
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...media, matches: query === '(max-width: 800px)' }));
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  render(<TeacherBankScreen />);
+  const row = within(screen.getByRole('list', { name: 'Задания банка' })).getByRole('button', { name: /Давление газа/ });
+  fireEvent.click(row);
+  fireEvent.click(screen.getByRole('button', { name: 'Развернуть задание' }));
+  window.history.back();
+  await waitFor(() => expect(row).toHaveFocus());
+  expect(row.closest('aside')).not.toHaveAttribute('inert');
+  fireEvent.click(row);
+  expect(screen.getByRole('button', { name: 'Развернуть задание' })).toHaveAttribute('aria-expanded', 'false');
+});

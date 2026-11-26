@@ -19,6 +19,7 @@ import BankTaskActions from './BankTaskActions';
 import BankTaskCorrection from './BankTaskCorrection';
 import BankImportPanel from './BankImportPanel';
 import BankDeletionNotice, { type BankDeletion } from './BankDeletionNotice';
+import { useBankReadingTransition } from './use-bank-reading-transition';
 import { useBankMobileNavigation } from './use-bank-mobile-navigation';
 import styles from './bank-workspace.module.css';
 
@@ -50,7 +51,10 @@ export default function TeacherBankScreen() {
     remove: items => teacherBankApi.removeMany({ items: items.map(task => ({ id: task.id, expectedVersion: task.version, expectedLifecycleRevision: task.lifecycleRevision ?? 1 })) }),
     restore: receipt => teacherBankApi.restoreMany({ items: receipt.items.map(item => ({ id: item.id, expectedVersion: item.version, expectedDeletionRevision: item.deletionRevision })) }),
   });
+  // Native Back and narrowing a desktop preview can both reveal the mobile list.
+  if (expanded && navigation.isMobile && !taskId) setExpanded(false);
   const focused = expanded && Boolean(current) && !importing;
+  const captureReadingPosition = useBankReadingTransition(navigation.reader, focused);
   function dismissDeletion(deletion: BankDeletion) { setDeletions(items => items.filter(item => item !== deletion)); }
   const changed = Boolean(search || topic || topicPath?.length || type || exam || source || uploadedFrom || uploadedBefore);
   function change(patch: Partial<AssessmentBankQuery>, replace = false) { filters.update({ ...patch, page: 1, taskId: null }, replace); }
@@ -72,7 +76,7 @@ export default function TeacherBankScreen() {
     <BankWorkspaceFilters query={query} paths={bank.data?.topicPaths ?? []} sources={bank.data?.sources ?? []} onChange={change} />
   </>;
   return <div className={`${styles.page} ${importing ? styles.importing : ''} ${taskId && !importing ? styles.viewing : ''} ${focused ? styles.expanded : ''}`}>
-    <TeacherChrome active="bank" />
+    <TeacherChrome active="bank" hideSections={focused} />
     <main className={importing ? styles.importPage : styles.workspace}>{importing ? <BankImportPanel onClose={grade => { setImporting(false); change({ ...clearedFilters, gradeBand: grade ?? gradeBand }); }} /> : <>
       <aside ref={navigation.sidebar} className={styles.sidebar} aria-label="Банк и фильтры" aria-hidden={focused || undefined} inert={focused}>
         {controls}
@@ -89,10 +93,10 @@ export default function TeacherBankScreen() {
         {current ? <>
           <header className={styles.readerHeader}>
             <button className={`${styles.iconButton} ${styles.mobileBack}`} aria-label="К списку" title="К списку" onClick={() => { setExpanded(false); navigation.back(); }}><ArrowLeft size={18} /></button>
-            <div className={styles.readerIdentity}><h2>{view.data?.task.title ?? current.title}</h2><p title={current.topicPath.join(' → ')}>{taskSourceLabel(current.source)}<span> · </span>{current.topicPath.at(-1)}</p></div>
-            <div className={styles.readerActions}><span className={styles.position}>{(page - 1) * (bank.data?.pageSize ?? 50) + index + 1} / {bank.data?.total}</span><button className={styles.iconButton} aria-label="Предыдущая задача" title="Предыдущая задача" disabled={index <= 0} onClick={() => navigation.select(tasks[index - 1].id)}><ChevronLeft size={19} /></button><button className={styles.iconButton} aria-label="Следующая задача" title="Следующая задача" disabled={index >= tasks.length - 1} onClick={() => navigation.select(tasks[index + 1].id)}><ChevronRight size={19} /></button><button className={styles.iconButton} aria-label={focused ? 'Свернуть задание' : 'Развернуть задание'} title={focused ? 'Свернуть задание' : 'Развернуть задание'} aria-expanded={focused} onClick={() => setExpanded(!focused)}>{focused ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>{!focused && <BankTaskActions task={view.data} query={bankFilterParams(filters)} onCorrect={(task, trigger) => setCorrection({ task, trigger })} onDeleted={deletion => { setDeletions(items => [...items, deletion]); filters.update({ page: Math.max(1, page - Number(tasks.length === 1)), taskId: null }, true); }} />}</div>
+            <div data-reading-anchor className={styles.readerIdentity}><h2>{view.data?.task.title ?? current.title}</h2><p title={current.topicPath.join(' → ')}>{taskSourceLabel(current.source)}<span> · </span>{current.topicPath.at(-1)}</p></div>
+            <div data-reading-anchor className={styles.readerActions}><span className={styles.position}>{(page - 1) * (bank.data?.pageSize ?? 50) + index + 1} / {bank.data?.total}</span><button className={styles.iconButton} aria-label="Предыдущая задача" title="Предыдущая задача" disabled={index <= 0} onClick={() => navigation.select(tasks[index - 1].id)}><ChevronLeft size={19} /></button><button className={styles.iconButton} aria-label="Следующая задача" title="Следующая задача" disabled={index >= tasks.length - 1} onClick={() => navigation.select(tasks[index + 1].id)}><ChevronRight size={19} /></button><button data-reading-target className={styles.iconButton} aria-label={focused ? 'Свернуть задание' : 'Развернуть задание'} title={focused ? 'Свернуть задание' : 'Развернуть задание'} aria-expanded={focused} onClick={() => { captureReadingPosition(); setExpanded(!focused); }}>{focused ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>{!focused && <BankTaskActions task={view.data} query={bankFilterParams(filters)} onCorrect={(task, trigger) => setCorrection({ task, trigger })} onDeleted={deletion => { setDeletions(items => [...items, deletion]); filters.update({ page: Math.max(1, page - Number(tasks.length === 1)), taskId: null }, true); }} />}</div>
           </header>
-          <div data-bank-reader className={styles.readerBody} key={current.id} role="region" aria-label="Условие выбранного задания" aria-busy={view.isPending} tabIndex={0}>{view.isPending ? <p role="status" className={styles.loadingState}>Загружаем условие…</p> : view.error ? <div role="alert"><p>{view.error.message}</p><button onClick={() => void view.refetch()}>Повторить загрузку условия</button></div> : view.data && <BankTaskPreview data={view.data} compact zoomFigures renderDetails={sections => <BankTaskDetails {...sections} hasSolution={Boolean(view.data?.solution)} />} />}</div>
+          <div data-reading-anchor data-bank-reader className={styles.readerBody} key={current.id} role="region" aria-label="Условие выбранного задания" aria-busy={view.isPending} tabIndex={0}>{view.isPending ? <p role="status" className={styles.loadingState}>Загружаем условие…</p> : view.error ? <div role="alert"><p>{view.error.message}</p><button onClick={() => void view.refetch()}>Повторить загрузку условия</button></div> : view.data && <BankTaskPreview data={view.data} compact zoomFigures renderDetails={sections => <BankTaskDetails {...sections} hasSolution={Boolean(view.data?.solution)} />} />}</div>
         </> : bank.isPending ? <div className={styles.readerBody} aria-busy="true"><p role="status" className={styles.loadingState}>Загружаем задания…</p></div> : <div className={styles.readerEmpty}><h2>Выберите задачу слева</h2><p>Здесь появятся условие, рисунки и ответ.</p></div>}
       </section>
     </>}</main>{bulk.dialog}{correction && <BankTaskCorrection task={correction.task} trigger={correction.trigger} onClose={() => setCorrection(null)} />}
