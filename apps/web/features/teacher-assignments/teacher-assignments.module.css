@@ -3,7 +3,7 @@
 .heading p, .muted { color: var(--catalog-muted); font-size: 14px; line-height: 1.5; }
 .reportIdentity { min-width: 0; max-width: 100%; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
-.tabs { display: flex; gap: 32px; border-bottom: 1px solid var(--catalog-border); margin-bottom: 24px; overflow-x: auto; }
+.tabs { composes: surface from "../../components/ui/scrollbar.module.css"; display: flex; gap: 32px; border-bottom: 1px solid var(--catalog-border); margin-bottom: 24px; overflow-x: auto; }
 .tabs a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--catalog-muted); font: inherit; font-size: 14px; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .tabs a[aria-current] { border-bottom-color: var(--catalog-accent); color: var(--catalog-accent); font-weight: 600; }
 .workInfo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--catalog-border); padding: 10px 0 28px; }
@@ -43,9 +43,11 @@
 .testFilters { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 12px; }
 .filterLabel { font-size: 13px; color: var(--catalog-muted); }
 .statusOptions { display: flex; flex-wrap: wrap; gap: 4px; }
-.statusFilter { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-ink); font: inherit; font-size: 13px; cursor: pointer; }
-.statusFilter:hover { background: var(--catalog-hover); }
-.statusFilter[aria-pressed="true"] { border-color: var(--catalog-accent); background: var(--catalog-selected); color: var(--catalog-accent); }
+.statusFilter { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.statusFilter:hover:not([aria-pressed="true"]) { background: var(--catalog-hover); }
+.statusFilter[aria-pressed="true"] { color: var(--catalog-accent); }
+.statusIndicator { position: absolute; inset: -1px; border: 1px solid var(--catalog-accent); border-radius: inherit; background: var(--catalog-selected); pointer-events: none; }
+.statusFilter > :not(.statusIndicator) { position: relative; z-index: 1; }
 .statusFilter[data-status="in_progress"] > svg { color: var(--catalog-accent); }
 .statusFilter[data-status="completed"] > svg { color: var(--catalog-success); }
 .statusFilter[data-status="not_started"] > svg { color: var(--catalog-muted); }
@@ -97,7 +99,7 @@
 .mobileSolutions.mobileSolutions { position: fixed; inset: 0; transform: none; display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; padding: 0; background: var(--catalog-paper); color: var(--catalog-ink); }
 .mobileSolutions > h2 { padding: 20px 68px 20px 20px; border-bottom: 1px solid var(--catalog-border); font: 550 20px/26px var(--font-ui),sans-serif; }
 .mobileSolutions > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.mobileSolutionsBody { display: grid; align-content: start; gap: 16px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 20px max(32px,env(safe-area-inset-bottom)); }
+.mobileSolutionsBody { composes: surface from "../../components/ui/scrollbar.module.css"; display: grid; align-content: start; gap: 16px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 20px max(32px,env(safe-area-inset-bottom)); }
 .mobileSolutionsBody > button { justify-self: start; }
 .mobileSolutionsBody article { border-top: 1px solid var(--catalog-border); padding: 20px 0; }
 .mobileSolutionsBody article h3 { font-size: 17px; line-height: 1.4; }

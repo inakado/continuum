@@ -1,5 +1,6 @@
 .questionAnchor { display: block; height: 0; }
 .questionSheet {
+  composes: surface from "../../ui/scrollbar.module.css";
   --lesson-reading-scale: 1;
   position: fixed;
   z-index: 30;

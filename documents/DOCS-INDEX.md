@@ -52,6 +52,7 @@
 
 - `documents/research/2026-11-08-timeweb-hidden-aaaa.md` — скрытая автоматическая AAAA Timeweb: пользовательский случай, актуальные инструкции, границы доказательств и ограниченная проверка создания/удаления записи.
 - `documents/research/2026-11-07-hosting-providers.md` — AdminVPS и Cloud.ru: официальные тарифы, S3/IAM, квоты, условия free tier, резервирование и ограничения проверки.
+- `documents/exec-plans/completed/2026-11-26-interface.md` — взаимодействия интерфейса, замеры и откат.
 - `documents/exec-plans/active/2026-11-07-production-relaunch.md` — план чистого production-запуска с новым доменом, двумя преподавателями, отдельным S3 и независимыми копиями; аудит пробелов первоначального deploy.
 
 - `examples/interactive-lessons/kin-02/README.md` — исходник, прототип и воспроизводимая сборка следующей лекции «Скорость» общим authoring kit.

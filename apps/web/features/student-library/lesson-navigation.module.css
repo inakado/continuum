@@ -2,7 +2,7 @@
 .trigger:hover, .trigger[aria-expanded="true"] { color: var(--catalog-accent); }
 .trigger svg { transition: transform 180ms ease-out; }
 .trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
-.panel { position: fixed; inset: var(--lesson-menu-top, 72px) auto auto; width: min(320px, calc(100vw - 32px)); max-height: calc(100dvh - var(--lesson-menu-top, 72px) - 16px); margin: 0; padding: 14px 8px 8px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--catalog-border); border-radius: 6px; background: var(--catalog-paper); color: var(--catalog-ink); box-shadow: 0 8px 24px rgb(32 38 51 / 9%); font-family: var(--font-ui); font-size: 14px; font-weight: 400; line-height: 1.5; }
+.panel { composes: surface from "../../components/ui/scrollbar.module.css"; position: fixed; inset: var(--lesson-menu-top, 72px) auto auto; width: min(320px, calc(100vw - 32px)); max-height: calc(100dvh - var(--lesson-menu-top, 72px) - 16px); margin: 0; padding: 14px 8px 8px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--catalog-border); border-radius: 6px; background: var(--catalog-paper); color: var(--catalog-ink); box-shadow: 0 8px 24px rgb(32 38 51 / 9%); font-family: var(--font-ui); font-size: 14px; font-weight: 400; line-height: 1.5; }
 .panel:popover-open { animation: menu-enter 160ms ease-out; }
 .title { margin: 0 10px 8px; color: var(--catalog-muted); font-size: 12px; line-height: 1.4; }
 .links { display: flex; flex-direction: column; }

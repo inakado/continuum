@@ -13,7 +13,7 @@ const sections = [
   { id: 'statistics', href: '/teacher/statistics', label: 'Статистика' },
 ] as const;
 
-export default function TeacherChrome({ active, beforeLogout }: { active?: (typeof sections)[number]['id']; beforeLogout?: () => Promise<boolean> }) {
+export default function TeacherChrome({ active, beforeLogout, hideSections = false }: { active?: (typeof sections)[number]['id']; beforeLogout?: () => Promise<boolean>; hideSections?: boolean }) {
   const navigation = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = navigation.current;
@@ -27,7 +27,7 @@ export default function TeacherChrome({ active, beforeLogout }: { active?: (type
   }, [active]);
   return <div className={styles.chrome}>
     <ContinuumHeader homeHref="/teacher" beforeLogout={beforeLogout} />
-    <nav ref={navigation} className={styles.nav} aria-label="Разделы учителя">
+    <nav inert={hideSections} aria-hidden={hideSections || undefined} ref={navigation} className={styles.nav} aria-label="Разделы учителя">
       {sections.map((section) => <Link key={section.id} href={section.href} aria-current={section.id === active ? 'page' : undefined}>{section.label}</Link>)}
     </nav>
   </div>;

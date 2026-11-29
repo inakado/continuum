@@ -2,29 +2,26 @@
 
 import { useRef, useState, type RefObject } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { MoreHorizontal, Trash2, FilePenLine } from 'lucide-react';
 import type { AssessmentTaskView } from '@continuum/shared';
 import type { BankDeletion } from './BankDeletionNotice';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu';
+import BankTaskMenu from './BankTaskMenu';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { useRemoveBankTask } from './use-teacher-bank';
 import styles from './teacher-bank.module.css';
 
 export default function BankTaskActions({ task, query, onDeleted, onCorrect }: { task?: AssessmentTaskView; query: string; onDeleted: (deletion: BankDeletion) => void; onCorrect: (task: AssessmentTaskView, trigger: RefObject<HTMLButtonElement | null>) => void }) {
-  const [menu, setMenu] = useState(false);
-  const correcting = useRef(false);
   const [snapshot, setSnapshot] = useState<{ id: string; expectedVersion: number; expectedLifecycleRevision: number; title: string; query: string } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null), cancel = useRef<HTMLButtonElement>(null);
   const remove = useRemoveBankTask((receipt) => { if (snapshot) onDeleted({ ...receipt, title: snapshot.title, query: snapshot.query }); setSnapshot(null); });
   const close = () => { if (!remove.isPending) setSnapshot(null); };
   return <>
-    <DropdownMenu modal={false} open={menu} onOpenChange={(open) => { if (open) correcting.current = false; setMenu(open); }}>
-      <DropdownMenuTrigger asChild><button ref={trigger} className={styles.taskActionsTrigger} type="button" aria-label="Действия с заданием" disabled={!task?.lifecycleRevision || remove.isPending}><MoreHorizontal size={20} aria-hidden="true" /></button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={styles.taskMenu} onCloseAutoFocus={(event) => { if (snapshot || correcting.current) event.preventDefault(); }}>
-        <DropdownMenuItem onSelect={() => { if (task) { correcting.current = true; onCorrect(task, trigger); } }}><FilePenLine size={16} aria-hidden="true" />Исправить задачу</DropdownMenuItem>
-        <DropdownMenuItem className={styles.deleteItem} onSelect={() => { if (task?.lifecycleRevision) { remove.reset(); setSnapshot({ id: task.id, expectedVersion: task.version, expectedLifecycleRevision: task.lifecycleRevision, title: task.task.title, query }); } }}><Trash2 size={16} aria-hidden="true" />Удалить из банка</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <BankTaskMenu key={task?.id} trigger={trigger} disabled={!task?.lifecycleRevision || remove.isPending}
+      onCorrect={() => { if (task) onCorrect(task, trigger); }}
+      onDelete={() => {
+        if (!task?.lifecycleRevision) return;
+        remove.reset();
+        setSnapshot({ id: task.id, expectedVersion: task.version, expectedLifecycleRevision: task.lifecycleRevision, title: task.task.title, query });
+      }} />
     <Dialog.Root open={snapshot !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <Dialog.Portal><Dialog.Overlay className={styles.deleteOverlay} /><Dialog.Content className={styles.deleteDialog} onOpenAutoFocus={(event) => { event.preventDefault(); cancel.current?.focus(); }} onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
         <Dialog.Title>Удалить задание из банка?</Dialog.Title>

@@ -8,6 +8,7 @@
 }
 
 .content {
+  composes: surface from "./scrollbar.module.css";
   --control-radius: var(--radius-control);
   position: fixed;
   left: 50%;

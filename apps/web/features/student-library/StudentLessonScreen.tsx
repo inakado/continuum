@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { LessonArtifact } from "@continuum/shared";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ChevronRight, FileText, Play } from "lucide-react";
@@ -9,6 +9,7 @@ import { StudentChrome } from "@/features/student-works/StudentWorksShell";
 import { gradeLabels, libraryHref, libraryParams } from "./library-navigation";
 import { studentLibraryApi } from "./student-library.api";
 import { useStudentLesson } from "./use-student-library";
+import { animateTitle, historyReturnId, rememberTitle } from "./lesson-title-transition";
 import styles from "./student-library.module.css";
 
 const artifactLabel = (type: "pdf" | "interactive" | "tasks_pdf") => {
@@ -55,6 +56,18 @@ export default function StudentLessonScreen({ lessonId }: { lessonId: string }) 
   const context = libraryParams(params.get('grade') ?? query.data?.section.gradeBand ?? null, params.get('q'));
   const interactiveHref = `/student/lessons/${lessonId}/interactive${context.size ? `?${context}` : ''}`;
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const ready = Boolean(query.data);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    animateTitle(lessonId, 'open', heading.current);
+    const onPop = () => {
+      if (historyReturnId() === lessonId) rememberTitle(lessonId, 'return', heading.current);
+    };
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
+  }, [lessonId, ready]);
+
   return (
     <div className={styles.page}>
       <StudentChrome active="materials" />
@@ -68,10 +81,10 @@ export default function StudentLessonScreen({ lessonId }: { lessonId: string }) 
         ) : null}
         {query.data ? (
           <>
-            <Link className={styles.backLink} href={backHref}><ArrowLeft size={18} aria-hidden="true" />К занятиям</Link>
+            <Link className={styles.backLink} href={backHref} onNavigate={() => rememberTitle(lessonId, 'return', heading.current)}><ArrowLeft size={18} aria-hidden="true" />К занятиям</Link>
             <div className={styles.lessonIntro}>
               <p className={styles.eyebrow}>{gradeLabels[query.data.section.gradeBand]} · {query.data.section.title}</p>
-              <h1>{query.data.title}</h1>
+              <h1 ref={heading} tabIndex={-1}>{query.data.title}</h1>
               {query.data.description ? <p>{query.data.description}</p> : null}
             </div>
 

@@ -22,7 +22,7 @@
 .pasteGrid h2 { font-size: 23px; }
 .pasteGrid textarea { height: 344px; resize: vertical; line-height: 1.9; font-size: 15px; }
 .hint { margin: 10px 0 14px; color: var(--catalog-muted); font-size: 13px; line-height: 1.55; }
-.preview { padding: 0; margin: 14px 0 0; list-style: none; max-height: 344px; overflow-y: auto; border-top: 1px solid var(--catalog-border-strong); }
+.preview { composes: surface from "../../components/ui/scrollbar.module.css"; padding: 0; margin: 14px 0 0; list-style: none; max-height: 344px; overflow-y: auto; border-top: 1px solid var(--catalog-border-strong); }
 .preview li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 42px; padding: 8px 4px; border-bottom: 1px solid var(--catalog-border); font-size: 14px; }
 .preview li > span { color: var(--catalog-muted); font-variant-numeric: tabular-nums; }
 .preview li > div { overflow-wrap: anywhere; }
@@ -42,7 +42,7 @@
 .summary div { display: grid; gap: 6px; }
 .summary span { color: var(--catalog-muted); font-size: 14px; }
 .summary strong { font-size: 18px; font-weight: 600; }
-.tableWrap { overflow-x: auto; }
+.tableWrap { composes: surface from "../../components/ui/scrollbar.module.css"; overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table th { text-align: left; color: var(--catalog-muted); font-weight: 500; }
 .table th, .table td { padding: 11px 10px; border-bottom: 1px solid var(--catalog-border); }

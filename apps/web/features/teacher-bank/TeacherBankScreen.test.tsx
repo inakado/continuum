@@ -201,10 +201,7 @@ it('supports a reload into the mobile preview and returning to the list with the
 });
 
 function render(ui: Parameters<typeof baseRender>[0]) {
-  const view = baseRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
-  const details = screen.queryByRole('region', { name: 'Ответ и информация о задаче' });
-  if (details) details.scrollIntoView = vi.fn();
-  return view;
+  return baseRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
 }
 
 it('does not treat the default desktop preview as an explicit mobile task choice', () => {
@@ -218,4 +215,38 @@ it('does not treat the default desktop preview as an explicit mobile task choice
   expect(within(list).getAllByRole('checkbox').every(input => !(input as HTMLInputElement).checked)).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'К списку' }));
   expect(within(list).queryByRole('button', { pressed: true })).not.toBeInTheDocument();
+});
+
+it('restores the originating mobile row after paging within a task', async () => {
+  const media = window.matchMedia('(max-width: 800px)');
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...media, matches: query === '(max-width: 800px)' }));
+  vi.spyOn(window, 'scrollY', 'get').mockReturnValue(720);
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  render(<TeacherBankScreen />);
+  const row = within(screen.getByRole('list', { name: 'Задания банка' })).getByRole('button', { name: /Давление газа/ });
+  const listHistoryLength = window.history.length;
+  fireEvent.click(row);
+  const back = screen.getByRole('button', { name: 'К списку' });
+  expect(back).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая задача' }));
+  expect(window.history.length).toBe(listHistoryLength + 1);
+  fireEvent.click(back);
+  await waitFor(() => expect(row).toHaveFocus());
+  expect(window.location.search).toBe('');
+  expect(scroll).toHaveBeenLastCalledWith({ top: 720, behavior: 'instant' });
+});
+
+it('returns keyboard focus to the mobile list on browser Back from expanded reading', async () => {
+  const media = window.matchMedia('(max-width: 800px)');
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...media, matches: query === '(max-width: 800px)' }));
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  render(<TeacherBankScreen />);
+  const row = within(screen.getByRole('list', { name: 'Задания банка' })).getByRole('button', { name: /Давление газа/ });
+  fireEvent.click(row);
+  fireEvent.click(screen.getByRole('button', { name: 'Развернуть задание' }));
+  window.history.back();
+  await waitFor(() => expect(row).toHaveFocus());
+  expect(row.closest('aside')).not.toHaveAttribute('inert');
+  fireEvent.click(row);
+  expect(screen.getByRole('button', { name: 'Развернуть задание' })).toHaveAttribute('aria-expanded', 'false');
 });

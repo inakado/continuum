@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreHorizontal } from 'lucide-react';
 import type { AssessmentWorkArchive, AssessmentWorkCopy, AssessmentWorkSummary } from '@continuum/shared';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu';
+import BloomActionMenu from '@/components/ui/BloomActionMenu';
 import { ApiError } from '@/lib/api/client';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { useArchiveTeacherWork, useCopyTeacherWork } from './use-teacher-works';
@@ -16,7 +16,6 @@ export default function WorkActions({ work, onHidden }: { work: AssessmentWorkSu
   const [deleting, setDeleting] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const archiveRequest = useRef<AssessmentWorkArchive | null>(null);
-  const archiveFocus = useRef(false);
   const router = useRouter();
   const request = useRef<AssessmentWorkCopy | null>(null);
   const busy = useRef(false);
@@ -43,13 +42,13 @@ export default function WorkActions({ work, onHidden }: { work: AssessmentWorkSu
   }
   const pending = copy.isPending || archive.isPending;
   return <>
-    <DropdownMenu modal={false}><DropdownMenuTrigger asChild><button ref={trigger} className={styles.iconButton} type="button" disabled={pending} aria-busy={pending} aria-label={`Действия с работой: ${work.title}`}><MoreHorizontal size={19} aria-hidden="true" /></button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className={styles.menu} onCloseAutoFocus={(event) => { if (deleting) event.preventDefault(); if (archiveFocus.current) { event.preventDefault(); archiveFocus.current = false; onHidden(); } }}>
-        <DropdownMenuItem disabled={pending} onSelect={() => { void createCopy(); }}>Создать копию</DropdownMenuItem>
-        <DropdownMenuItem disabled={pending} onSelect={() => { archiveFocus.current = true; void toggleArchive(); }}>{work.isArchived ? 'Восстановить' : 'В архив'}</DropdownMenuItem>
-        {work.canDelete && <><div role="separator" className={styles.menuRule} /><DropdownMenuItem disabled={pending} className={styles.dangerItem} onSelect={() => { copy.reset(); archive.reset(); setDeleting(true); }}>Удалить черновик</DropdownMenuItem></>}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <BloomActionMenu triggerRef={trigger}
+      button={{ className: styles.iconButton, disabled: pending, 'aria-busy': pending, 'aria-label': `Действия с работой: ${work.title}` }}
+      actions={[
+        { label: 'Создать копию', run: () => { void createCopy(); } },
+        { label: work.isArchived ? 'Восстановить' : 'В архив', run: () => { void toggleArchive(); onHidden(); } },
+        ...(work.canDelete ? [{ label: 'Удалить черновик', danger: true, divider: true, run: () => { copy.reset(); archive.reset(); setDeleting(true); } }] : []),
+      ]}><MoreHorizontal size={19} aria-hidden="true" /></BloomActionMenu>
     {copy.isPending && <p role="status" className={styles.copyFeedback}>Создаём копию…</p>}
     {archive.isPending && <p role="status" className={styles.copyFeedback}>Сохраняем…</p>}
     {copy.error && <div role="alert" className={`${styles.copyFeedback} ${styles.error}`}><p>{apiErrorMessage(copy.error, 'Не удалось создать копию. Повторите попытку.')}</p><button type="button" className={styles.textButton} onClick={() => { void createCopy(); }}>Повторить копирование</button></div>}

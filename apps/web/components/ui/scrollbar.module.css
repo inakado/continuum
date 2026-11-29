@@ -1,0 +1,6 @@
+@media (pointer: fine) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  .surface {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--catalog-muted) 76%, var(--catalog-paper)) transparent;
+  }
+}

@@ -8,7 +8,7 @@ afterEach(() => {
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,
-  value: vi.fn().mockImplementation((query: string) => ({
+  value: vi.fn((query: string) => ({
     matches: query.includes("pointer: fine"),
     media: query,
     onchange: null,

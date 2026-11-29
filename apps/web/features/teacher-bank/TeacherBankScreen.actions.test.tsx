@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import TeacherBankScreen from './TeacherBankScreen';
@@ -32,7 +32,7 @@ it('keeps the original task actions, visible upload/export and the import screen
   expect(screen.queryByRole('link', { name: /Исходный банк/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Экспорт' })).toBeEnabled();
   await user.click(screen.getByRole('button', { name: 'Действия с заданием' }));
-  expect(screen.getByRole('menuitem', { name: 'Удалить из банка' })).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Удалить из банка' })).toBeVisible());
   await user.click(screen.getByRole('menuitem', { name: 'Исправить задачу' }));
   expect(screen.getByRole('dialog', { name: 'Исправить задачу' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Закрыть исправление' }));
@@ -64,13 +64,10 @@ it('reveals the answer and original metadata from one row, switches and collapse
   const user = userEvent.setup(); setup();
   const answer = screen.getByRole('button', { name: 'Ответ' });
   const metadata = screen.getByRole('button', { name: 'Метаданные' });
-  const scroll = vi.fn();
-  screen.getByRole('region', { name: 'Ответ и информация о задаче' }).scrollIntoView = scroll;
   expect(answer).toHaveAttribute('aria-expanded', 'false');
   expect(metadata).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Ответ' })).not.toBeInTheDocument();
   await user.click(answer);
-  expect(scroll).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('region', { name: 'Ответ' })).toHaveTextContent('Допустимая погрешность: 0');
   await user.tab();
   expect(metadata).toHaveFocus();
@@ -78,12 +75,10 @@ it('reveals the answer and original metadata from one row, switches and collapse
   expect(answer).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Ответ' })).not.toBeInTheDocument();
   const info = screen.getByRole('region', { name: 'Метаданные' });
-  expect(scroll).toHaveBeenCalledTimes(2);
   expect(info).toHaveAttribute('id', metadata.getAttribute('aria-controls'));
   expect(info).toHaveTextContent('Школково');
   expect(info).toHaveTextContent('Дата загрузки13.11.2026');
   await user.keyboard(' ');
   expect(metadata).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Метаданные' })).not.toBeInTheDocument();
-  expect(scroll).toHaveBeenCalledTimes(2);
 });

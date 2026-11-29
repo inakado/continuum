@@ -9,7 +9,7 @@ import { MoreHorizontal } from "lucide-react";
 import type { GradeBand, SchoolClass, StudentCredential, TeacherStudent } from "@continuum/shared";
 import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
 import { useSchoolClasses, useSetStudentAccess, useSetStudentActive, useSetStudentClass, useTeacherStudents, useUpdateSchoolClass, useResetStudentPassword, useDeleteSchoolClass } from "./use-teacher-students";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/DropdownMenu";
+import BloomActionMenu from '@/components/ui/BloomActionMenu';
 import { SchoolClassWizard } from "./SchoolClassWizard";
 import StudentCredentials from "./StudentCredentials";
 import SingleStudentForm from "./SingleStudentForm";
@@ -40,17 +40,14 @@ type StudentRowsProps = {
 function StudentActions({ student, busy, onSetActive, onSetClass, onResetPassword, onDelete }: Pick<StudentRowsProps, 'busy' | 'onSetActive' | 'onSetClass' | 'onResetPassword' | 'onDelete'> & { student: TeacherStudent }) {
   const [editing, setEditing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const confirming = useRef(false);
-  return <div className={styles.rowActions}><DropdownMenu modal={false}>
-    <DropdownMenuTrigger asChild><button ref={trigger} disabled={busy} aria-label={`Действия: ${student.name}`} type="button"><MoreHorizontal size={19} aria-hidden="true" /></button></DropdownMenuTrigger>
-    <DropdownMenuContent className={styles.studentMenu} align="end" onCloseAutoFocus={(event) => { if (editing || confirming.current) event.preventDefault(); confirming.current = false; }}>
-      <DropdownMenuItem onSelect={() => setEditing(true)}>Изменить данные</DropdownMenuItem>
-      {onResetPassword && <DropdownMenuItem onSelect={() => { confirming.current = true; onResetPassword(student, () => trigger.current?.focus()); }}>Сбросить пароль</DropdownMenuItem>}
-      {onSetClass && student.classId && <DropdownMenuItem onSelect={() => onSetClass(student, null)}>Убрать из класса</DropdownMenuItem>}
-      <DropdownMenuItem onSelect={() => onSetActive(student)}>{student.isActive ? "Отключить" : "Активировать"}</DropdownMenuItem>
-      {onDelete && <DropdownMenuItem className={styles.deleteItem} onSelect={() => { confirming.current = true; onDelete(student, () => trigger.current?.focus()); }}>Удалить ученика</DropdownMenuItem>}
-    </DropdownMenuContent>
-  </DropdownMenu>{editing && <StudentNamesForm student={student} onClose={() => setEditing(false)} returnFocus={() => trigger.current?.focus()} />}</div>;
+  return <div className={styles.rowActions}><BloomActionMenu triggerRef={trigger} width={218}
+    button={{ disabled: busy, 'aria-label': `Действия: ${student.name}` }} actions={[
+      { label: 'Изменить данные', run: () => setEditing(true) },
+      ...(onResetPassword ? [{ label: 'Сбросить пароль', run: () => onResetPassword(student, () => trigger.current?.focus()) }] : []),
+      ...(onSetClass && student.classId ? [{ label: 'Убрать из класса', run: () => onSetClass(student, null) }] : []),
+      { label: student.isActive ? 'Отключить' : 'Активировать', run: () => onSetActive(student) },
+      ...(onDelete ? [{ label: 'Удалить ученика', danger: true, run: () => onDelete(student, () => trigger.current?.focus()) }] : []),
+    ]}><MoreHorizontal size={19} aria-hidden="true" /></BloomActionMenu>{editing && <StudentNamesForm student={student} onClose={() => setEditing(false)} returnFocus={() => trigger.current?.focus()} />}</div>;
 }
 export function StudentRows({ students, busy, classes = [], selection, onSetActive, onSetAccess, onSetClass, onResetPassword, onDelete }: StudentRowsProps) {
   if (!students.length) return <p className={styles.empty}>Ученики не найдены. Добавьте ученика или измените фильтр.</p>;

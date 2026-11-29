@@ -5,6 +5,7 @@
 }
 
 .gradeNav {
+  composes: surface from "../../components/ui/scrollbar.module.css";
   display: flex;
   align-items: center;
   padding: 0 48px;
@@ -692,16 +693,10 @@
 .orderHandle:hover:not(:disabled), .orderHandle[data-state="open"] { background: var(--catalog-selected); color: var(--catalog-accent); }
 .orderHandle:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .orderHandle:disabled { cursor: default; }
-.orderMenu { z-index: var(--z-shell-popover); min-width: 176px; padding: 4px; border: 1px solid var(--catalog-border-strong); border-radius: var(--catalog-control-radius); background: var(--catalog-paper); color: var(--catalog-ink); box-shadow: 0 8px 24px #2026331f; font-family: var(--font-ui), system-ui, sans-serif; font-size: 13px; }
-.orderMenu [role="menuitem"] { min-height: 36px; display: flex; align-items: center; padding: 6px 10px; border-radius: var(--catalog-control-radius); cursor: pointer; outline: none; }
-.orderMenu [data-highlighted] { background: var(--catalog-selected); color: var(--catalog-accent); }
-.orderMenu [data-disabled] { opacity: .45; cursor: default; }
-.orderMenuLabel { padding: 6px 10px; color: var(--catalog-muted); font-size: 12px; }
-.orderMenuRule { height: 1px; margin: 4px 0; background: var(--catalog-border); }
 .sectionHeading, .lessons li { position: relative; }
 .section[data-order-drop] > .sectionHeading::after, .lessons li[data-order-drop]::after { position: absolute; left: 0; right: 0; height: 2px; background: var(--catalog-accent); pointer-events: none; content: ""; }
 .section[data-order-drop="before"] > .sectionHeading::after, .lessons li[data-order-drop="before"]::after { top: 0; }
 .section[data-order-drop="after"] > .sectionHeading::after, .lessons li[data-order-drop="after"]::after { bottom: 0; }
-@media (max-width: 680px), (pointer: coarse) { .orderHandle { width: 44px; min-height: 44px; } .orderMenu [role="menuitem"] { min-height: 44px; } }
+@media (max-width: 680px), (pointer: coarse) { .orderHandle { width: 44px; min-height: 44px; } }
 @media (pointer: coarse) and (min-width: 681px) { .sectionHeading { grid-template-columns: 44px 28px minmax(0, 1fr) auto auto 44px; } .lessons li { grid-template-columns: 44px minmax(0, 1fr); } }
 .orderHandle[aria-disabled="true"] { opacity: .45; cursor: default; }

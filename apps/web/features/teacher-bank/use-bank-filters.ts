@@ -5,6 +5,8 @@ import { useCallback, useEffect } from 'react';
 import { AssessmentBankQuerySchema, type AssessmentBankListSchema, type GradeBand } from '@continuum/shared';
 import { z } from 'zod';
 
+export type BankListOrigin = { id: string; scrollY: number };
+
 export function readBankFilters(params: URLSearchParams) {
   const fields = AssessmentBankQuerySchema.shape;
   return {
@@ -40,11 +42,11 @@ export function bankFilterParams(filters: BankFilters) {
 export function useBankFilters() {
   const params = useSearchParams();
   const filters = readBankFilters(new URLSearchParams(params.toString()));
-  const update = useCallback((patch: Partial<BankFilters>, replace = false) => {
+  const update = useCallback((patch: Partial<BankFilters>, replace = false, origin: BankListOrigin | null = null) => {
     const query = bankFilterParams({ ...readBankFilters(new URLSearchParams(window.location.search)), ...patch });
     const url = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-      window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
+      window.history[replace ? 'replaceState' : 'pushState'](origin ? { bankListOrigin: origin } : null, '', url);
     }
   }, []);
   return { ...filters, update };

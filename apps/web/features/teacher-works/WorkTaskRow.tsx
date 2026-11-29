@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from 'react';
-import * as Menu from '@radix-ui/react-dropdown-menu';
+import BloomActionMenu from '@/components/ui/BloomActionMenu';
 import { ChevronDown, ChevronUp, GripVertical, MoreHorizontal } from 'lucide-react';
 import type { AssessmentTaskView } from '@continuum/shared';
 import BankTaskPreview from '@/features/teacher-bank/BankTaskPreview';
@@ -23,7 +23,13 @@ export default function WorkTaskRow(props: Props) {
       <button className={styles.grip} draggable aria-label={`Переместить задание ${index + 1}`} title="Перетащите или используйте стрелки клавиатуры" onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.id); if (header.current) event.dataTransfer.setDragImage(header.current, 24, 24); props.onDragStart(item.id); }} onDragEnd={props.onDragEnd} onKeyDown={(event) => { if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); props.onMove(index + (event.key === 'ArrowUp' ? -1 : 1)); } }}><GripVertical size={21} aria-hidden="true" /></button>
       <span className={styles.number}>{index + 1}</span><button className={styles.taskTitle} aria-expanded={open} onClick={props.onToggle}><strong>{item.task.title}</strong><span>{taskSourceLabel(item.task.source)} · {taskTypeLabels[item.task.type]}</span></button><span className={styles.points}>{pointsLabel(item.task.maxPoints)}</span>
       <button className={styles.iconButton} onClick={props.onToggle} aria-label={`${open ? 'Свернуть' : 'Раскрыть'} задание ${index + 1}`} aria-expanded={open}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
-      <Menu.Root modal={false}><Menu.Trigger asChild><button className={styles.iconButton} aria-label={`Действия с заданием ${index + 1}`}><MoreHorizontal size={20} /></button></Menu.Trigger><Menu.Portal><Menu.Content className={styles.menu} sideOffset={4} align="end"><Menu.Item disabled={index === 0} onSelect={() => props.onMove(index - 1)}>Выше</Menu.Item><Menu.Item disabled={index === count - 1} onSelect={() => props.onMove(index + 1)}>Ниже</Menu.Item><Menu.Item onSelect={() => setMoving(true)}>На позицию…</Menu.Item><Menu.Separator className={styles.menuRule} /><Menu.Item onSelect={props.onRemove}>Убрать из работы</Menu.Item></Menu.Content></Menu.Portal></Menu.Root>
+      <BloomActionMenu button={{ className: styles.iconButton, 'aria-label': `Действия с заданием ${index + 1}` }}
+        actions={[
+          { label: 'Выше', disabled: index === 0, run: () => props.onMove(index - 1) },
+          { label: 'Ниже', disabled: index === count - 1, run: () => props.onMove(index + 1) },
+          { label: 'На позицию…', run: () => setMoving(true) },
+          { label: 'Убрать из работы', divider: true, run: props.onRemove },
+        ]}><MoreHorizontal size={20} /></BloomActionMenu>
     </div>
     {moving && <form className={styles.moveForm} onSubmit={(event) => { event.preventDefault(); props.onMove(Number(new FormData(event.currentTarget).get('position')) - 1); setMoving(false); }}><label>Позиция<input autoFocus name="position" aria-label="Новая позиция задания" type="number" min={1} max={count} defaultValue={index + 1} required /></label><button className={styles.secondary}>Переместить</button><button type="button" className={styles.textButton} onClick={() => setMoving(false)}>Отмена</button></form>}
     {open && <div className={styles.taskBody}><BankTaskPreview data={item} compact /></div>}

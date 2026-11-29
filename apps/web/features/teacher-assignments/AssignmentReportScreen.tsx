@@ -1,5 +1,6 @@
 "use client";
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { LayoutGroup, MotionConfig, motion } from 'framer-motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
@@ -28,6 +29,7 @@ export function AssignmentReportView({ data, onRemovedLast, userId }: { data: As
   const context = useReportFilters(data.versionId, data.classes, userId);
   const { classId, search, status, photos, page, update } = context;
   const mobile = useMobileReport();
+  const indicatorGroup = useId();
   const [viewingId, setViewingId] = useState<string | null>(null);
   const viewing = data.recipients.find(item => item.id === viewingId);
   const query = search.trim().toLocaleLowerCase('ru');
@@ -51,9 +53,17 @@ export function AssignmentReportView({ data, onRemovedLast, userId }: { data: As
     </div>
     {data.automaticTaskCount > 0 && <div className={styles.testFilters} role="group" aria-label="Тестовая часть">
       <span className={styles.filterLabel}>Тестовая часть</span>
-      <div className={styles.statusOptions}>{filters.map((item) => <button type="button" key={item.id} className={styles.statusFilter} data-status={item.id} aria-pressed={status === item.id} onClick={() => update({ status: item.id, page: 1 })}>
-        {item.id !== 'all' && <TestStatusIcon status={item.id} />}{item.label}{' '}<span className={styles.statusCount}>{item.id === 'all' ? photoScoped.length : photoScoped.filter((row) => row.status === item.id).length}</span>
-      </button>)}</div>
+      <MotionConfig reducedMotion="user">
+        <LayoutGroup id={indicatorGroup}>
+          <div className={styles.statusOptions}>
+            {filters.map((item) => <button type="button" key={item.id} className={styles.statusFilter} data-status={item.id} aria-pressed={status === item.id} onClick={() => update({ status: item.id, page: 1 })}>
+              {status === item.id && <motion.span aria-hidden="true" className={styles.statusIndicator} layoutId="test-status" transition={{ duration: 0.16, ease: 'easeOut' }} />}
+              {item.id !== 'all' && <TestStatusIcon status={item.id} />}
+              <span>{item.label}</span>{' '}<span className={styles.statusCount}>{item.id === 'all' ? photoScoped.length : photoScoped.filter((row) => row.status === item.id).length}</span>
+            </button>)}
+          </div>
+        </LayoutGroup>
+      </MotionConfig>
     </div>}
     {shown.length ? mobile ? <MobileAssignmentList items={shown} data={data} showClass={!classId && data.classes.length > 1} onOpen={item => setViewingId(item.id)} /> : <table className={styles.report}><thead><tr><th scope="col">Ученик</th><th scope="col">Класс</th>{data.automaticTaskCount > 0 && <th scope="col">Тестовая часть</th>}{data.extendedTaskCount > 0 && <><th scope="col">Развёрнутая часть</th><th scope="col">Проверка решений</th></>}</tr></thead><tbody>{shown.map((item) => <AssignmentProgressRow key={item.id} item={item} data={data} onSolutions={() => setViewingId(item.id)} />)}</tbody></table> : <p className={ui.empty}>По этим фильтрам учеников нет.</p>}
     <div className={styles.pagination}><span>{filtered.length ? `${(activePage - 1) * 20 + 1}–${Math.min(activePage * 20, filtered.length)} из ${filtered.length}` : '0 учеников'}</span><div><button className={ui.secondary} disabled={activePage === 1} onClick={() => update({ page: activePage - 1 })}>Назад</button><span>{activePage} / {pages}</span><button className={ui.secondary} disabled={activePage === pages} onClick={() => update({ page: activePage + 1 })}>Далее</button></div></div>

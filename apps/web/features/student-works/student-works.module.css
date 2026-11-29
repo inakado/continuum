@@ -1,3 +1,4 @@
+.reviewBody { composes: surface from "../../components/ui/scrollbar.module.css"; }
 .page { min-height: 100vh; background: #fff; color: var(--catalog-ink); }
 .main { max-width: 1180px; margin: 0 auto; padding: 24px 48px 64px; }
 .nav { display: flex; align-items: stretch; gap: 36px; height: 60px; padding: 0 48px; border-bottom: 1px solid var(--catalog-border); }
@@ -56,7 +57,7 @@
 .draftNotice ol { padding-left: 24px; overflow-wrap: anywhere; }
 .answerHint { margin: 8px 0 0; max-width: 65ch; color: var(--catalog-muted); font-size: 13px; line-height: 1.5; }
 .reviewSummary { margin: 20px 0 12px; }
-.missingTasks { list-style: none; padding: 0; margin: 8px 0; max-height: 40vh; overflow-y: auto; }
+.missingTasks { composes: surface from "../../components/ui/scrollbar.module.css"; list-style: none; padding: 0; margin: 8px 0; max-height: 40vh; overflow-y: auto; }
 @media (max-width: 760px) {
   .main { padding: 20px 20px 48px; }
   .nav { padding: 0 20px; height: 48px; }
@@ -117,7 +118,7 @@
 .taskSheet > p { flex-shrink: 0; margin: 0; font-size: 13px; line-height: 1.5; }
 .sheetClose { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; background: #fff; color: var(--catalog-ink); cursor: pointer; }
 .taskSheet button:disabled { opacity: .5; cursor: default; }
-.taskMapBody { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px; }
+.taskMapBody { composes: surface from "../../components/ui/scrollbar.module.css"; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px; }
 .taskSheet .numberGrid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); max-height: none; overflow: visible; }
 .taskSheet .workInstructions { margin: 20px 0 0; }
 .taskSheet :is(button, summary):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }

@@ -123,8 +123,6 @@ it('supports accessible reordering, undo removal and a preview without answer ke
   expect(titles()).toEqual(['Температура', 'Давление', 'Объём']);
   await waitFor(() => expect(teacherWorksApi.update).toHaveBeenCalled(), { timeout: 1500 });
   fireEvent.click(screen.getByRole('button', { name: 'Действия с заданием 2' }));
-  // Radix opens menus on pointer-down rather than click.
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Действия с заданием 2' }), { button: 0, ctrlKey: false, pointerType: 'mouse' });
   const remove = await screen.findByRole('menuitem', { name: 'Убрать из работы' });
   fireEvent.click(remove);
   expect(titles()).toEqual(['Температура', 'Объём']);
