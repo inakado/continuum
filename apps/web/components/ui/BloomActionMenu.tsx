@@ -91,6 +91,14 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
       const target = event.target;
       if (target instanceof Node && !layer.current?.contains(target) && !trigger.current?.contains(target)) close(false);
     }
+    let blurTimer = 0;
+    function dismissFromFrame() {
+      // Iframe events stay in the child document. Focus settles after window blur.
+      window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        if (document.activeElement instanceof HTMLIFrameElement) close(false);
+      }, 0);
+    }
     let frame = 0;
     function position() {
       if (frame) return;
@@ -103,13 +111,18 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
       if (!(event.target instanceof Node && layer.current?.contains(event.target))) position();
     }
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("click", outside, true);
     document.addEventListener("focusin", outside);
+    window.addEventListener("blur", dismissFromFrame);
     window.addEventListener("resize", position);
     window.addEventListener("scroll", scroll, true);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(blurTimer);
       document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("click", outside, true);
       document.removeEventListener("focusin", outside);
+      window.removeEventListener("blur", dismissFromFrame);
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", scroll, true);
     };

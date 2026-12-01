@@ -11,6 +11,22 @@ type Props = { taskResults?: StudentWorkDetail['taskResults']; mobile: boolean; 
 const labels = { empty: 'без ответа', partial: 'частично', filled: 'есть ответ' };
 export default function StudentTaskNavigation({ items, answers, index, photoTaskIds, disabled, select, heading, mobile, instructions, taskResults }: Props) {
   const [open, setOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!mobile || !viewport) return;
+    const update = () => {
+      // Exclude pinch zoom and small changes from the browser toolbar.
+      setKeyboardVisible(window.innerHeight - viewport.height * viewport.scale > 120);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    window.addEventListener('resize', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [mobile]);
   const chosen = useRef(false);
   const list = useRef<HTMLElement>(null);
   useEffect(() => { setOpen(false); }, [mobile]);
@@ -27,7 +43,7 @@ export default function StudentTaskNavigation({ items, answers, index, photoTask
   })}</nav>;
   if (!mobile) return <aside className={question.taskNavigator} aria-label="Навигация по заданиям"><h2 className={question.navigatorTitle}>Задания</h2>{numbers}</aside>;
   return <>
-    <nav className={styles.mobileTaskBar} aria-label="Переключение заданий">
+    <nav className={styles.mobileTaskBar} data-keyboard-visible={keyboardVisible || undefined} aria-label="Переключение заданий">
       <button className={styles.textButton} type="button" disabled={disabled || index === 0} onClick={() => select(items[index - 1].id)}><ArrowLeft size={18} aria-hidden="true" />Назад</button>
       <button ref={trigger} className={styles.textButton} type="button" aria-label={`Задания · ${index + 1} из ${items.length}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => { chosen.current = false; setOpen(true); }}><Grid2X2 size={18} aria-hidden="true" />{index + 1} из {items.length}</button>
       <button className={styles.textButton} type="button" disabled={disabled || index === items.length - 1} onClick={() => select(items[index + 1].id)}>Далее<ArrowRight size={18} aria-hidden="true" /></button>

@@ -33,6 +33,31 @@ it('keeps the student menu role-specific and dismisses outside', async () => {
   fireEvent.pointerDown(document.body, { pointerType: 'mouse' });
   await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
 });
+it('dismisses the profile when a click moves focus into an embedded lesson', async () => {
+  const user = userEvent.setup();
+  render(<><ContinuumHeader homeHref="/teacher" /><iframe title="Лекция" /></>);
+  const trigger = screen.getByRole('button', { name: 'Профиль: Александр' });
+  await user.click(trigger);
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Подключение агента' })).toHaveFocus());
+
+  const frame = screen.getByTitle<HTMLIFrameElement>('Лекция');
+  const field = frame.contentDocument!.createElement('input');
+  frame.contentDocument!.body.append(field);
+  fireEvent.blur(window);
+  field.focus();
+  await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+  expect(document.activeElement).toBe(frame);
+  expect(state.logout).not.toHaveBeenCalled();
+});
+it('dismisses on an outside click without a preceding pointer event', async () => {
+  const user = userEvent.setup();
+  render(<><ContinuumHeader homeHref="/teacher" /><main /></>);
+  const trigger = screen.getByRole('button', { name: 'Профиль: Александр' });
+  await user.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(screen.getByRole('main'));
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
 it('honours a cancelled leave guard and does not sign out', async () => {
   const beforeLogout = vi.fn().mockResolvedValue(false), user = userEvent.setup();
   render(<ContinuumHeader homeHref="/student" beforeLogout={beforeLogout} />);
