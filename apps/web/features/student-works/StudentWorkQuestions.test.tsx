@@ -97,6 +97,27 @@ it('uses one compact task map on mobile, restores focus and keeps typed answers 
   expect(screen.getByRole('button', { name: 'Назад' })).toBeDisabled();
 });
 
+it('restores mobile task navigation when the keyboard closes while the answer stays focused', () => {
+  const media = window.matchMedia('(max-width: 760px)');
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ ...media, matches: true });
+  const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, scale: 1 });
+  vi.stubGlobal('visualViewport', viewport);
+  try {
+    render(<Example />);
+    const bar = screen.getByRole('navigation', { name: 'Переключение заданий' });
+    const answer = screen.getByRole('textbox');
+    answer.focus();
+    expect(bar).not.toHaveAttribute('data-keyboard-visible');
+    act(() => { viewport.height -= 300; viewport.dispatchEvent(new Event('resize')); });
+    expect(bar).toHaveAttribute('data-keyboard-visible');
+    act(() => { viewport.height = window.innerHeight; viewport.dispatchEvent(new Event('resize')); });
+    expect(bar).not.toHaveAttribute('data-keyboard-visible');
+    expect(answer).toHaveFocus();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('preserves answers and closes the task sheet when rotating between mobile and desktop', () => {
   let mobile = true;
   const listeners = new Set<() => void>();

@@ -5,6 +5,12 @@ import { filterReaderState, readerStorageKey, restoreReaderState, sandboxDocumen
 const manifest: InteractiveLessonManifest = { schemaVersion: 1, lessonId: 'kin-01', title: 'Кинематика', entrypoint: 'lesson.html', contentSha256: 'a'.repeat(64), sections: [{ id: 'intro', title: 'Начало' }], questions: [{ id: 'motion', revision: 2 }] };
 
 describe('interactive sandbox and persistence boundary', () => {
+  it('makes blank lesson space focusable without adding it to sequential keyboard navigation', () => {
+    const markup = sandboxDocument('<html lang="ru"><body>Лекция</body></html>');
+    const root = new DOMParser().parseFromString(markup, 'text/html').documentElement;
+    expect(root.getAttribute('tabindex')).toBe('-1');
+    expect(root.lang).toBe('ru');
+  });
   it('places the restrictive policy before imported markup, including a hostile CSP', () => {
     const html = '<meta http-equiv="Content-Security-Policy" content="default-src *"><script>window.bad=true</script>';
     const result = sandboxDocument(html);

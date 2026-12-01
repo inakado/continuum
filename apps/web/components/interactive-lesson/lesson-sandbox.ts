@@ -9,7 +9,8 @@ export const lessonSandboxPolicy = [
 ].join('; ');
 
 export function sandboxDocument(html: string) {
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${lessonSandboxPolicy}"><meta name="referrer" content="no-referrer">${html}`;
+  // Let taps on blank space focus the lesson in WebKit without adding a Tab stop.
+  return `<!doctype html><html tabindex="-1"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${lessonSandboxPolicy}"><meta name="referrer" content="no-referrer">${html}`;
 }
 
 export function filterReaderState(state: LessonReaderState, manifest: InteractiveLessonManifest): LessonReaderState {
