@@ -14,6 +14,11 @@ import BankTaskPreview from './BankTaskPreview';
 import { taskSourceLabel } from './task-source';
 import styles from './bank-task-correction.module.css';
 
+function CorrectionPreview({ data }: { data: AssessmentTaskView }) {
+  return <BankTaskPreview data={data} compact conditionOnly={data.task.type !== 'extended' || !data.solution?.trim()}
+    renderDetails={({ answer, answerLabel }) => <details className={styles.reference}><summary>{answerLabel}</summary>{answer}</details>} />;
+}
+
 export default function BankTaskCorrection({ task, onClose, trigger }: { task: AssessmentTaskView; onClose: () => void; trigger: RefObject<HTMLButtonElement | null> }) {
   const [preview, setPreview] = useState<AssessmentImportPreview | null>(null);
   const [error, setError] = useState('');
@@ -70,7 +75,7 @@ export default function BankTaskCorrection({ task, onClose, trigger }: { task: A
         {preview?.issues.length ? <ul className={styles.issues} role="alert">{preview.issues.map((issue, index) => <li key={index}><code>{issue.path}</code> {issue.message}</li>)}</ul> : null}
         {valid && <div className={styles.reviewBody}>
           <div className={styles.tabs} role="group" aria-label="Сравнение условия"><button type="button" aria-pressed={side === 'before'} onClick={() => setSide('before')}>Сейчас</button><button type="button" aria-pressed={side === 'after'} onClick={() => setSide('after')}>Исправление</button></div>
-          <div className={styles.comparison} data-side={side}><section className={styles.before} aria-label="Текущее условие"><h3>Сейчас</h3>{regrading && <CorrectionGrading task={task.task} />}<BankTaskPreview data={task} compact conditionOnly /></section><section className={styles.after} aria-label="Исправленное условие"><h3>Исправление</h3>{regrading && view.data && <CorrectionGrading task={view.data.task} />}{view.isPending ? <p role="status">Загружаем условие…</p> : view.error ? <p role="alert">{apiErrorMessage(view.error)} <button type="button" className={styles.secondary} onClick={() => void view.refetch()}>Повторить</button></p> : view.data && <BankTaskPreview data={view.data} compact conditionOnly />}</section></div>
+          <div className={styles.comparison} data-side={side}><section className={styles.before} aria-label="Текущее условие"><h3>Сейчас</h3>{regrading && <CorrectionGrading task={task.task} />}<CorrectionPreview data={task} /></section><section className={styles.after} aria-label="Исправленное условие"><h3>Исправление</h3>{regrading && view.data && <CorrectionGrading task={view.data.task} />}{view.isPending ? <p role="status">Загружаем условие…</p> : view.error ? <p role="alert">{apiErrorMessage(view.error)} <button type="button" className={styles.secondary} onClick={() => void view.refetch()}>Повторить</button></p> : view.data && <CorrectionPreview data={view.data} />}</section></div>
           {impact.isFetching && <p role="status">Проверяем влияние исправления…</p>}
           {impact.error && <p role="alert">{apiErrorMessage(impact.error)} <button type="button" className={styles.secondary} onClick={() => { setConfirmed(false); void impact.refetch(); }}>Повторить проверку</button></p>}
           {regrading && impact.data && <section className={styles.impact} aria-label="Предварительный пересчёт"><h3>Пересчёт баллов</h3><p>Работ: {impact.data.workCount}. Завершённых результатов: {impact.data.completedCount}. Изменятся: {impact.data.changes.length}.</p><ul>{impact.data.changes.slice(0, 5).map(change => <li key={change.recipientId}>{change.name} · {change.workTitle}<br />За задачу: {change.taskBefore} → {change.taskAfter}. Итог: {change.before} → {change.after}.</li>)}</ul>{impact.data.changes.length > 5 && <p>И ещё {impact.data.changes.length - 5} результатов.</p>}<p>Незавершённые работы сохранят ответы и будут проверены по исправленной шкале.</p></section>}

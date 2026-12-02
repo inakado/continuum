@@ -35,9 +35,9 @@ it('returns keyboard focus to the bank menu after dismissing the correction', as
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Действия с заданием' })).toHaveFocus());
 });
-function setup() {
+function setup(currentTask = task) {
   const close = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BankTaskCorrection task={task} onClose={close} trigger={createRef()} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BankTaskCorrection task={currentTask} onClose={close} trigger={createRef()} /></QueryClientProvider>);
   return close;
 }
 async function upload() {
@@ -108,4 +108,17 @@ it('requires another review after a stale impact conflict', async () => {
   fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(screen.getByRole('button', { name: 'Сохранить и перепроверить' }));
   await screen.findByRole('heading', { name: 'Задача исправлена' });
   expect(vi.mocked(teacherBankApi.correct).mock.calls[1][1].expectedImpactHash).toBe('c'.repeat(64));
+});
+
+it('lets the teacher read the previous and incoming extended reference before confirming', async () => {
+  const extended: AssessmentTaskView = { ...task, task: { ...task.task, type: 'extended' }, solution: 'Прежний эталон' };
+  vi.mocked(teacherBankApi.previewTask).mockResolvedValue({ ...extended, statement: 'Исправленное условие', solution: 'Новый эталон' });
+  setup(extended);
+  await upload();
+  const toggles = screen.getAllByText('Эталонное решение');
+  expect(toggles).toHaveLength(2);
+  for (const toggle of toggles) fireEvent.click(toggle);
+  expect(screen.getByText('Прежний эталон')).toBeVisible();
+  expect(screen.getByText('Новый эталон')).toBeVisible();
+  expect(teacherBankApi.correct).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 "use client";
+import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import type { ComponentProps } from 'react';
 import { Check, Minus, X } from 'lucide-react';
 import type { PublicAssessmentItem, StudentAnswerKey } from '@continuum/shared';
@@ -40,8 +41,9 @@ export default function StudentReviewedQuestion(props: Props) {
   const Icon = tone === 'correct' ? Check : tone === 'partial' ? Minus : X;
   const keys = answerKey.type === 'single_choice' ? [answerKey.optionId] : answerKey.type === 'multiple_choice' ? answerKey.optionIds : [];
   return <div className={styles.reviewed} data-tone={tone}>
+    <AssessmentHeading key={item.id} title={item.title} id={headingId} headingRef={headingRef} className={question.questionTitle} />
     <fieldset className={question.questions} disabled><legend className={question.srOnly}>Ответ на задание {position}</legend>
-      <article><h2 id={headingId} ref={headingRef} tabIndex={-1}>{item.title}</h2>
+      <article>
         <AssessmentMarkdown text={item.statement} images={item.images} />
         {item.type === 'single_choice' || item.type === 'multiple_choice' ? <div className={question.choices}>{item.options.map((option, index) => {
           const selected = answer?.type === 'single_choice' ? answer.optionId === option.id : answer?.type === 'multiple_choice' && answer.optionIds.includes(option.id);

@@ -1,4 +1,5 @@
 "use client";
+import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useStudentMobile } from './use-student-mobile';
@@ -63,7 +64,7 @@ function StudentWorkPlayer({ initial, onReload, reloadError, onUnavailable, entr
   const attempt = useStudentAttempt(initial);
   const hasExtended = initial.items.some((item) => item.type === 'extended');
   const automaticCount = initial.items.filter((item) => item.type !== 'extended').length;
-  const photos = useSolutionPhotos(initial.id, hasExtended);
+  const photos = useSolutionPhotos(initial.id, hasExtended, initial.presentationRevision);
   const [review, setReview] = useState(false);
   const finishTrigger = useRef<HTMLButtonElement>(null);
   const [requestedTask, setRequestedTask] = useState<{ id: string; request: number }>();
@@ -77,7 +78,7 @@ function StudentWorkPlayer({ initial, onReload, reloadError, onUnavailable, entr
   const expired = (error instanceof ApiError && error.status === 401) || session.data === null;
   const blocked = attempt.finishing || leave.leaving || expired || Boolean(draft.candidate);
   const playerStatus = <PlayerStatus attempt={attempt} photos={photos} onPhotos={id => setRequestedTask(previous => ({ id, request: (previous?.request ?? 0) + 1 }))} />;
-  return <StudentWorksShell beforeLeave={leave.request} mobileHeader={<header className={styles.mobilePlayerHeader}><Link className={styles.textButton} href="/student/works"><ArrowLeft size={18} aria-hidden="true" />К работам</Link>{playerStatus}<h1 title={initial.title}>{initial.title}</h1></header>}>
+  return <StudentWorksShell beforeLeave={leave.request} mobileHeader={<header className={styles.mobilePlayerHeader}><Link className={styles.textButton} href="/student/works"><ArrowLeft size={18} aria-hidden="true" />К работам</Link>{playerStatus}<AssessmentHeading as="h1" title={initial.title} /></header>}>
     <StudentLeaveDialog open={leave.failed} decide={leave.decide} />
     {expired && principal.id && <StudentReauthenticate owner={principal.id} login={principal.login} onReady={() => { attempt.retry(); void photos.retry(); }} />}
     {!mobile && <Link className={styles.textButton} href="/student/works">К работам</Link>}

@@ -14,9 +14,15 @@ const origin = 'http://localhost:3001', password = 'Local-review-123';
 const users: string[] = [], assignmentIds: string[] = [], workIds: string[] = [];
 const taskIds = [randomUUID(), randomUUID()];
 const graphKey = `reviewer-integration/${randomUUID()}.png`;
+const referenceKey = `reviewer-integration/${randomUUID()}.png`;
+const referenceImage = 'images/reference-only.png';
+const referenceMarkdown = (taskId: string) => `Эталон ${taskId}\n\n![Пояснение](${referenceImage})`;
+const referenceUrl = (recipient: string, task: string) => `/student/assessment-works/${recipient}/items/${task}/images/reference-only.png`;
 let teacher = '', colleague = '', student = '', teacherId = '', colleagueId = '', studentId = '', recipientId = '', classId = '', otherClassId = '', assignmentId = '', outsideRecipientId = '', outsideSolutionId = '', outsideStudentId = '', publishedRequestId = '';
 let key = '', secondKey = '', colleagueKey = '', keyId = '', secondKeyId = '', photo: Buffer;
 let solutions: string[] = [];
+let outsideSession = '';
+let referencePhoto: Buffer;
 const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n');
 async function cookie(login: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username: login, password }, headers: new Headers({ origin }), asResponse: true });
@@ -58,18 +64,28 @@ beforeAll(async () => {
   await db.studentProfile.update({ where: { userId: studentId }, data: { classId } });
   const outside = await identities.createStudent({ login: `review-s-${randomUUID()}`, password, leadTeacherId: colleagueId, firstName: 'Другой', lastName: 'Ученик' });
   outsideStudentId = outside.user.id; users.push(outsideStudentId);
+  outsideSession = await cookie(outside.user.login);
   const task = JSON.parse(await readFile(resolve(__dirname, '../../../../examples/assessment-package/extended-v1/tasks/shkolkovo-14449/task.json'), 'utf8'));
   photo = await readFile(resolve(__dirname, '../../../../examples/assessment-package/extended-v1/tasks/shkolkovo-14449/images/process.png'));
   await storage.putObject({ key: graphKey, body: photo, contentType: 'image/png' });
+  referencePhoto = await readFile(resolve(__dirname, '../../../../examples/assessment-package/pilot-v1/tasks/shkolkovo-24187/images/graph-a.png'));
+  await storage.putObject({ key: referenceKey, body: referencePhoto, contentType: 'image/png' });
   const workId = randomUUID(); workIds.push(workId);
   await db.assessmentWork.create({ data: { id: workId, teacherId, title: 'Проверка API', gradeBand: 'grade_10_11', items: [] } });
-  const version = await db.assessmentWorkVersion.create({ data: { workId, number: 1, revision: 1, data: { title: 'Проверка API', instructions: '', gradeBand: 'grade_10_11', items: taskIds.map((taskId) => ({ taskId, version: 1, data: { task, statement: 'Условие $p_1 = 100$. ![График](images/process.png)', solution: null, hash: 'a'.repeat(64), images: [{ path: 'images/process.png', key: graphKey, hash: 'b'.repeat(64), contentType: 'image/png' }] } })) } } });
+  const items = taskIds.map(taskId => ({ taskId, version: 1, data: {
+    task, statement: 'Условие $p_1 = 100$. ![График](images/process.png)', solution: referenceMarkdown(taskId), hash: 'a'.repeat(64),
+    images: [
+      { path: 'images/process.png', key: graphKey, hash: createHash('sha256').update(photo).digest('hex'), contentType: 'image/png' },
+      { path: referenceImage, key: referenceKey, hash: createHash('sha256').update(referencePhoto).digest('hex'), contentType: 'image/png' },
+    ],
+  } }));
+  const version = await db.assessmentWorkVersion.create({ data: { workId, number: 1, revision: 1, data: { title: 'Проверка API', instructions: '', gradeBand: 'grade_10_11', items } } });
   const assignment = await db.assessmentAssignment.create({ data: { versionId: version.id, classId, classTitle: '11 Проверка', academicYear: 2026 } });
   assignmentId = assignment.id; assignmentIds.push(assignmentId);
   const recipient = await db.assessmentRecipient.create({ data: { assignmentId, versionId: version.id, studentId: pupil.user.id, studentName: 'Тест Ученик', studentLogin: login, startedAt: new Date() } });
   recipientId = recipient.id;
   outsideRecipientId = (await db.assessmentRecipient.create({ data: { assignmentId, versionId: version.id, studentId: outsideStudentId, studentName: 'Другой Ученик', studentLogin: outside.user.login, startedAt: new Date() } })).id;
-  expect((await api(`/assessment-solutions/${outsideRecipientId}/items/${taskIds[0]}/photos/${randomUUID()}?revision=0`, 'PUT', photo, '', await cookie(outside.user.login), 'image/png')).status).toBe(200);
+  expect((await api(`/assessment-solutions/${outsideRecipientId}/items/${taskIds[0]}/photos/${randomUUID()}?revision=0`, 'PUT', photo, '', outsideSession, 'image/png')).status).toBe(200);
   outsideSolutionId = (await db.assessmentSolutionAnswer.findFirstOrThrow({ where: { recipientId: outsideRecipientId } })).id;
   for (const taskId of taskIds) expect((await api(`/assessment-solutions/${recipientId}/items/${taskId}/photos/${randomUUID()}?revision=0`, 'PUT', photo, '', student, 'image/png')).status).toBe(200);
   solutions = (await db.assessmentSolutionAnswer.findMany({ where: { recipientId }, orderBy: { taskId: 'asc' } })).map((row) => row.id);
@@ -80,6 +96,7 @@ afterAll(async () => {
   const photos = await db.assessmentSolutionPhoto.findMany({ where: { answer: { recipientId: { in: recipientIds } } } });
   for (const item of [...reports, ...photos]) await storage.deleteObject(item.objectKey);
   await storage.deleteObject(graphKey);
+  await storage.deleteObject(referenceKey);
   await db.reviewerWriteReceipt.deleteMany({ where: { assignmentId: { in: assignmentIds } } });
   await db.assessmentReview.deleteMany({ where: { solution: { recipientId: { in: recipientIds } } } });
   await db.assessmentReviewReport.deleteMany({ where: { solution: { recipientId: { in: recipientIds } } } });
@@ -185,6 +202,18 @@ it('downloads actual photos/images and publishes only complete current reviews; 
   const studentPath = `/assessment-solutions/${recipientId}/items/${taskId}/review`;
   expect((await api(studentPath, 'GET', undefined, '', student)).status).toBe(404);
   expect((await api(`/assessment-solutions/${recipientId}`, 'GET', undefined, '', student)).data.every((row: { publishedReview: unknown }) => row.publishedReview === null)).toBe(true);
+  const work = await api(`/student/assessment-works/${recipientId}`, 'GET', undefined, '', student);
+  expect(work.status).toBe(200);
+  expect(work.data.items).toHaveLength(2);
+  expect(JSON.stringify(work.data)).not.toContain('Эталон');
+  expect(JSON.stringify(work.data)).not.toContain('reference-only.png');
+  for (const item of work.data.items) {
+    expect(Object.keys(item.images)).toEqual(['images/process.png']);
+    const statementImage = await api(item.images['images/process.png'], 'GET', undefined, '', student);
+    expect(statementImage.status).toBe(200);
+    expect(statementImage.data).toEqual(photo);
+    expect((await api(referenceUrl(recipientId, item.id), 'GET', undefined, '', student)).status).toBe(404);
+  }
   expect((await api(`/assessment-solutions/${recipientId}/items/${taskId}/photos/${randomUUID()}?revision=1`, 'PUT', photo, '', student, 'image/png')).status).toBe(200);
   expect((await api(detail.photos[0].downloadPath)).status).toBe(409);
   const stale = { requestId: randomUUID(), items: [{ reviewId: saved.data.id, reviewRevision: 1, sourceRevision: 1, expectedPublishedRevision: null }] };
@@ -220,6 +249,33 @@ it('downloads actual photos/images and publishes only complete current reviews; 
   const execution = await api(`/teacher/assessment-assignments/${recipient.versionId}`, 'GET', undefined, '', teacher);
   expect(execution.data.recipients.find((row: { id: string }) => row.id === recipientId).progress).toEqual(progress);
 }, 30000);
+
+it('exposes the reference text and illustration only for the published task and its recipient, including zero points', async () => {
+  const { taskId } = await db.assessmentSolutionAnswer.findUniqueOrThrow({ where: { id: solutions[0] } });
+  const otherTaskId = taskIds.find(id => id !== taskId)!;
+  const answers = await api(`/assessment-solutions/${recipientId}`, 'GET', undefined, '', student);
+  expect(answers.status).toBe(200);
+  const published = answers.data.find((answer: { taskId: string }) => answer.taskId === taskId).publishedReview;
+  expect(published.points).toBe(0);
+  expect(published.referenceSolution).toEqual({ markdown: referenceMarkdown(taskId), images: { [referenceImage]: expect.any(String) } });
+  const download = await api(published.referenceSolution.images[referenceImage], 'GET', undefined, '', student);
+  expect(download.status).toBe(200);
+  expect(download.headers.get('content-type')).toContain('image/png');
+  expect(download.data).toEqual(referencePhoto);
+
+  const work = await api(`/student/assessment-works/${recipientId}`, 'GET', undefined, '', student);
+  expect(work.status).toBe(200);
+  expect(JSON.stringify(work.data)).not.toContain('reference-only.png');
+  expect(JSON.stringify(work.data)).not.toContain('Эталон');
+  expect(answers.data.find((answer: { taskId: string }) => answer.taskId === otherTaskId).publishedReview).toBeNull();
+  expect((await api(referenceUrl(recipientId, otherTaskId), 'GET', undefined, '', student)).status).toBe(404);
+  const ownAnswers = await api(`/assessment-solutions/${outsideRecipientId}`, 'GET', undefined, '', outsideSession);
+  expect(ownAnswers.status).toBe(200);
+  expect(ownAnswers.data.find((answer: { taskId: string }) => answer.taskId === taskId).publishedReview).toBeNull();
+  expect((await api(referenceUrl(outsideRecipientId, taskId), 'GET', undefined, '', outsideSession)).status).toBe(404);
+  expect((await api(`/assessment-solutions/${recipientId}`, 'GET', undefined, '', outsideSession)).status).toBe(404);
+  expect((await api(published.referenceSolution.images[referenceImage], 'GET', undefined, '', outsideSession)).status).toBe(404);
+});
 
 it('serializes photo upload against publication and never publishes a mismatched revision', async () => {
   const id = solutions[1];

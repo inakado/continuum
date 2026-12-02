@@ -194,3 +194,26 @@ it('opens the condition by task number and preserves score-cell drilldown and nu
   expect(grid.queryByRole('button', { name: /Открыть условие задания 1:/ })).not.toBeInTheDocument();
   expect(grid.getByRole('button', { name: 'Открыть условие задания 2: Работа газа' })).toBeVisible();
 });
+
+it('uses the first Escape to collapse a long task title and the next to dismiss its drawer', async () => {
+  const media = window.matchMedia('(max-width: 800px)');
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...media, matches: query === '(max-width: 800px)' }));
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, this.dataset.title ? 340 : 80, 24);
+  });
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(180);
+  render(<StatisticsReportView data={data} />);
+  const origin = screen.getByRole('button', { name: 'Открыть условие задания 1: Сила Лоренца' });
+  origin.focus();
+  fireEvent.click(origin);
+  const dialog = screen.getByRole('dialog', { name: 'Сила Лоренца' });
+  const toggle = within(dialog).getByRole('button', { name: 'Показать полное название' });
+  fireEvent.click(toggle);
+  fireEvent.keyDown(toggle, { key: 'Escape' });
+  expect(dialog).toBeVisible();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(toggle).toHaveFocus();
+  fireEvent.keyDown(toggle, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(origin).toHaveFocus());
+});

@@ -151,7 +151,7 @@
   .viewing .reader, .expanded .reader { display: flex; flex: 1; min-height: 0; }
   .readerHeader { gap: 8px; }
   .readerIdentity { flex: 1; }
-  .readerIdentity h2 { font-size: 19px; }
+  .readerIdentity h2 { font-size: 17px; }
   .readerActions { flex-basis: 100%; justify-content: flex-end; }
   .iconButton { width: 40px; min-height: 40px; }
   .mobileBack { display: inline-grid; border: 0; }

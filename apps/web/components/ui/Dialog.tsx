@@ -13,6 +13,7 @@ type DialogProps = {
   className?: string;
   overlayClassName?: string;
   onCloseAutoFocus?: DialogPrimitive.DialogContentProps['onCloseAutoFocus'];
+  onEscapeKeyDown?: DialogPrimitive.DialogContentProps['onEscapeKeyDown'];
 };
 
 export default function Dialog({
@@ -24,12 +25,13 @@ export default function Dialog({
   className = "",
   overlayClassName = "",
   onCloseAutoFocus,
+  onEscapeKeyDown,
 }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={`${styles.overlay} ${overlayClassName}`} />
-        <DialogPrimitive.Content className={`${styles.content} ${className}`} onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogPrimitive.Content className={`${styles.content} ${className}`} onCloseAutoFocus={onCloseAutoFocus} onEscapeKeyDown={onEscapeKeyDown}>
           {title ? <DialogPrimitive.Title className={styles.title}>{title}</DialogPrimitive.Title> : null}
           {description ? (
             <DialogPrimitive.Description className={styles.description}>

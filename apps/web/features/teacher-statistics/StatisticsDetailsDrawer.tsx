@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, ArrowLeft } from 'lucide-react';
 import type { AssessmentStatistics } from '@continuum/shared';
+import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import Dialog from '@/components/ui/Dialog';
 import { pointsLabel, taskSourceLabel, taskTypeLabels } from '@/features/teacher-bank/task-source';
 import { statisticsGroupStudents, type StatisticsGroup, type StatisticsSelection } from './statistics-table';
@@ -46,7 +47,15 @@ export default function StatisticsDetailsDrawer({ data, selection, filters, onSe
   const key = selection.kind === 'group' ? `${taskId}:${selection.group.assignmentId}:${selection.group.bucket}` : selection.kind === 'answer' ? `${taskId}:${selection.recipient}` : taskId;
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [key]);
   if (!task) return null;
-  return <Dialog open onOpenChange={(open) => { if (!open) close(); }} title={<span ref={heading} tabIndex={-1}>{student?.name ?? task.title}</span>} description={`Задание ${index + 1} · ${pointsLabel(task.maxPoints)}`} className={styles.drawer} overlayClassName={styles.answerOverlay}
+  return <Dialog open onOpenChange={(open) => { if (!open) close(); }} title={<span ref={heading} tabIndex={-1}>{student ? student.name : <AssessmentHeading key={task.id} as="span" title={task.title} />}</span>} description={`Задание ${index + 1} · ${pointsLabel(task.maxPoints)}`} className={styles.drawer} overlayClassName={styles.answerOverlay}
+    onEscapeKeyDown={event => {
+      const toggle = heading.current?.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('[data-heading-disclosure][aria-expanded="true"]');
+      if (toggle) {
+        event.preventDefault();
+        toggle.click();
+        toggle.focus({ preventScroll: true });
+      }
+    }}
     onCloseAutoFocus={(event) => { event.preventDefault(); if (restoreFocus.current instanceof HTMLElement && restoreFocus.current.isConnected) restoreFocus.current.focus(); }}>
     <button className={styles.drawerClose} aria-label="Закрыть подробности" onClick={close}><X size={20} aria-hidden="true" /></button>
     <div className={styles.drawerBody}>
