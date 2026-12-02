@@ -24,3 +24,25 @@
 .markdown .displayMath :global(mjx-container[display="true"]) { margin: 0; }
 
 .inlineMath[data-overflow] { display: block; max-width: 100%; overflow-x: auto; padding-block: 8px; }
+
+.referenceSheet { container-type: inline-size; }
+.referenceGrid { display: grid; gap: 18px; padding-block: 12px 4px; }
+.referenceGrid h3:first-child { margin: 0 0 8px; font-size: 16px; line-height: 1.45; scroll-margin-block-start: 16px; }
+.given, .working { min-width: 0; }
+.given ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 6px 16px; list-style: none; padding: 0; margin: 0; }
+.given li { min-width: 0; }
+.given li + li { margin-top: 0; }
+.given ul + p { margin: 8px 0 0; }
+.working { border-top: 1px solid var(--catalog-border); padding-top: 16px; }
+.working .taskImage, .working .enlargeImage { max-width: min(100%, 30rem); }
+.working .enlargeImage .taskImage { max-width: 100%; }
+.conclusion { margin-top: 20px; }
+.conclusion > p:only-of-type { width: fit-content; max-width: 100%; margin: 0; padding: 2px 8px; border: 1px solid currentColor; }
+@container (min-width: 38rem) {
+  .referenceGrid { grid-template-columns: minmax(8.5rem, 19%) minmax(0, 1fr); gap: 24px; padding-top: 20px; }
+  .referenceGrid h3:first-child { margin-bottom: 12px; font-size: 18px; scroll-margin-block-start: 20px; }
+  .given { border-right: 1px solid var(--catalog-border); padding-right: 16px; }
+  .given ul { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .given ul + p { width: calc(100% + 16px); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--catalog-border); }
+  .working { border: 0; padding: 0; }
+}

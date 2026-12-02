@@ -8,15 +8,18 @@ import { apiErrorMessage } from '@/lib/api/error-message';
 
 type Job = { taskId: string; id: string; file: File; replaceId?: string } | { taskId: string; id: string; remove: true };
 export type PhotoUploadItem = { id: string; taskId: string; name: string; status: 'waiting' | 'uploading' | 'uploaded' | 'error'; error?: string };
-export function useSolutionPhotos(recipientId: string, enabled: boolean) {
+export function useSolutionPhotos(recipientId: string, enabled: boolean, presentationRevision?: string) {
   const cache = useQueryClient();
-  const key = solutionQueryKeys.answers(recipientId);
+  const key = solutionQueryKeys.studentAnswers(recipientId, presentationRevision);
   const pending = useRef<Job[]>([]);
   const flight = useRef<Promise<boolean> | null>(null);
   const [uploads, setUploads] = useState<PhotoUploadItem[]>([]);
   const updateUpload = (id: string, patch: Partial<PhotoUploadItem>) => setUploads((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   const canRefresh = () => pending.current.length === 0 && !flight.current;
-  const query = useQuery({ queryKey: key, queryFn: () => solutionsApi.list(recipientId), enabled, refetchOnMount: 'always', refetchOnWindowFocus: canRefresh, refetchOnReconnect: canRefresh });
+  const query = useQuery({ queryKey: key, queryFn: () => solutionsApi.list(recipientId), enabled, refetchOnMount: 'always', refetchOnWindowFocus: canRefresh, refetchOnReconnect: canRefresh,
+    refetchInterval: ({ state }) => canRefresh() && state.data?.some(answer => answer.photos.length > 0 && !answer.publishedReview) ? 15000 : false,
+    refetchIntervalInBackground: false,
+  });
   const mutation = useMutation({ retry: false, networkMode: 'always', mutationFn: async () => {
     await cache.cancelQueries({ queryKey: key });
     while (pending.current.length) {

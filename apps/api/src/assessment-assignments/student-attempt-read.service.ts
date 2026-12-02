@@ -4,7 +4,8 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ObjectStorageService } from '../infra/storage/object-storage.service';
 import { WorkSnapshotSchema } from '../assessment-works/assessment-works-read.service';
-import { answersSchema, attemptState, publicItem } from './assignment-data';
+import { answersSchema, attemptState, markdownImages, publicItem, statementImages } from './assignment-data';
+import { readPublishedReview } from './published-review';
 import { progressScope, readWorkProgress } from './work-progress';
 import { applyAssessmentPresentations, assessmentPresentationRevision } from '../common/assessment-presentation';
 
@@ -47,7 +48,12 @@ export class StudentAttemptReadService {
     const original = snapshot.items.find((item) => item.taskId === taskId);
     const [item] = await applyAssessmentPresentations(this.db, original ? [original] : []);
     const image = item?.data.images.find((item) => item.path === `images/${name}`);
-    if (!image) throw new NotFoundException('Рисунок недоступен.');
+    if (!item || !image) throw new NotFoundException('Рисунок недоступен.');
+    if (!statementImages(item).some(entry => entry.path === image.path)) {
+      const isReference = item.data.task.type === 'extended' && item.data.solution &&
+        markdownImages(item, [item.data.solution]).some(entry => entry.path === image.path);
+      if (!isReference || !await readPublishedReview(this.db, id, taskId)) throw new NotFoundException('Рисунок недоступен.');
+    }
     const object = await this.storage.getObjectStream(image.key);
     if (!(object.stream instanceof Readable)) throw new Error('Хранилище вернуло неподдерживаемый поток.');
     return { ...object, stream: object.stream, contentType: image.contentType };

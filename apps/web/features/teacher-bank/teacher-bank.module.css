@@ -94,7 +94,7 @@
   .heading p { font-size: 14px; }
   .importWorkspace > .importList { max-height: 50dvh; overflow-y: auto; scrollbar-gutter: stable; }
   .previewColumn { margin-top: 24px; }
-  .previewHeader h2 { font-size: 22px; }
+  .previewHeader h2 { font-size: 17px; }
   .details summary span { float: none; display: block; padding-left: 18px; margin-top: 8px; }
   .uploadArea { align-items: flex-start; flex-wrap: wrap; padding: 18px; gap: 16px; }
   .uploadArea > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }

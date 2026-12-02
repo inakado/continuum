@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react';
 import styles from './bank-workspace.module.css';
 
-export default function BankTaskDetails({ answer, metadata, hasSolution }: { answer: ReactNode; metadata: ReactNode; hasSolution: boolean }) {
+export default function BankTaskDetails({ answer, metadata, answerLabel }: { answer: ReactNode; metadata: ReactNode; answerLabel: string }) {
   const [open, setOpen] = useState<'answer' | 'metadata' | null>(null);
   const [visited, setVisited] = useState({ answer: false, metadata: false });
   function toggle(key: 'answer' | 'metadata') {
@@ -44,7 +44,7 @@ export default function BankTaskDetails({ answer, metadata, hasSolution }: { ans
     };
   }, [id, open]);
   const sections = [
-    ...(answer ? [{ key: 'answer' as const, label: hasSolution ? 'Ответ и решение' : 'Ответ', content: answer }] : []),
+    ...(answer ? [{ key: 'answer' as const, label: answerLabel, content: answer }] : []),
     { key: 'metadata' as const, label: 'Метаданные', content: metadata },
   ];
   return <section className={styles.taskDetails} aria-label="Ответ и информация о задаче">

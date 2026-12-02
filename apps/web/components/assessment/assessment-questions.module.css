@@ -5,7 +5,8 @@
 .textButton:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
 .questions { border: 0; padding: 0; margin: 0; min-width: 0; }
 .questions > article { padding: 0; }
-.questions h2 { margin: 0 0 20px; font-size: 21px; line-height: 1.35; overflow-wrap: anywhere; }
+.questionTitle { margin: 0 0 20px; font-size: 21px; line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 800px) { .questionTitle { font-size: 17px; } }
 .workspace { color-scheme: light; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; align-items: start; border-top: 1px solid var(--catalog-border); padding-top: 28px; }
 .taskNavigator { position: sticky; top: 24px; min-width: 0; }
 .navigatorTitle { margin: 0 0 20px; font-size: 16px; line-height: 1.5; }

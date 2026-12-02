@@ -1,7 +1,8 @@
 "use client";
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { solutionPhotoPolicy, type SolutionAnswer } from '@continuum/shared';
+import AssessmentMarkdown from '@/components/assessment/AssessmentMarkdown';
 import SolutionPhotoList from '@/components/assessment/SolutionPhotoList';
 import type { StudentSolutionPhotos } from './use-solution-photos';
 import styles from './student-works.module.css';
@@ -28,7 +29,7 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
   function picker(id?: string) { replaceId.current = id; if (input.current) { input.current.multiple = !id; input.current.click(); } }
   return <section className={styles.solutionUpload} aria-label="Фотографии решения">
     <div className={styles.solutionHeading}><h3>Ваше решение</h3><span>{answer?.locked ? 'Проверено' : answer?.photos.length ? 'Ожидает проверки' : 'Фото ещё не добавлены'}</span></div>
-    <PublishedReview answer={answer} />
+    <PublishedReview key={taskId} answer={answer} />
     {controller.loading && <p role="status">Загружаем фотографии…</p>}
     <input ref={input} type="file" aria-label="Выбрать фотографии решения" className={styles.srOnly} tabIndex={-1} accept="image/jpeg,image/png,image/webp" multiple disabled={blocked} onChange={(event) => { choose(Array.from(event.target.files ?? []), replaceId.current); event.target.value = ''; }} />
     {answer && <SolutionPhotoList photos={answer.photos} actions={answer.locked ? undefined : (id, index) => <>
@@ -49,6 +50,20 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
 }
 
 function PublishedReview({ answer }: { answer: SolutionAnswer | undefined }) {
-  if (!answer?.publishedReview) return null;
-  return <div><p>{answer.publishedReview.points} из {answer.maxPoints} баллов</p><a className={styles.textButton} href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${answer.publishedReview.reportUrl}`} target="_blank" rel="noreferrer">Разбор решения · PDF</a></div>;
+  const [open, setOpen] = useState(false);
+  const summary = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (open) summary.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [open]);
+  const review = answer?.publishedReview;
+  if (!answer || !review) return null;
+  const reference = review.referenceSolution;
+  return <div>
+    <p>{review.points} из {answer.maxPoints} баллов</p>
+    <a className={styles.textButton} href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${review.reportUrl}`} target="_blank" rel="noreferrer">Разбор решения · PDF</a>
+    {reference?.markdown.trim() && <details className={styles.referenceSolution} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary ref={summary}>Эталонное решение</summary>
+      {open && <AssessmentMarkdown reference text={reference.markdown} images={reference.images} />}
+    </details>}
+  </div>;
 }

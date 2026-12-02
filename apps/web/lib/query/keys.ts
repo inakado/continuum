@@ -51,6 +51,7 @@ export const studentWorkQueryKeys = {
 } as const;
 export const solutionQueryKeys = {
   answers: (recipientId: string) => ['assessment-solutions', recipientId] as const,
+  studentAnswers: (recipientId: string, presentationRevision?: string) => ['assessment-solutions', recipientId, 'student', presentationRevision ?? ''] as const,
 } as const;
 export const statisticsQueryKeys = {
   all: () => ['teacher-statistics'] as const,

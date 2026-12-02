@@ -16,7 +16,9 @@ export const SolutionPhotoSchema = z.strictObject({
   sizeBytes: z.number().int().positive(), createdAt: z.iso.datetime(),
 });
 export const SolutionAnswerSchema = z.strictObject({
-  publishedReview: z.strictObject({ points: z.number().int().nonnegative(), revision: z.number().int().positive(), reportUrl: z.string() }).nullable().optional(),
+  publishedReview: z.strictObject({ points: z.number().int().nonnegative(), revision: z.number().int().positive(), reportUrl: z.string(),
+    referenceSolution: z.strictObject({ markdown: z.string(), images: z.record(z.string(), z.string()) }).optional(),
+  }).nullable().optional(),
   taskId: z.uuid(), title: z.string(), maxPoints: z.number().int().positive(), revision: z.number().int().nonnegative(), locked: z.boolean(),
   photos: z.array(SolutionPhotoSchema).max(solutionPhotoPolicy.maxPhotos),
 });

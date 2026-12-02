@@ -1,0 +1,9 @@
+{
+  "format": "continuum-assessment-package",
+  "version": 1,
+  "title": "Кинематика — два эталонных решения",
+  "tasks": [
+    "shkolkovo-27105",
+    "shkolkovo-14383"
+  ]
+}

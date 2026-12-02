@@ -6,16 +6,16 @@ import BankTaskDetails from './BankTaskDetails';
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it('names the answer by its actual content and omits it when the task has no answer key', () => {
-  const view = render(<BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} hasSolution />);
+  const view = render(<BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} answerLabel="Ответ и решение" />);
   expect(screen.getByRole('button', { name: 'Ответ и решение' })).toBeVisible();
-  view.rerender(<BankTaskDetails answer={null} metadata={<p>Источник</p>} hasSolution={false} />);
+  view.rerender(<BankTaskDetails answer={null} metadata={<p>Источник</p>} answerLabel="Ответ" />);
   expect(screen.queryByRole('button', { name: /Ответ/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Метаданные' })).toBeVisible();
 });
 
 it('opens in place and keeps the closed panel inert for the exit transition', async () => {
   const user = userEvent.setup();
-  render(<BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} hasSolution={false} />);
+  render(<BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} answerLabel="Ответ" />);
   const section = screen.getByRole('region', { name: 'Ответ и информация о задаче' });
   section.scrollIntoView = vi.fn();
   const trigger = screen.getByRole('button', { name: 'Метаданные' });
@@ -36,7 +36,7 @@ it.each([
   { controlsBottom: 793, contentHeight: 48, expected: 28 },
 ])('reveals only the clipped beginning inside the reader ($controlsBottom, $contentHeight)', async ({ controlsBottom, contentHeight, expected }) => {
   const user = userEvent.setup();
-  const { container } = render(<div data-bank-reader><BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} hasSolution={false} /></div>);
+  const { container } = render(<div data-bank-reader><BankTaskDetails answer={<p>42</p>} metadata={<p>Источник</p>} answerLabel="Ответ" /></div>);
   const reader = container.firstElementChild as HTMLElement;
   const trigger = screen.getByRole('button', { name: 'Метаданные' });
   const controls = trigger.parentElement;

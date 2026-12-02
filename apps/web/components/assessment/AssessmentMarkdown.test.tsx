@@ -14,3 +14,15 @@ it('renders table alignment from Markdown inside its own keyboard-accessible scr
   expect(within(region).getByRole('cell', { name: '100' })).toHaveStyle({ textAlign: 'right' });
   expect(screen.getByText('Условие.')).toBeVisible();
 });
+
+it('groups an authored physics solution and preserves the reading order of ordinary Markdown', () => {
+  const text = '## Дано\n\n- 20 м\n\nНайти время.\n\n## Решение\n\nХод вычислений.\n\n## Ответ\n\n2 с.';
+  const view = render(<AssessmentMarkdown reference images={{}} text={text} />);
+  expect(within(screen.getByRole('region', { name: 'Дано' })).getByText('Найти время.')).toBeVisible();
+  expect(within(screen.getByRole('region', { name: 'Решение' })).getByText('Ход вычислений.')).toBeVisible();
+  expect(within(screen.getByRole('region', { name: 'Ответ' })).getByText('2 с.')).toBeVisible();
+  view.rerender(<AssessmentMarkdown reference images={{}} text={'Пояснение.\n\n' + text} />);
+  expect(screen.queryByRole('region', { name: 'Дано' })).toBeNull();
+  expect(screen.getByText('Пояснение.')).toBeVisible();
+  expect(screen.getByText('2 с.')).toBeVisible();
+});

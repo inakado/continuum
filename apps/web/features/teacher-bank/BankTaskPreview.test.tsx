@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it } from 'vitest';
 import type { AssessmentPackageTask } from '@continuum/shared';
 import BankTaskPreview from './BankTaskPreview';
+import BankTaskDetails from './BankTaskDetails';
 
 it('shows the original upload date at the bottom of task metadata and omits it in import previews', () => {
   const data = { id: 'task', version: 2, task: { ...base, type: 'extended' as const }, statement: 'Условие.', images: {}, solution: null };
@@ -110,4 +111,23 @@ it('enlarges only standalone figures in visible teacher preview content', () => 
   expect(within(answer).getByRole('button', { name: 'Увеличить рисунок: Разбор' })).toBeVisible();
   view.rerender(<BankTaskPreview compact data={data} />);
   expect(screen.queryByRole('button', { name: /Увеличить рисунок/ })).not.toBeInTheDocument();
+});
+
+it('opens the extended reference with its figures in the bank and respects condition-only previews', () => {
+  const data = { id: 'task', version: 1, task: { ...base, type: 'extended' as const }, statement: 'Условие.',
+    solution: 'Ход решения.\n\n![Схема](images/graph.png)', images: { 'images/graph.png': '/teacher/assessment-bank/tasks/task/images/graph.png?version=1' } };
+  const view = render(<BankTaskPreview compact zoomFigures data={data} renderDetails={sections => <BankTaskDetails {...sections} />} />);
+  expect(screen.queryByText('Ход решения.')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Эталонное решение' }));
+  const reference = screen.getByRole('region', { name: 'Эталонное решение' });
+  expect(within(reference).getByText('Ход решения.')).toBeVisible();
+  expect(within(reference).getByRole('button', { name: 'Увеличить рисунок: Схема' })).toBeVisible();
+  view.rerender(<BankTaskPreview compact data={data} />);
+  expect(screen.getByText('Эталонное решение')).toBeVisible();
+  fireEvent.click(screen.getByText('Эталонное решение'));
+  expect(screen.getByText('Ход решения.')).toBeVisible();
+  view.rerender(<BankTaskPreview compact conditionOnly data={data} />);
+  expect(screen.queryByText('Ход решения.')).not.toBeInTheDocument();
+  view.rerender(<BankTaskPreview compact data={{ ...data, solution: null }} />);
+  expect(screen.queryByText('Эталонное решение')).not.toBeInTheDocument();
 });

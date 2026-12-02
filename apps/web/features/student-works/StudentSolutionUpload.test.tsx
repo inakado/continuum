@@ -62,12 +62,31 @@ it('shows a published zero score and PDF only after publication', async () => {
   const first = show({ ...added, publishedReview: null });
   await screen.findByText('Ожидает проверки');
   expect(screen.queryByRole('link', { name: 'Разбор решения · PDF' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Эталонное решение')).not.toBeInTheDocument();
   first.unmount();
   show({ ...added, locked: true, publishedReview: { points: 0, revision: 1, reportUrl: '/assessment-solutions/report.pdf' } });
   expect(await screen.findByText('0 из 2 баллов')).toBeVisible();
+  expect(screen.queryByText('Эталонное решение')).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Разбор решения · PDF' })).toHaveAttribute('href', 'http://localhost:3000/assessment-solutions/report.pdf');
   expect(screen.queryByRole('button', { name: 'Добавить фото' })).not.toBeInTheDocument();
 });
+
+it('opens a published reference inline with its protected images and preserves the review PDF', async () => {
+  const imagePath = '/student/assessment-works/work/items/task/images/graph.png';
+  show({ ...added, locked: true, publishedReview: { points: 0, revision: 1, reportUrl: '/review.pdf',
+    referenceSolution: { markdown: 'Ход решения.\n\n![Схема](images/graph.png)', images: { 'images/graph.png': imagePath } } } });
+  const summary = await screen.findByText('Эталонное решение');
+  expect(screen.queryByText('Ход решения.')).not.toBeInTheDocument();
+  fireEvent.click(summary);
+  expect(await screen.findByText('Ход решения.')).toBeVisible();
+  const picture = screen.getByRole('img', { name: 'Схема' });
+  expect(picture).toHaveAttribute('src', `http://localhost:3000${imagePath}`);
+  expect(picture).toHaveAttribute('crossorigin', 'use-credentials');
+  fireEvent.click(summary);
+  await waitFor(() => expect(picture).not.toBeInTheDocument());
+  expect(screen.getByRole('link', { name: 'Разбор решения · PDF' })).toBeVisible();
+});
+
 it('refreshes a published review on return, but does not refetch over an upload in flight', async () => {
   show(added);
   await screen.findByText('Ожидает проверки');
@@ -142,4 +161,22 @@ it('keeps pending files when refreshing fails and discards only files that were 
   expect(screen.queryByText('page-2.png')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Открыть фото 1' })).toBeVisible();
   expect(solutionsApi.remove).not.toHaveBeenCalled();
+});
+
+it('refreshes a submitted photo answer while the student is waiting on the page', async () => {
+  vi.useFakeTimers();
+  try {
+    show(added);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(screen.getByText('Ожидает проверки')).toBeVisible();
+    vi.mocked(solutionsApi.list).mockResolvedValue([{ ...added, locked: true, publishedReview: { points: 0, revision: 1,
+      reportUrl: '/review.pdf', referenceSolution: { markdown: 'Ход решения', images: {} } } }]);
+    await act(() => vi.advanceTimersByTimeAsync(15010));
+    expect(screen.getByText('Эталонное решение')).toBeVisible();
+    const requests = vi.mocked(solutionsApi.list).mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(30000));
+    expect(solutionsApi.list).toHaveBeenCalledTimes(requests);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -109,8 +109,34 @@ function renderNodes(nodes: AssessmentMarkdownNode[], images: Record<string, str
     return node.tag === 'table' ? <div key={key} className={styles.tableScroll} tabIndex={0} role="region" aria-label="Таблица данных">{content}</div> : content;
   });
 }
-const AssessmentMarkdown = memo(function AssessmentMarkdown({ text, images, onEnlarge }: { text: string; images: Record<string, string>; onEnlarge?: EnlargeImage }) {
-  try { return <div className={styles.markdown}>{renderNodes(parseAssessmentMarkdown(text), images, 'n', onEnlarge)}</div>; }
-  catch { return <p role="alert">Не удалось отобразить текст задания.</p>; }
+function referenceHeading(node: AssessmentMarkdownNode) {
+  if (node.kind !== 'element' || node.tag !== 'h3' || node.children.length !== 1) return;
+  const title = node.children[0];
+  return title.kind === 'text' ? title.value.trim() : undefined;
+}
+
+const AssessmentMarkdown = memo(function AssessmentMarkdown({ text, images, onEnlarge, reference = false }: {
+  text: string; images: Record<string, string>; onEnlarge?: EnlargeImage; reference?: boolean;
+}) {
+  try {
+    const nodes = parseAssessmentMarkdown(text);
+    const render = (part: AssessmentMarkdownNode[]) => renderNodes(part, images, 'n', onEnlarge);
+    if (reference && nodes.length && referenceHeading(nodes[0]) === 'Дано') {
+      const solution = nodes.findIndex(node => referenceHeading(node) === 'Решение');
+      const answer = nodes.findIndex(node => referenceHeading(node) === 'Ответ');
+      if (solution > 1 && answer > solution + 1 && answer < nodes.length - 1) {
+        return <div className={`${styles.markdown} ${styles.referenceSheet}`}>
+          <div className={styles.referenceGrid}>
+            <section aria-label="Дано" className={styles.given}>{render(nodes.slice(0, solution))}</section>
+            <div className={styles.working}>
+              <section aria-label="Решение">{render(nodes.slice(solution, answer))}</section>
+              <section aria-label="Ответ" className={styles.conclusion}>{render(nodes.slice(answer))}</section>
+            </div>
+          </div>
+        </div>;
+      }
+    }
+    return <div className={styles.markdown}>{render(nodes)}</div>;
+  } catch { return <p role="alert">Не удалось отобразить текст задания.</p>; }
 });
 export default AssessmentMarkdown;

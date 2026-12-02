@@ -1,0 +1,23 @@
+{
+  "id": "shkolkovo-27105",
+  "title": "Время увеличения скорости в три раза",
+  "gradeBand": "grade_10_11",
+  "topicPath": [
+    "Механика",
+    "Кинематика",
+    "Равноускоренное движение"
+  ],
+  "maxPoints": 2,
+  "source": {
+    "provider": "Школково",
+    "kind": "platform",
+    "externalId": "27105",
+    "collection": "22.05 Кинематика. Равноускоренное. Прямолинейное",
+    "sectionCode": "22.05",
+    "taskNumber": 13,
+    "exam": "ege",
+    "examYear": 2026,
+    "examTaskNumber": 22
+  },
+  "type": "extended"
+}

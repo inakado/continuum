@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { studentAnswerKey } from './student-answer-keys';
 import { gradeAssessmentAnswer } from '../common/assessment-grading';
-import { AssessmentAnswerSchema, type PublicAssessmentItem } from '@continuum/shared';
+import { AssessmentAnswerSchema, assessmentMarkdownImages, parseAssessmentMarkdown, type PublicAssessmentItem } from '@continuum/shared';
 import type { AssessmentRecipient, Prisma } from '@prisma/client';
 import type { WorkSnapshotSchema } from '../assessment-works/assessment-works-read.service';
 
@@ -19,10 +19,32 @@ export function attemptState(row: Pick<AssessmentRecipient, 'revision' | 'starte
     result: row.completedAt ? { correctCount: row.correctCount!, incorrectCount: row.incorrectCount!, partialCount: automatic.length - row.correctCount! - row.incorrectCount!, points: row.points!, maxPoints: automatic.reduce((sum, item) => sum + item.data.task.maxPoints, 0) } : null };
 }
 export type WorkSnapshot = z.infer<typeof WorkSnapshotSchema>;
-export function publicItem(recipientId: string, item: WorkSnapshot['items'][number] & { presentationVersion?: number }): PublicAssessmentItem {
+type WorkItem = WorkSnapshot['items'][number] & { presentationVersion?: number };
+
+export function markdownImages(item: WorkItem, fragments: string[]) {
+  if (!item.data.images.length) return [];
+  const paths = new Set(fragments.flatMap(text => assessmentMarkdownImages(parseAssessmentMarkdown(text))));
+  return item.data.images.filter(image => paths.has(image.path));
+}
+
+export function statementImages(item: WorkItem) {
+  const { task, statement } = item.data;
+  return markdownImages(item, [statement,
+    ...('options' in task ? task.options.map(option => option.content) : []),
+    ...('rows' in task ? task.rows.map(row => row.content) : []),
+  ]);
+}
+
+export function studentImageUrls(recipientId: string, item: WorkItem, images: WorkItem['data']['images']) {
+  return Object.fromEntries(images.map(image => [image.path,
+    `/student/assessment-works/${recipientId}/items/${item.taskId}/images/${encodeURIComponent(image.path.slice('images/'.length))}?presentation=${item.presentationVersion ?? item.version}`,
+  ]));
+}
+
+export function publicItem(recipientId: string, item: WorkItem): PublicAssessmentItem {
   const task = item.data.task;
   const base = { id: item.taskId, title: task.title, maxPoints: task.maxPoints, statement: item.data.statement,
-    images: Object.fromEntries(item.data.images.map((image) => [image.path, `/student/assessment-works/${recipientId}/items/${item.taskId}/images/${encodeURIComponent(image.path.slice('images/'.length))}?presentation=${item.presentationVersion ?? item.version}`])) };
+    images: studentImageUrls(recipientId, item, statementImages(item)) };
   switch (task.type) {
     case 'short_number': return { ...base, type: task.type, ...(task.unit ? { unit: task.unit } : {}) };
     case 'short_text': case 'extended': return { ...base, type: task.type };
