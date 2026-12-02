@@ -57,7 +57,9 @@ it('previews, requires unchanged meaning, applies once and closes after cleanup'
   fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(button); fireEvent.click(button);
   await screen.findByRole('heading', { name: 'Задача исправлена' });
   expect(teacherBankApi.correct).toHaveBeenCalledExactlyOnceWith(task.id, { importId: preview.id, expectedVersion: 1 });
-  fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
+  const done = screen.getByRole('button', { name: 'Готово' });
+  expect(done).toHaveFocus();
+  fireEvent.click(done);
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
   expect(teacherBankApi.discard).toHaveBeenCalledWith(preview.id);
 });

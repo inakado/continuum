@@ -64,9 +64,19 @@ export default function BankTaskCorrection({ task, onClose, trigger }: { task: A
   }
 
   return <Dialog.Root open onOpenChange={(open) => { if (!open) void close(); }}>
-    <Dialog.Portal><Dialog.Overlay className={styles.overlay} /><Dialog.Content className={styles.dialog} data-comparing={Boolean(valid && !correction.data)} onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
-      <header className={styles.header}><div className={styles.headerTop}><Dialog.Title>{correction.data ? 'Задача исправлена' : 'Исправить задачу'}</Dialog.Title><span className={styles.source} title={taskSourceLabel(task.task.source)}>{taskSourceLabel(task.task.source)}</span></div><Dialog.Description>{correction.data ? regrading ? 'Оценивание обновлено. Ответы и фотографии сохранены.' : 'Условие обновлено. Ответы и баллы сохранены.' : 'Исправление применяется в банке и связанных работах. Ответы и фотографии сохраняются.'}</Dialog.Description></header>
-      {correction.data ? <div className={styles.success} role="status"><p>Ученику с открытой работой исправление загрузится автоматически.</p><button type="button" className={styles.primary} disabled={busy} onClick={() => void close()}>Готово</button></div> : <>
+    <Dialog.Portal><Dialog.Overlay className={styles.overlay} /><Dialog.Content className={styles.dialog} data-comparing={Boolean(valid && !correction.data)} data-saved={Boolean(correction.data)} onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
+      {correction.data ? <>
+        <header className={styles.receipt}>
+          <span className={styles.source}>{taskSourceLabel(task.task.source)}</span>
+          <Dialog.Title>Задача исправлена</Dialog.Title>
+          <Dialog.Description>
+            {regrading ? 'Оценивание обновлено. Ответы и фотографии сохранены.' : 'Ответы и баллы сохранены.'}
+            {' В открытых работах задача обновится автоматически.'}
+          </Dialog.Description>
+        </header>
+        <div className={styles.receiptActions}><button type="button" className={styles.primary} autoFocus disabled={busy} onClick={() => void close()}>Готово</button></div>
+      </> : <>
+        <header className={styles.header}><div className={styles.headerTop}><Dialog.Title>Исправить задачу</Dialog.Title><span className={styles.source} title={taskSourceLabel(task.task.source)}>{taskSourceLabel(task.task.source)}</span></div><Dialog.Description>Исправление применяется в банке и связанных работах. Ответы и фотографии сохраняются.</Dialog.Description></header>
         <div className={styles.upload} data-ready={Boolean(valid)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void choose(event.dataTransfer.files[0]); }}>
           <Upload size={21} aria-hidden="true" /><div><strong title={filename || undefined}>{upload.isPending ? 'Проверяем исправление…' : filename || 'ZIP с исправленной задачей'}</strong>{!valid && <p>Одна задача · до 25 МБ</p>}</div><label className={styles.fileButton}>{preview ? 'Другой файл' : 'Выбрать ZIP'}<input type="file" accept=".zip,application/zip" disabled={busy} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ''; }} /></label>
         </div>

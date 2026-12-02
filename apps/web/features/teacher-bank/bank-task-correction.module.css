@@ -34,7 +34,18 @@
 .confirm input { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; accent-color: var(--catalog-accent, #3f5e9b); }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
 .issues, .error { color: var(--catalog-danger, #a12436); overflow-wrap: anywhere; font-size: 14px; overflow-y: auto; min-height: 0; }
-.success { padding-top: 16px; line-height: 1.5; }
+/* The comparison needs a workspace; its receipt fits the standard confirmation dialog. */
+.dialog[data-saved=true] {
+  inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+  width: min(424px, calc(100% - 32px)); height: auto; max-height: calc(100dvh - 32px);
+  box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  padding: 24px; border: 1px solid var(--catalog-border); border-radius: var(--catalog-control-radius);
+}
+.receipt { overflow-wrap: anywhere; }
+.receipt .source { display: block; white-space: normal; line-height: 1.4; }
+.receipt h2 { margin: 4px 0 12px; font-size: 22px; font-weight: 650; line-height: 1.3; }
+.receipt p { margin: 0; font-size: 14px; line-height: 1.6; }
+.receiptActions { display: flex; justify-content: flex-end; margin-top: 24px; }
 @media (max-width: 760px) {
   .dialog { inset: 0; transform: none; width: 100%; height: 100dvh; max-height: none; box-sizing: border-box; border: 0; border-radius: 0; padding: 20px 16px max(20px, env(safe-area-inset-bottom)); }
   .upload { flex-wrap: wrap; align-items: flex-start; }
