@@ -2,6 +2,7 @@
 import type { AssessmentAnswer, AssessmentTaskView } from '@continuum/shared';
 import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import BankTaskPreview from '@/features/teacher-bank/BankTaskPreview';
+import SolutionReviewFeedback from '@/components/assessment/SolutionReviewFeedback';
 import SolutionPhotoList from '@/components/assessment/SolutionPhotoList';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { matchingPositionLabel } from '@/lib/assessment/matching-position';
@@ -34,7 +35,7 @@ export default function StatisticsAnswerContent({ id, taskId, recipient }: { id:
     {query.data && !query.error && <>
       {student && <AssessmentHeading as="h3" title={query.data.item.task.title} />}
       {student && <section className={styles.studentAnswer}><h3>{student.score.state === 'in_progress' || student.score.state === 'not_started' ? 'Текущий ответ · работа не завершена' : 'Результат ученика'}</h3><ScoreValue cell={student.score} max={query.data.item.task.maxPoints} />{query.data.item.task.type !== 'extended' && <p className={styles.answerText}>{answerText(student.answer, query.data.item)}</p>}
-        {solution && <><SolutionPhotoList photos={solution.photos} />{solution.publishedReview && student.score.state === 'scored' && <a href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${solution.publishedReview.reportUrl}`} target="_blank" rel="noreferrer" className={ui.textButton}>Опубликованный разбор · PDF</a>}</>}
+        {solution && <><SolutionPhotoList photos={solution.photos} />{solution.publishedReview?.feedback && <SolutionReviewFeedback examTaskNumber={solution.examTaskNumber} feedback={solution.publishedReview.feedback} points={solution.publishedReview.points} maxPoints={solution.maxPoints} />}{solution.publishedReview?.reportUrl && student.score.state === 'scored' && <a href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${solution.publishedReview.reportUrl}`} target="_blank" rel="noreferrer" className={ui.textButton}>Опубликованный разбор · PDF</a>}</>}
       </section>}
       <BankTaskPreview data={query.data.item} compact />
     </>}

@@ -2,7 +2,7 @@
 
 Статус: текущая архитектура. История перехода — в `documents/exec-plans/completed/2026-10-24-library-implementation-history.md`; нереализованные расширения — в deferred roadmap.
 
-Общая база классов/учеников реализована в Identity & Access; банк, конструктор и ответы — контуры Assessment Bank, Assessment Works и Assessment Assignments; ключи агента/PDF/публикация — Reviewer API. Учительская статистика — отдельный read-only API и feature внутри Assessment Assignments: снимки версий, баллы и опубликованные проверки, без отдельного хранилища и пересчёта записанных итогов. Поведение — [ASSESSMENTS](ASSESSMENTS.md); канонические тестовые ответы открываются ученику после завершения его попытки, правила — [ASSESSMENTS](ASSESSMENTS.md).
+Общая база классов/учеников реализована в Identity & Access; банк, конструктор и ответы — контуры Assessment Bank, Assessment Works и Assessment Assignments; ключи агента, черновики разбора и публикация — Reviewer API. Учительская статистика — отдельный read-only API и feature внутри Assessment Assignments: снимки версий, баллы и опубликованные проверки, без отдельного хранилища и пересчёта записанных итогов. Поведение — [ASSESSMENTS](ASSESSMENTS.md); канонические тестовые ответы открываются ученику после завершения его попытки, правила — [ASSESSMENTS](ASSESSMENTS.md).
 
 ## 1. Архитектурная форма
 
@@ -117,9 +117,9 @@
 - Ключи проверяющего действуют до отзыва: `expiresAt = null` в `ReviewerDeviceKey` и Better Auth `Apikey`. Отзыв, деактивация преподавателя и ограничения выбранных учеников проверяются на каждом запросе и повторно внутри записи. Прежние конечные сроки по-прежнему проверяются.
 - `ReviewerDeviceKey` принадлежит преподавателю и ограничивает агента текущими учениками выбранных `classIds` и явными `studentIds`. Права чтения/черновиков/публикации фиксированы, выбор работ и делегирование коллеге отсутствуют. Доступ проверяется для каждого получателя, в том числе внутри общего назначения.
 - Старые `assignmentIds` и таблица `AssessmentReviewerGrant` сохранены только как данные прототипа, runtime их не использует; миграция отзывает прежние ключи без расширения прав.
-- `AssessmentReview`/`AssessmentReviewVersion` разделяют текущую и опубликованную редакцию; `AssessmentReviewReport` владеет закрытым PDF; `ReviewerWriteReceipt` сохраняет результат повторяемой записи.
+- `AssessmentReview`/`AssessmentReviewVersion` разделяют текущую и опубликованную редакцию. Поле `AssessmentReviewVersion.feedback` хранит замечания по критериям в JSON. Для файловых редакций `AssessmentReviewReport` хранит связь с закрытым PDF; `ReviewerWriteReceipt` сохраняет результат повторяемой записи.
 - Публикация сериализуется с фото через `assessment_recipients FOR UPDATE`, фиксирует exact-list ревизий и блокирует только проверенную задачу. Черновик не заменяет опубликованный результат.
-- CLI получает секрет из macOS Keychain, хранит manifest/фото вне Git и загружает локально подготовленный PDF. Сервер не запускает агента/нейросеть. Инструкция — [REVIEWER-CLIENT](REVIEWER-CLIENT.md).
+- CLI получает секрет из macOS Keychain, хранит manifest и фото вне Git. Команда `upload-draft --feedback` сохраняет балл и пункты разбора. Клиент также поддерживает файловые разборы прежнего формата. Сервер не запускает агента/нейросеть. Инструкция — [REVIEWER-CLIENT](REVIEWER-CLIENT.md).
 
 ### Assets
 

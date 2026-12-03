@@ -38,8 +38,9 @@ export class SolutionReadService {
       const reference = released.get(item.taskId);
       const markdown = reference?.data.solution;
       const referenceSolution = reference && markdown?.trim() ? { markdown, images: studentImageUrls(id, reference, markdownImages(reference, [markdown])) } : undefined;
-      return { taskId: item.taskId, title: item.data.task.title, maxPoints: item.data.task.maxPoints, revision: answer?.revision ?? 0, locked: Boolean(answer?.lockedAt),
-        publishedReview: published ? { points: published.points, revision: published.revision, ...(referenceSolution ? { referenceSolution } : {}), reportUrl: `/assessment-solutions/${id}/items/${item.taskId}/review` } : null,
+      const examTaskNumber = (reference ?? item).data.task.source?.examTaskNumber;
+      return { ...(examTaskNumber ? { examTaskNumber } : {}), taskId: item.taskId, title: item.data.task.title, maxPoints: item.data.task.maxPoints, revision: answer?.revision ?? 0, locked: Boolean(answer?.lockedAt),
+        publishedReview: published ? { points: published.points, revision: published.revision, ...(referenceSolution ? { referenceSolution } : {}), ...(published.feedback ? { feedback: published.feedback } : { reportUrl: `/assessment-solutions/${id}/items/${item.taskId}/review` }) } : null,
         photos: (answer?.photos ?? []).map((photo) => ({ id: photo.id, sizeBytes: photo.sizeBytes,
           contentType: photo.contentType as SolutionAnswer['photos'][number]['contentType'], createdAt: photo.createdAt.toISOString(),
           url: `/assessment-solutions/${id}/items/${item.taskId}/photos/${photo.id}`,
@@ -58,7 +59,7 @@ export class SolutionReadService {
   async publishedReport(user: Pick<AuthUser, 'id' | 'role'>, id: string, taskId: string) {
     await this.owned(user, id);
     const version = await readPublishedReview(this.db, id, taskId);
-    if (!version) throw new NotFoundException('Разбор пока не опубликован.');
+    if (!version?.report) throw new NotFoundException('Файл разбора недоступен.');
     const object = await this.storage.getObjectStream(version.report.objectKey);
     if (!(object.stream instanceof Readable)) throw new Error('Хранилище вернуло неподдерживаемый поток.');
     return object.stream;

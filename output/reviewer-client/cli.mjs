@@ -19745,7 +19745,17 @@ var ReviewerMeSchema = external_exports.strictObject({ userId: external_exports.
 var ReviewerListQuerySchema = external_exports.strictObject({ query: external_exports.string().trim().max(160).optional(), cursor: external_exports.uuid().optional(), limit: external_exports.coerce.number().int().min(1).max(100).default(50), state: external_exports.enum(["unreviewed", "draft", "stale", "published"]).optional() });
 var ReviewerReportCreateSchema = external_exports.strictObject({ solutionId: external_exports.uuid(), sourceRevision: external_exports.number().int().positive() });
 var ReviewerReportSchema = external_exports.strictObject({ id: external_exports.uuid(), solutionId: external_exports.uuid(), sourceRevision: external_exports.number().int(), ready: external_exports.boolean(), sha256: external_exports.string().nullable(), sizeBytes: external_exports.number().int().nullable() });
-var ReviewerDraftSchema = external_exports.strictObject({ requestId: external_exports.uuid(), sourceRevision: external_exports.number().int().positive(), expectedReviewRevision: external_exports.number().int().nonnegative(), points: external_exports.number().int().min(0).nullable(), reportId: external_exports.uuid().nullable() });
+var feedbackLine = external_exports.string().trim().min(1).max(600);
+var ReviewFeedbackSchema = external_exports.strictObject({
+  examDeductions: external_exports.array(feedbackLine).max(10),
+  teacherCriteria: external_exports.array(external_exports.strictObject({ text: feedbackLine, met: external_exports.boolean() })).max(10)
+});
+function deductionError(points, maxPoints, feedback) {
+  if (points === null || !feedback) return;
+  if (points === maxPoints && feedback.examDeductions.length) return "\u041F\u0440\u0438 \u043F\u043E\u043B\u043D\u043E\u043C \u0431\u0430\u043B\u043B\u0435 \u043E\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0441\u043F\u0438\u0441\u043E\u043A \u043E\u0441\u043D\u043E\u0432\u0430\u043D\u0438\u0439 \u0434\u043B\u044F \u0441\u043D\u0438\u0436\u0435\u043D\u0438\u044F \u043F\u0443\u0441\u0442\u044B\u043C.";
+  if (points < maxPoints && !feedback.examDeductions.length) return "\u0423\u043A\u0430\u0436\u0438\u0442\u0435, \u0437\u0430 \u0447\u0442\u043E \u0441\u043D\u0438\u0436\u0435\u043D \u0431\u0430\u043B\u043B \u0415\u0413\u042D.";
+}
+var ReviewerDraftSchema = external_exports.strictObject({ requestId: external_exports.uuid(), sourceRevision: external_exports.number().int().positive(), expectedReviewRevision: external_exports.number().int().nonnegative(), points: external_exports.number().int().min(0).nullable(), reportId: external_exports.uuid().nullable(), feedback: ReviewFeedbackSchema.optional() }).refine((value) => !(value.reportId && value.feedback), "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0434\u0438\u043D \u0444\u043E\u0440\u043C\u0430\u0442 \u0440\u0430\u0437\u0431\u043E\u0440\u0430.");
 var ReviewerReviewSchema = external_exports.strictObject({ id: external_exports.uuid(), revision: external_exports.number().int().positive(), sourceRevision: external_exports.number().int(), points: external_exports.number().int().nullable(), reportId: external_exports.uuid().nullable(), authorUserId: external_exports.uuid(), savedAt: external_exports.iso.datetime() });
 var ReviewerSolutionSummarySchema = external_exports.strictObject({ id: external_exports.uuid(), recipientId: external_exports.uuid(), taskId: external_exports.uuid(), studentName: external_exports.string(), title: external_exports.string(), sourceRevision: external_exports.number().int(), photoCount: external_exports.number().int(), state: external_exports.enum(["unreviewed", "draft", "stale", "published"]), review: ReviewerReviewSchema.nullable(), publishedRevision: external_exports.number().int().nullable() });
 var ReviewerSolutionsPageSchema = external_exports.strictObject({ items: external_exports.array(ReviewerSolutionSummarySchema), nextCursor: external_exports.uuid().nullable() });
@@ -19978,35 +19988,37 @@ async function loadManifest(path, origin, apiPrefix = "/api") {
 
 // scripts/reviewer/cleanup-reviewed.mjs
 import { realpath as realpath2, unlink as unlink2, lstat as lstat2, readFile as readFile2, readdir, rmdir } from "node:fs/promises";
-import { join as join2, dirname as dirname2, basename, sep } from "node:path";
-async function cleanupReviewed({ root, directory, operationPath, pdfPath, publication }) {
+import { join as join2, dirname as dirname2, basename, relative, sep } from "node:path";
+async function cleanupReviewed({ root, directory, operationPath, pdfPath, feedbackPath, publication }) {
   const base = await realpath2(root), job = await realpath2(directory);
   const inside = (path) => path.startsWith(job + sep);
   if ((await lstat2(directory)).isSymbolicLink() || !job.startsWith(base + sep)) throw new Error("\u041E\u0447\u0438\u0441\u0442\u043A\u0430 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u043D\u0443\u0442\u0440\u0438 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u043E\u0439 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A.");
   if (!inside(await realpath2(operationPath))) throw new Error("\u0424\u0430\u0439\u043B \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0438 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432\u043D\u0435 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
-  const pdf = join2(await realpath2(dirname2(pdfPath)), basename(pdfPath));
-  if (!inside(pdf)) throw new Error("PDF \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432\u043D\u0435 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
+  const file2 = feedbackPath ?? pdfPath;
+  const content = join2(await realpath2(dirname2(file2)), basename(file2));
+  if (!inside(content)) throw new Error("\u0420\u0430\u0437\u0431\u043E\u0440 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432\u043D\u0435 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
   const marker = await readJson(join2(job, "managed.json"));
   if (marker.owner !== "continuum-reviewer-pilot-v1") throw new Error("\u042D\u0442\u043E \u043D\u0435 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
   const manifest = await readJson(join2(job, "source.json")), source = ReviewerSolutionSchema.parse(manifest.source);
   const operation = await readJson(operationPath), input2 = operation.input, review = operation.review;
-  if (marker.solutionId !== source.id || marker.sourceRevision !== source.sourceRevision || input2?.solutionId !== source.id || input2.sourceRevision !== source.sourceRevision || !review?.reportId || review.reportId !== operation.reportId || review.sourceRevision !== source.sourceRevision || review.points !== input2.points || !/^[a-f0-9]{64}$/.test(input2.sha256)) throw new Error("\u041D\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u043E\u0439 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438\u043C\u0435\u043D\u043D\u043E \u044D\u0442\u043E\u0433\u043E PDF \u0438 \u043D\u0430\u0431\u043E\u0440\u0430 \u0444\u043E\u0442\u043E. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
+  const matchingFormat = input2?.format === "inline" ? Boolean(feedbackPath && review && review.reportId === null && marker.feedback === relative(job, content)) : Boolean(pdfPath && review?.reportId && review.reportId === operation.reportId);
+  if (marker.solutionId !== source.id || marker.sourceRevision !== source.sourceRevision || input2?.solutionId !== source.id || input2.sourceRevision !== source.sourceRevision || !matchingFormat || review.sourceRevision !== source.sourceRevision || review.points !== input2.points || !/^[a-f0-9]{64}$/.test(input2.sha256)) throw new Error("\u041D\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u043E\u0439 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438\u043C\u0435\u043D\u043D\u043E \u044D\u0442\u043E\u0433\u043E \u0440\u0430\u0437\u0431\u043E\u0440\u0430 \u0438 \u043D\u0430\u0431\u043E\u0440\u0430 \u0444\u043E\u0442\u043E. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
   ReviewerReviewSchema.parse(review);
   const published = ReviewerPublicationResultSchema.parse(publication);
   if (!published.items.some((item) => item.solutionId === source.id && item.reviewId === review.id && item.reviewRevision === review.revision && item.points === review.points)) throw new Error("\u041D\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u043E\u0439 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438 \u0438\u043C\u0435\u043D\u043D\u043E \u044D\u0442\u043E\u0439 \u0440\u0435\u0432\u0438\u0437\u0438\u0438. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
   const candidates = [...manifest.photos, ...manifest.images].map((item) => {
     if (!/^(photos|images)\/[A-Za-z0-9_./-]+$/.test(item.path) || item.path.split("/").some((part) => !part || part === ".." || part === ".")) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043E\u0447\u0438\u0441\u0442\u043A\u0438.");
     return { path: join2(job, item.path), hash: item.sha256 };
-  }).concat({ path: pdf, hash: input2.sha256 });
+  }).concat({ path: content, hash: input2.sha256 });
   if (marker.evaluationHash) candidates.push({ path: join2(job, "evaluation.json"), hash: marker.evaluationHash });
   const builds = [];
   for (const entry of await readdir(job, { withFileTypes: true })) {
     if (!entry.name.startsWith(".review-build-")) continue;
     if (!entry.isDirectory() || entry.isSymbolicLink()) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u0430\u044F \u043F\u0430\u043F\u043A\u0430 TeX.");
     const directory2 = join2(job, entry.name), files = await readdir(directory2, { withFileTypes: true });
-    if (files.some((file2) => !file2.isFile() || file2.isSymbolicLink() || !/^review\.(tex|aux|log|pdf|out|fls|fdb_latexmk|synctex\.gz)$/.test(file2.name))) throw new Error("\u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u044B \u0432 \u043F\u0430\u043F\u043A\u0435 TeX. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
-    for (const file2 of files) {
-      const path = join2(directory2, file2.name);
+    if (files.some((file3) => !file3.isFile() || file3.isSymbolicLink() || !/^review\.(tex|aux|log|pdf|out|fls|fdb_latexmk|synctex\.gz)$/.test(file3.name))) throw new Error("\u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u044B \u0432 \u043F\u0430\u043F\u043A\u0435 TeX. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
+    for (const file3 of files) {
+      const path = join2(directory2, file3.name);
       candidates.push({ path, hash: sha256(await readFile2(path)) });
     }
     builds.push(directory2);
@@ -20023,7 +20035,7 @@ async function cleanupReviewed({ root, directory, operationPath, pdfPath, public
     }
   }
   const receiptPath = join2(job, "receipt.json");
-  await writeJson(receiptPath, { version: 1, solutionId: source.id, sourceRevision: source.sourceRevision, review, publicationId: published.id, publishedAt: published.publishedAt, pdfSha256: input2.sha256, cleanedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  await writeJson(receiptPath, { version: 1, solutionId: source.id, sourceRevision: source.sourceRevision, review, publicationId: published.id, publishedAt: published.publishedAt, ...feedbackPath ? { feedbackSha256: input2.sha256 } : { pdfSha256: input2.sha256 }, cleanedAt: (/* @__PURE__ */ new Date()).toISOString() });
   for (const path of remaining) await unlink2(path).catch((error62) => {
     if (error62.code !== "ENOENT") throw error62;
   });
@@ -20049,7 +20061,7 @@ async function cleanupPublished({ root, origin, apiPrefix = "/api", publication 
       const directory = join2(parent, job.name);
       try {
         const marker = await readJson(join2(directory, "managed.json"));
-        if (marker.owner !== "continuum-reviewer-pilot-v1" || !marker.operation || !marker.pdf) continue;
+        if (marker.owner !== "continuum-reviewer-pilot-v1" || !marker.operation || !marker.pdf && !marker.feedback) continue;
         const local = (value) => {
           if (typeof value !== "string" || value.startsWith("/") || value.split("/").some((part) => !part || part === "." || part === "..")) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043F\u0443\u0442\u044C.");
           return join2(directory, value);
@@ -20058,7 +20070,7 @@ async function cleanupPublished({ root, origin, apiPrefix = "/api", publication 
         if (manifest.origin !== origin || manifest.apiPrefix !== apiPrefix || manifest.source?.id !== item.solutionId) continue;
         const operationPath = local(marker.operation), operation = await readJson(operationPath);
         if (operation.review?.id !== item.reviewId || operation.review?.revision !== item.reviewRevision) continue;
-        cleaned.push(await cleanupReviewed({ root, directory, operationPath, pdfPath: local(marker.pdf), publication: result }));
+        cleaned.push(await cleanupReviewed({ root, directory, operationPath, ...marker.feedback ? { feedbackPath: local(marker.feedback) } : { pdfPath: local(marker.pdf) }, publication: result }));
       } catch {
         retained.push({ solutionId: item.solutionId, reason: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B: \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0447\u0438\u0441\u0442\u043A\u0438 \u043D\u0435 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 publish --request \u0441 ID \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438." });
       }
@@ -20069,22 +20081,27 @@ async function cleanupPublished({ root, origin, apiPrefix = "/api", publication 
 
 // scripts/reviewer/commands.mjs
 import { readFile as readFile3, stat } from "node:fs/promises";
-import { dirname as dirname3, join as join3, relative } from "node:path";
-async function uploadDraft(api, { manifestPath, pdfPath, points, origin, apiPrefix = "/api", operationPath }) {
+import { dirname as dirname3, join as join3, relative as relative2 } from "node:path";
+async function uploadDraft(api, { manifestPath, pdfPath, feedbackPath, points, origin, apiPrefix = "/api", operationPath }) {
   await privateWorkspace(dirname3(manifestPath));
   const source = await loadManifest(manifestPath, origin, apiPrefix);
   if (points !== null && (!Number.isSafeInteger(points) || points < 0 || points > source.maxPoints)) throw new Error("\u0411\u0430\u043B\u043B\u044B \u0434\u043E\u043B\u0436\u043D\u044B \u0431\u044B\u0442\u044C \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043E\u0442 0 \u0434\u043E \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C\u0430 \u043B\u0438\u0431\u043E null.");
-  const info = await stat(pdfPath);
-  if (!info.isFile() || info.size > reviewerPolicy.reportMaxBytes) throw new Error("\u041D\u0443\u0436\u0435\u043D PDF \u043D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 20 \u041C\u0438\u0411.");
-  const bytes = await readFile3(pdfPath);
-  if (bytes.length < 8 || bytes.subarray(0, 5).toString() !== "%PDF-") throw new Error("\u0424\u0430\u0439\u043B \u043D\u0435 \u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F PDF.");
-  const input2 = { origin, apiPrefix, solutionId: source.id, sourceRevision: source.sourceRevision, expectedReviewRevision: source.review?.revision ?? 0, points, sha256: sha256(bytes) };
+  if (Boolean(feedbackPath) === Boolean(pdfPath)) throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u043E\u0434\u0438\u043D \u0444\u0430\u0439\u043B \u0440\u0430\u0437\u0431\u043E\u0440\u0430.");
+  const contentPath = feedbackPath ?? pdfPath;
+  const info = await stat(contentPath);
+  if (!info.isFile() || info.size > (feedbackPath ? 128 * 1024 : reviewerPolicy.reportMaxBytes)) throw new Error("\u0424\u0430\u0439\u043B \u0440\u0430\u0437\u0431\u043E\u0440\u0430 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u0435\u0442 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440.");
+  const bytes = await readFile3(contentPath);
+  const feedback = feedbackPath ? ReviewFeedbackSchema.parse(JSON.parse(bytes.toString("utf8"))) : void 0;
+  const reason = deductionError(points, source.maxPoints, feedback);
+  if (reason) throw new Error(reason);
+  if (!feedback && (bytes.length < 8 || bytes.subarray(0, 5).toString() !== "%PDF-")) throw new Error("\u0424\u0430\u0439\u043B \u043D\u0435 \u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F PDF.");
+  const input2 = { origin, apiPrefix, solutionId: source.id, sourceRevision: source.sourceRevision, expectedReviewRevision: source.review?.revision ?? 0, points, sha256: sha256(bytes), ...feedback ? { format: "inline" } : {} };
   const path = operationPath ?? join3(dirname3(manifestPath), `draft-${sha256(JSON.stringify(input2)).slice(0, 20)}.json`);
   const markerPath = join3(dirname3(manifestPath), "managed.json");
   const marker = await readJson(markerPath);
   const local = (value) => {
-    const path2 = relative(dirname3(manifestPath), value);
-    if (!path2 || path2.startsWith("..") || path2.startsWith("/")) throw new Error("PDF \u0438 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u0434\u043E\u043B\u0436\u043D\u044B \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u044C\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 source.json.");
+    const path2 = relative2(dirname3(manifestPath), value);
+    if (!path2 || path2.startsWith("..") || path2.startsWith("/")) throw new Error("\u0420\u0430\u0437\u0431\u043E\u0440 \u0438 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u0434\u043E\u043B\u0436\u043D\u044B \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u044C\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 source.json.");
     return path2;
   };
   if (marker.owner !== "continuum-reviewer-pilot-v1" || marker.solutionId !== source.id || marker.sourceRevision !== source.sourceRevision) throw new Error("\u041D\u0443\u0436\u043D\u0430 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u0430\u044F \u043F\u0430\u043F\u043A\u0430 download.");
@@ -20093,13 +20110,15 @@ async function uploadDraft(api, { manifestPath, pdfPath, points, origin, apiPref
     if (error62.code === "ENOENT") return null;
     throw error62;
   });
-  const localOperation = local(path), localPdf = local(pdfPath);
+  const localOperation = local(path), localContent = local(contentPath);
   const operation = await saveOperation(path, input2);
-  await writeJson(markerPath, { ...marker, operation: localOperation, pdf: localPdf, evaluationHash });
-  await api(`/reviewer/v1/reports/${operation.reportId}`, { method: "PUT", body: { solutionId: source.id, sourceRevision: source.sourceRevision } });
-  const report = ReviewerReportSchema.parse(await api(`/reviewer/v1/reports/${operation.reportId}/file`, { method: "PUT", body: bytes, contentType: "application/pdf" }));
-  if (!report.ready || report.sha256 !== input2.sha256 || report.sizeBytes !== bytes.length) throw new Error("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u043B \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C PDF. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u044D\u0442\u0443 \u0436\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443.");
-  const body = ReviewerDraftSchema.parse({ requestId: operation.requestId, sourceRevision: source.sourceRevision, expectedReviewRevision: input2.expectedReviewRevision, points, reportId: operation.reportId });
+  await writeJson(markerPath, { ...marker, operation: localOperation, pdf: feedback ? void 0 : localContent, feedback: feedback ? localContent : void 0, evaluationHash });
+  if (!feedback) {
+    await api(`/reviewer/v1/reports/${operation.reportId}`, { method: "PUT", body: { solutionId: source.id, sourceRevision: source.sourceRevision } });
+    const report = ReviewerReportSchema.parse(await api(`/reviewer/v1/reports/${operation.reportId}/file`, { method: "PUT", body: bytes, contentType: "application/pdf" }));
+    if (!report.ready || report.sha256 !== input2.sha256 || report.sizeBytes !== bytes.length) throw new Error("\u0421\u0435\u0440\u0432\u0435\u0440 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u043B \u0446\u0435\u043B\u043E\u0441\u0442\u043D\u043E\u0441\u0442\u044C PDF. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u044D\u0442\u0443 \u0436\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443.");
+  }
+  const body = ReviewerDraftSchema.parse({ requestId: operation.requestId, sourceRevision: source.sourceRevision, expectedReviewRevision: input2.expectedReviewRevision, points, reportId: feedback ? null : operation.reportId, feedback });
   const review = ReviewerReviewSchema.parse(await api(`/reviewer/v1/solutions/${source.id}/draft`, { method: "PUT", body }));
   const publicationItem = { reviewId: review.id, reviewRevision: review.revision, sourceRevision: review.sourceRevision, expectedPublishedRevision: source.publishedRevision };
   await writeJson(path, { ...operation, review, publicationItem });
@@ -20124,7 +20143,7 @@ node cli.mjs status | disconnect [--profile default]
 node cli.mjs assignments [--query \u0442\u0435\u043A\u0441\u0442] [--cursor UUID] [--limit 50]
 node cli.mjs solutions --assignment UUID [--state unreviewed|draft|stale|published] [--cursor UUID] [--limit 50]
 node cli.mjs download --solution UUID
-node cli.mjs upload-draft --manifest /path/source.json --pdf /path/review.pdf --points 2 [--operation /path/operation.json]
+node cli.mjs upload-draft --manifest /path/source.json --feedback /path/feedback.json --points 2 [--operation /path/operation.json]
 node cli.mjs publish --input /path/publication.json
 node cli.mjs publish --request UUID  (\u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u044E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u0443\u044E \u043E\u0447\u0438\u0441\u0442\u043A\u0443)
 
@@ -20136,7 +20155,7 @@ function required2(options, name) {
   return options[name];
 }
 async function main() {
-  const { values: options, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(["origin", "api-prefix", "profile", "query", "cursor", "limit", "assignment", "state", "solution", "manifest", "pdf", "points", "operation", "input", "request"].map((key) => [key, { type: "string" }]).concat([["dev", { type: "boolean" }], ["help", { type: "boolean" }]])) });
+  const { values: options, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(["origin", "api-prefix", "profile", "query", "cursor", "limit", "assignment", "state", "solution", "manifest", "pdf", "feedback", "points", "operation", "input", "request"].map((key) => [key, { type: "string" }]).concat([["dev", { type: "boolean" }], ["help", { type: "boolean" }]])) });
   const [command] = positionals;
   if (options.help || !command) {
     console.log(help);
@@ -20202,7 +20221,7 @@ async function main() {
   } else if (command === "upload-draft") {
     const value = required2(options, "points");
     const points = value === "null" ? null : /^\d+$/.test(value) ? Number(value) : NaN;
-    result = await uploadDraft(api, { origin, apiPrefix, manifestPath: resolve(required2(options, "manifest")), pdfPath: resolve(required2(options, "pdf")), points, operationPath: options.operation ? resolve(options.operation) : void 0 });
+    result = await uploadDraft(api, { origin, apiPrefix, manifestPath: resolve(required2(options, "manifest")), feedbackPath: options.feedback && resolve(options.feedback), pdfPath: options.pdf && resolve(options.pdf), points, operationPath: options.operation ? resolve(options.operation) : void 0 });
   } else if (command === "publish") {
     if (Boolean(options.input) === Boolean(options.request)) throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u043B\u0438\u0431\u043E --input \u0434\u043B\u044F \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438, \u043B\u0438\u0431\u043E --request \u0434\u043B\u044F \u0435\u0451 \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u0438.");
     if (options.request) {

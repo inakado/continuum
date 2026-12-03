@@ -1,3 +1,4 @@
+import { hasPublishedContent } from './published-review';
 import type { Prisma } from '@prisma/client';
 import type { WorkProgress } from '@continuum/shared';
 import type { WorkSnapshot } from './assignment-data';
@@ -16,7 +17,7 @@ export async function readWorkProgress(db: Prisma.TransactionClient, scopes: Ret
   } }) : [];
   const publishedRefs = answers.flatMap((answer) => answer.review?.publishedRevision != null ? [{ reviewId: answer.review.id, revision: answer.review.publishedRevision }] : []);
   const versions = publishedRefs.length ? await db.assessmentReviewVersion.findMany({ where: { OR: publishedRefs }, select: {
-    reviewId: true, revision: true, sourceRevision: true, points: true,
+    reviewId: true, revision: true, sourceRevision: true, points: true, feedback: true,
     report: { select: { solutionId: true, sourceRevision: true, confirmedAt: true } },
   } }) : [];
   const published = new Map(versions.map((version) => [`${version.reviewId}:${version.revision}`, version]));
@@ -32,7 +33,7 @@ export async function readWorkProgress(db: Prisma.TransactionClient, scopes: Ret
       if (!tasks.has(answer.taskId)) continue;
       if (answer._count.photos > 0) photoTaskCount++;
       const version = published.get(`${answer.review?.id}:${answer.review?.publishedRevision}`);
-      if (version && version.points !== null && version.sourceRevision === answer.revision && version.report?.confirmedAt && version.report.solutionId === answer.id && version.report.sourceRevision === answer.revision) publishedReviewTaskCount++;
+      if (version && hasPublishedContent(answer, version)) publishedReviewTaskCount++;
     }
     return [scope.id, { photoTaskCount, publishedReviewTaskCount, resultReady: (scope.automaticTaskCount === 0 || scope.completedAt !== null) && publishedReviewTaskCount === tasks.size }];
   }));

@@ -66,11 +66,22 @@
   .introActions .primary { width: 100%; }
 }
 .solutionUpload { margin-top: 32px; max-width: 860px; }
-.referenceSolution { margin: 4px 0 16px; min-width: 0; }
-.referenceSolution summary { width: fit-content; min-height: 44px; padding: 12px 0; color: var(--catalog-accent); cursor: pointer; scroll-margin-bottom: min(16dvh, 120px); }
-.referenceSolution summary:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
+.referenceSolution { margin: 8px 0 0; min-width: 0; }
+.solutionUpload .referenceSolution > summary {
+  color: var(--catalog-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  scroll-margin-block: 140px min(16dvh, 120px);
+}
+.referenceSolution > summary > svg { color: currentColor; }
+@media (hover: hover) {
+  .solutionUpload .referenceSolution > summary:hover { color: var(--catalog-accent-hover); text-decoration-thickness: 2px; }
+}
+.referenceSolution > button { color: var(--catalog-muted); }
 @media (max-width: 760px) {
-  .referenceSolution summary { scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom) + min(16dvh, 120px)); }
+  .referenceSolution summary { scroll-margin-block: 112px calc(64px + env(safe-area-inset-bottom) + min(16dvh, 120px)); }
 }
 .solutionHeading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
 .solutionHeading h3 { margin: 0; font-size: 18px; font-weight: 600; }

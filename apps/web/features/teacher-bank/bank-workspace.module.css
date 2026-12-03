@@ -77,9 +77,7 @@
 .readerBody > article > label { display: none; }
 .readerBody img { max-height: min(38dvh, 320px); }
 .taskDetails { margin-top: 12px; }
-.detailActions { display: flex; gap: 24px; }
-.detailActions button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--catalog-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.detailActions button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.detailActions { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .detailPanel { display: grid; grid-template-rows: 0fr; }
 .detailPanel[data-open="true"] { grid-template-rows: 1fr; }
 .detailClip { min-height: 0; overflow: hidden; }
@@ -135,7 +133,6 @@
 @media (hover: hover) and (pointer: fine) {
   .taskList li:hover:not([data-current="true"]):not(:has(input:checked)), .iconButton:hover:not(:disabled), .collectionActions button:hover:not(:disabled) { background: var(--catalog-hover); }
   .collectionActions button.uploadButton:hover:not(:disabled) { background: var(--catalog-accent-hover); }
-  .detailActions button:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (max-width: 1150px) { .workspace { width: calc(100% - 40px); grid-template-columns: 320px minmax(0, 1fr); gap: 16px; } .reader { padding-left: 16px; } .readerHeader { flex-wrap: wrap; gap: 8px; } .readerActions { margin-left: auto; } }
 @media (max-width: 800px) {

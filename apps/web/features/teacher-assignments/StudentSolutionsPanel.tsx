@@ -8,6 +8,7 @@ import { MobileAssignmentSummary } from './MobileAssignmentList';
 import { solutionsApi } from '@/lib/assessment/solutions.api';
 import { solutionQueryKeys } from '@/lib/query/keys';
 import { apiErrorMessage } from '@/lib/api/error-message';
+import SolutionReviewFeedback from '@/components/assessment/SolutionReviewFeedback';
 import SolutionPhotoList from '@/components/assessment/SolutionPhotoList';
 import ui from '@/features/teacher-works/teacher-works.module.css';
 import styles from './teacher-assignments.module.css';
@@ -25,7 +26,7 @@ export default function StudentSolutionsPanel({ item, data, mobile, close }: { i
     {query.isError && query.data && <p className={styles.muted}>Не удалось обновить решения. Показаны последние полученные данные.</p>}
     {hasSolutions && query.isPending && <p role="status">Загружаем решения…</p>}
     {query.error && <p role="alert" className={ui.error}>{apiErrorMessage(query.error)}</p>}
-    {query.data?.map((answer) => <article key={answer.taskId}><h3>{answer.title}</h3><p>{answer.publishedReview ? `Проверено · ${answer.publishedReview.points} из ${answer.maxPoints} баллов` : `${answer.locked ? 'На проверке' : answer.photos.length ? 'Ожидает проверки' : 'Решение не добавлено'} · Максимум: ${answer.maxPoints}`}</p>{answer.publishedReview && <a className={ui.textButton} href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${answer.publishedReview.reportUrl}`} target="_blank" rel="noreferrer">Разбор решения · PDF</a>}<SolutionPhotoList photos={answer.photos} /></article>)}
+    {query.data?.map((answer) => <article key={answer.taskId}><h3>{answer.title}</h3><p>{answer.publishedReview ? `Проверено · ${answer.publishedReview.points} из ${answer.maxPoints} баллов` : `${answer.locked ? 'На проверке' : answer.photos.length ? 'Ожидает проверки' : 'Решение не добавлено'} · Максимум: ${answer.maxPoints}`}</p>{answer.publishedReview?.feedback && <SolutionReviewFeedback examTaskNumber={answer.examTaskNumber} feedback={answer.publishedReview.feedback} points={answer.publishedReview.points} maxPoints={answer.maxPoints} />}{answer.publishedReview?.reportUrl && <a className={ui.textButton} href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${answer.publishedReview.reportUrl}`} target="_blank" rel="noreferrer">Разбор решения · PDF</a>}<SolutionPhotoList photos={answer.photos} /></article>)}
   </>;
   if (mobile) return <Dialog open onOpenChange={open => { if (!open) close(); }} title={<span ref={element => { heading.current = element; }} tabIndex={-1}>{name}</span>} description={<span className={styles.srOnly}>Выполнение ученика</span>} className={styles.mobileSolutions} onCloseAutoFocus={event => { event.preventDefault(); if (origin.current instanceof HTMLElement && origin.current.isConnected) origin.current.focus({ preventScroll: true }); }}>
     <button type="button" className={styles.mobileClose} aria-label="Закрыть выполнение" onClick={close}><X size={22} aria-hidden="true" /></button>

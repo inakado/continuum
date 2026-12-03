@@ -1,3 +1,4 @@
+import { hasPublishedContent } from './published-review';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { AssessmentStatistics, StatisticsTaskDetail } from '@continuum/shared';
@@ -30,12 +31,12 @@ export class StatisticsReadService {
     } });
     const refs = answers.flatMap((answer) => answer.review?.publishedRevision != null ? [{ reviewId: answer.review.id, revision: answer.review.publishedRevision }] : []);
     const versions = refs.length ? await tx.assessmentReviewVersion.findMany({ where: { OR: refs }, select: {
-      reviewId: true, revision: true, sourceRevision: true, points: true, report: { select: { solutionId: true, sourceRevision: true, confirmedAt: true } },
+      reviewId: true, revision: true, sourceRevision: true, points: true, feedback: true, report: { select: { solutionId: true, sourceRevision: true, confirmedAt: true } },
     } }) : [];
     const published = new Map(versions.map((version) => [`${version.reviewId}:${version.revision}`, version]));
     return answers.map((answer) => {
       const review = published.get(`${answer.review?.id}:${answer.review?.publishedRevision}`);
-      const valid = review?.sourceRevision === answer.revision && review.report?.confirmedAt && review.report.solutionId === answer.id && review.report.sourceRevision === answer.revision;
+      const valid = review && hasPublishedContent(answer, review);
       return { recipientId: answer.recipientId, taskId: answer.taskId, hasPhotos: answer._count.photos > 0, points: valid ? review.points : null };
     });
   }

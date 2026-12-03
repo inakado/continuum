@@ -16,7 +16,7 @@ node cli.mjs status | disconnect [--profile default]
 node cli.mjs assignments [--query текст] [--cursor UUID] [--limit 50]
 node cli.mjs solutions --assignment UUID [--state unreviewed|draft|stale|published] [--cursor UUID] [--limit 50]
 node cli.mjs download --solution UUID
-node cli.mjs upload-draft --manifest /path/source.json --pdf /path/review.pdf --points 2 [--operation /path/operation.json]
+node cli.mjs upload-draft --manifest /path/source.json --feedback /path/feedback.json --points 2 [--operation /path/operation.json]
 node cli.mjs publish --input /path/publication.json
 node cli.mjs publish --request UUID  (получить квитанцию и повторить локальную очистку)
 
@@ -29,7 +29,7 @@ function required(options, name) {
   return options[name];
 }
 async function main() {
-  const { values: options, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['origin', 'api-prefix', 'profile', 'query', 'cursor', 'limit', 'assignment', 'state', 'solution', 'manifest', 'pdf', 'points', 'operation', 'input', 'request'].map((key) => [key, { type: 'string' }]).concat([['dev', { type: 'boolean' }], ['help', { type: 'boolean' }]])) });
+  const { values: options, positionals } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['origin', 'api-prefix', 'profile', 'query', 'cursor', 'limit', 'assignment', 'state', 'solution', 'manifest', 'pdf', 'feedback', 'points', 'operation', 'input', 'request'].map((key) => [key, { type: 'string' }]).concat([['dev', { type: 'boolean' }], ['help', { type: 'boolean' }]])) });
   const [command] = positionals;
   if (options.help || !command) { console.log(help); return; }
   if (positionals.length !== 1) throw new Error('Лишние аргументы. Ключ нельзя передавать аргументом.');
@@ -80,7 +80,7 @@ async function main() {
   } else if (command === 'upload-draft') {
     const value = required(options, 'points');
     const points = value === 'null' ? null : /^\d+$/.test(value) ? Number(value) : NaN;
-    result = await uploadDraft(api, { origin, apiPrefix, manifestPath: resolve(required(options, 'manifest')), pdfPath: resolve(required(options, 'pdf')), points, operationPath: options.operation ? resolve(options.operation) : undefined });
+    result = await uploadDraft(api, { origin, apiPrefix, manifestPath: resolve(required(options, 'manifest')), feedbackPath: options.feedback && resolve(options.feedback), pdfPath: options.pdf && resolve(options.pdf), points, operationPath: options.operation ? resolve(options.operation) : undefined });
   } else if (command === 'publish') {
     if (Boolean(options.input) === Boolean(options.request)) throw new Error('Укажите либо --input для публикации, либо --request для её квитанции.');
     if (options.request) {

@@ -26,8 +26,7 @@
 .options > div { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--catalog-border); }
 .optionNumber { color: var(--catalog-muted); font-size: 14px; padding-top: 2px; }
 .details { margin-top: 24px; border-top: 1px solid var(--catalog-border); }
-.details summary { cursor: pointer; padding: 16px 0; font-size: 15px; font-weight: 600; }
-.details summary span { float: right; color: var(--catalog-muted); font-size: 12px; font-weight: 400; }
+.details > summary { display: flex; }
 .details > div { padding-bottom: 8px; }
 .details dl { margin: 0; font-size: 13px; line-height: 1.5; }
 .details dl > div { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 1fr); gap: 18px; padding: 7px 0; }
@@ -83,7 +82,6 @@
   .importWorkspace > .importList { max-height: 50dvh; overflow-y: auto; scrollbar-gutter: stable; }
   .previewColumn { margin-top: 24px; }
   .previewHeader h2 { font-size: 17px; }
-  .details summary span { float: none; display: block; padding-left: 18px; margin-top: 8px; }
   .uploadArea { align-items: flex-start; flex-wrap: wrap; padding: 18px; gap: 16px; }
   .uploadArea > div { min-width: 0; flex: 1; overflow-wrap: anywhere; }
   .uploadArea .secondary { width: 100%; margin-left: 0; }

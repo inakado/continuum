@@ -1,4 +1,5 @@
 "use client";
+import { TaskDisclosureSummary } from '@/components/assessment/TaskDisclosure';
 import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 
 import type { AssessmentTaskView } from '@continuum/shared';
@@ -44,8 +45,8 @@ export default function BankTaskPreview({ data, compact = false, hideAnswers = f
     {task.type === 'extended' ? !conditionOnly && <p className={styles.muted}>Ответ — фотографии решения · {pointsLabel(task.maxPoints)}</p> : 'options' in task ? <section className={styles.options} aria-label="Варианты ответа">{task.options.map((option, index) => <div key={option.id}><span className={styles.optionNumber}>{index + 1}</span><BankMarkdown text={option.content} {...markdownProps} /></div>)}</section>
       : !conditionOnly && <label className={styles.answer}>Ответ:<input readOnly aria-label="Поле ответа — предпросмотр" />{'unit' in task ? task.unit : ''}</label>}
     {!hideAnswers && !conditionOnly && (renderDetails ? renderDetails({ answer, answerLabel, metadata }) : <>
-      {answer && <details className={styles.details} open={!compact}><summary>{extended ? answerLabel : 'Ответ и проверка'}<span>Только преподавателю</span></summary>{answer}</details>}
-      <details className={styles.details}><summary>Источник и сведения</summary>{metadata}</details>
+      {answer && <details className={styles.details} open={!compact}><TaskDisclosureSummary note="Только преподавателю">{extended ? answerLabel : 'Ответ и проверка'}</TaskDisclosureSummary>{answer}</details>}
+      <details className={styles.details}><TaskDisclosureSummary>Источник и сведения</TaskDisclosureSummary>{metadata}</details>
     </>)}
   </article>;
 }

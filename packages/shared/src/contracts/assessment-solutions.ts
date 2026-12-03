@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ReviewFeedbackSchema } from './reviewer';
 
 export const solutionPhotoPolicy = {
   maxPhotos: 10,
@@ -16,10 +17,10 @@ export const SolutionPhotoSchema = z.strictObject({
   sizeBytes: z.number().int().positive(), createdAt: z.iso.datetime(),
 });
 export const SolutionAnswerSchema = z.strictObject({
-  publishedReview: z.strictObject({ points: z.number().int().nonnegative(), revision: z.number().int().positive(), reportUrl: z.string(),
+  publishedReview: z.strictObject({ points: z.number().int().nonnegative(), revision: z.number().int().positive(), reportUrl: z.string().optional(), feedback: ReviewFeedbackSchema.optional(),
     referenceSolution: z.strictObject({ markdown: z.string(), images: z.record(z.string(), z.string()) }).optional(),
   }).nullable().optional(),
-  taskId: z.uuid(), title: z.string(), maxPoints: z.number().int().positive(), revision: z.number().int().nonnegative(), locked: z.boolean(),
+  examTaskNumber: z.number().int().positive().optional(), taskId: z.uuid(), title: z.string(), maxPoints: z.number().int().positive(), revision: z.number().int().nonnegative(), locked: z.boolean(),
   photos: z.array(SolutionPhotoSchema).max(solutionPhotoPolicy.maxPhotos),
 });
 export const SolutionAnswersSchema = z.array(SolutionAnswerSchema);

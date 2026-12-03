@@ -1,4 +1,5 @@
 "use client";
+import { TaskDisclosureSummary } from '@/components/assessment/TaskDisclosure';
 
 import { useRef, useState, type RefObject } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -16,7 +17,7 @@ import styles from './bank-task-correction.module.css';
 
 function CorrectionPreview({ data }: { data: AssessmentTaskView }) {
   return <BankTaskPreview data={data} compact conditionOnly={data.task.type !== 'extended' || !data.solution?.trim()}
-    renderDetails={({ answer, answerLabel }) => <details className={styles.reference}><summary>{answerLabel}</summary>{answer}</details>} />;
+    renderDetails={({ answer, answerLabel }) => <details className={styles.reference}><TaskDisclosureSummary>{answerLabel}</TaskDisclosureSummary>{answer}</details>} />;
 }
 
 export default function BankTaskCorrection({ task, onClose, trigger }: { task: AssessmentTaskView; onClose: () => void; trigger: RefObject<HTMLButtonElement | null> }) {

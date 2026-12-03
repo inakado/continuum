@@ -318,6 +318,7 @@
 | `revision` | `Int` |  |
 | `sourceRevision` | `Int` |  |
 | `points` | `Int?` |  |
+| `feedback` | `Json?` |  |
 | `reportId` | `String?` | `@db.Uuid` |
 | `authorUserId` | `String` | `@db.Uuid` |
 | `keyId` | `String` | `@db.Uuid` |

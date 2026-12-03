@@ -330,6 +330,31 @@ it('makes an extended-only result ready only after all exact reviews are publish
   expect(overview.data.find((row: { versionId: string }) => row.versionId === recipient.versionId)).toMatchObject({ completedCount: 0, allPhotosCount: 1, allReviewsPublishedCount: 1 });
 });
 
+it('replaces a published file with inline feedback only after publication of the new revision', async () => {
+  const id = solutions[0];
+  const detail = (await api(`/reviewer/v1/solutions/${id}`)).data;
+  const feedback = { examDeductions: ['Пропущена подстановка в формулу расстояния.'], teacherCriteria: [{ text: 'Обосновать минимум.', met: false }] };
+  const saved = await api(`/reviewer/v1/solutions/${id}/draft`, 'PUT', {
+    requestId: randomUUID(), sourceRevision: detail.sourceRevision, expectedReviewRevision: detail.review.revision,
+    reportId: null, points: 1, feedback,
+  });
+  expect(saved.status).toBe(200);
+  const read = async () => (await api(`/assessment-solutions/${recipientId}`, 'GET', undefined, '', student)).data
+    .find((row: { taskId: string }) => row.taskId === detail.taskId).publishedReview;
+  expect(await read()).not.toHaveProperty('feedback');
+  expect((await api('/reviewer/v1/publications', 'POST', { requestId: randomUUID(), items: [{
+    reviewId: saved.data.id, reviewRevision: saved.data.revision, sourceRevision: detail.sourceRevision,
+    expectedPublishedRevision: detail.publishedRevision,
+  }] })).status).toBe(201);
+  const released = await read();
+  expect(released).toMatchObject({ points: 1, revision: saved.data.revision, feedback, referenceSolution: { markdown: referenceMarkdown(detail.taskId) } });
+  expect(released).not.toHaveProperty('reportUrl');
+  expect((await api(`/assessment-solutions/${recipientId}/items/${detail.taskId}/review`, 'GET', undefined, '', student)).status).toBe(404);
+  expect((await api(`/assessment-solutions/${recipientId}`, 'GET', undefined, '', outsideSession)).status).toBe(404);
+  const list = await api('/student/assessment-works', 'GET', undefined, '', student);
+  expect(list.data.find((row: { id: string }) => row.id === recipientId).progress.resultReady).toBe(true);
+});
+
 it('revokes one device without affecting another, and denies expired/inactive identities', async () => {
   expect((await api(`/teacher/reviewer-access/keys/${keyId}`, 'DELETE', undefined, '', teacher)).status).toBe(200);
   expect((await api('/reviewer/v1/me')).status).toBe(401);

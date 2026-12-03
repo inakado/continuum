@@ -16,7 +16,20 @@ export const ReviewerMeSchema = z.strictObject({ userId: z.uuid(), login: z.stri
 export const ReviewerListQuerySchema = z.strictObject({ query: z.string().trim().max(160).optional(), cursor: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(100).default(50), state: z.enum(['unreviewed', 'draft', 'stale', 'published']).optional() });
 export const ReviewerReportCreateSchema = z.strictObject({ solutionId: z.uuid(), sourceRevision: z.number().int().positive() });
 export const ReviewerReportSchema = z.strictObject({ id: z.uuid(), solutionId: z.uuid(), sourceRevision: z.number().int(), ready: z.boolean(), sha256: z.string().nullable(), sizeBytes: z.number().int().nullable() });
-export const ReviewerDraftSchema = z.strictObject({ requestId: z.uuid(), sourceRevision: z.number().int().positive(), expectedReviewRevision: z.number().int().nonnegative(), points: z.number().int().min(0).nullable(), reportId: z.uuid().nullable() });
+const feedbackLine = z.string().trim().min(1).max(600);
+export const ReviewFeedbackSchema = z.strictObject({
+  examDeductions: z.array(feedbackLine).max(10),
+  teacherCriteria: z.array(z.strictObject({ text: feedbackLine, met: z.boolean() })).max(10),
+});
+export type ReviewFeedback = z.infer<typeof ReviewFeedbackSchema>;
+
+export function deductionError(points: number | null, maxPoints: number, feedback?: ReviewFeedback) {
+  if (points === null || !feedback) return;
+  if (points === maxPoints && feedback.examDeductions.length) return 'При полном балле оставьте список оснований для снижения пустым.';
+  if (points < maxPoints && !feedback.examDeductions.length) return 'Укажите, за что снижен балл ЕГЭ.';
+}
+
+export const ReviewerDraftSchema = z.strictObject({ requestId: z.uuid(), sourceRevision: z.number().int().positive(), expectedReviewRevision: z.number().int().nonnegative(), points: z.number().int().min(0).nullable(), reportId: z.uuid().nullable(), feedback: ReviewFeedbackSchema.optional() }).refine(value => !(value.reportId && value.feedback), "Выберите один формат разбора.");
 export const ReviewerReviewSchema = z.strictObject({ id: z.uuid(), revision: z.number().int().positive(), sourceRevision: z.number().int(), points: z.number().int().nullable(), reportId: z.uuid().nullable(), authorUserId: z.uuid(), savedAt: z.iso.datetime() });
 export const ReviewerSolutionSummarySchema = z.strictObject({ id: z.uuid(), recipientId: z.uuid(), taskId: z.uuid(), studentName: z.string(), title: z.string(), sourceRevision: z.number().int(), photoCount: z.number().int(), state: z.enum(['unreviewed', 'draft', 'stale', 'published']), review: ReviewerReviewSchema.nullable(), publishedRevision: z.number().int().nullable() });
 export const ReviewerSolutionsPageSchema = z.strictObject({ items: z.array(ReviewerSolutionSummarySchema), nextCursor: z.uuid().nullable() });

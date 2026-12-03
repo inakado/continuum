@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ImagePlus } from 'lucide-react';
 import { solutionPhotoPolicy, type SolutionAnswer } from '@continuum/shared';
 import AssessmentMarkdown from '@/components/assessment/AssessmentMarkdown';
+import { TaskDisclosureButton, TaskDisclosureSummary } from '@/components/assessment/TaskDisclosure';
+import SolutionReviewFeedback from '@/components/assessment/SolutionReviewFeedback';
 import SolutionPhotoList from '@/components/assessment/SolutionPhotoList';
 import type { StudentSolutionPhotos } from './use-solution-photos';
 import styles from './student-works.module.css';
@@ -17,6 +19,7 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
   const answer = controller.answers.find((item) => item.taskId === taskId);
+  const reviewed = Boolean(answer?.publishedReview);
   const blocked = disabled || controller.busy || controller.pending || controller.loading || !answer || answer.locked;
   function choose(files: File[], replacement?: string) {
     setError(''); setDragging(false);
@@ -28,11 +31,11 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
   }
   function picker(id?: string) { replaceId.current = id; if (input.current) { input.current.multiple = !id; input.current.click(); } }
   return <section className={styles.solutionUpload} aria-label="Фотографии решения">
-    <div className={styles.solutionHeading}><h3>Ваше решение</h3><span>{answer?.locked ? 'Проверено' : answer?.photos.length ? 'Ожидает проверки' : 'Фото ещё не добавлены'}</span></div>
     <PublishedReview key={taskId} answer={answer} />
+    {!reviewed && <div className={styles.solutionHeading}><h3>Ваше решение</h3><span>{answer?.locked ? 'Проверено' : answer?.photos.length ? 'Ожидает проверки' : 'Фото ещё не добавлены'}</span></div>}
     {controller.loading && <p role="status">Загружаем фотографии…</p>}
     <input ref={input} type="file" aria-label="Выбрать фотографии решения" className={styles.srOnly} tabIndex={-1} accept="image/jpeg,image/png,image/webp" multiple disabled={blocked} onChange={(event) => { choose(Array.from(event.target.files ?? []), replaceId.current); event.target.value = ''; }} />
-    {answer && <SolutionPhotoList photos={answer.photos} actions={answer.locked ? undefined : (id, index) => <>
+    {answer && <SolutionPhotoList photos={answer.photos} attachments={reviewed && answer.locked} actions={answer.locked ? undefined : (id, index) => <>
       <button type="button" className={styles.textButton} disabled={blocked} aria-label={`Заменить фото ${index + 1}`} onClick={() => picker(id)}>Заменить</button>
       <button type="button" className={styles.textButton} disabled={blocked} aria-label={`Удалить фото ${index + 1}`} onClick={() => confirmation.ask({ title: 'Удалить фотографию?', description: `Фото ${index + 1} будет удалено из решения. При необходимости его можно загрузить заново.`, confirmText: 'Удалить фото', destructive: true }, async () => { controller.remove(taskId, id); if (!await controller.flush()) throw new Error('Не удалось удалить фото. Проверьте соединение и повторите попытку.'); })}>Удалить</button>
     </>} />}
@@ -52,18 +55,26 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
 function PublishedReview({ answer }: { answer: SolutionAnswer | undefined }) {
   const [open, setOpen] = useState(false);
   const summary = useRef<HTMLElement>(null);
+  const returnToSummary = useRef(false);
   useLayoutEffect(() => {
-    if (open) summary.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (!open && !returnToSummary.current) return;
+    if (returnToSummary.current) summary.current?.focus({ preventScroll: true });
+    returnToSummary.current = false;
+    summary.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [open]);
   const review = answer?.publishedReview;
   if (!answer || !review) return null;
   const reference = review.referenceSolution;
-  return <div>
-    <p>{review.points} из {answer.maxPoints} баллов</p>
-    <a className={styles.textButton} href={`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3000'}${review.reportUrl}`} target="_blank" rel="noreferrer">Разбор решения · PDF</a>
+  return <SolutionReviewFeedback examTaskNumber={answer.examTaskNumber} feedback={review.feedback} points={review.points} maxPoints={answer.maxPoints}>
     {reference?.markdown.trim() && <details className={styles.referenceSolution} onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary ref={summary}>Эталонное решение</summary>
-      {open && <AssessmentMarkdown reference text={reference.markdown} images={reference.images} />}
+      <TaskDisclosureSummary ref={summary}>Эталонное решение</TaskDisclosureSummary>
+      {open && <>
+        <AssessmentMarkdown reference text={reference.markdown} images={reference.images} />
+        <TaskDisclosureButton aria-expanded={open} onClick={() => {
+          returnToSummary.current = true;
+          summary.current?.click();
+        }}>Свернуть решение</TaskDisclosureButton>
+      </>}
     </details>}
-  </div>;
+  </SolutionReviewFeedback>;
 }

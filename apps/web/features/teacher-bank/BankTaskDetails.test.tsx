@@ -48,3 +48,13 @@ it.each([
   expect(reader.scrollTop).toBe(expected);
   expect(trigger).toHaveFocus();
 });
+
+it('returns to the metadata trigger after closing at the bottom', async () => {
+  const user = userEvent.setup();
+  render(<div data-bank-reader><BankTaskDetails answer={null} metadata={<p>Источник</p>} answerLabel="Ответ" /></div>);
+  const trigger = screen.getByRole('button', { name: 'Метаданные' });
+  await user.click(trigger);
+  await user.click(screen.getByRole('button', { name: 'Свернуть метаданные' }));
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  expect(trigger).toHaveFocus();
+});
