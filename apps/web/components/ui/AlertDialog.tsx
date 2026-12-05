@@ -15,6 +15,7 @@ type AlertDialogProps = {
   confirmDisabled?: boolean;
   destructive?: boolean;
   busy?: boolean;
+  busyText?: string;
   error?: string;
   returnFocus?: () => void;
 };
@@ -30,6 +31,7 @@ export default function AlertDialog({
   confirmDisabled = false,
   destructive = false,
   busy = false,
+  busyText = "Выполняем…",
   error,
   returnFocus,
 }: AlertDialogProps) {
@@ -57,7 +59,7 @@ export default function AlertDialog({
                 className={`${styles.confirmButton} ${destructive ? styles.confirmButtonDanger : ""}`}
                 disabled={confirmDisabled || busy}
               >
-                {busy ? "Выполняем…" : confirmText}
+                {busy ? busyText : confirmText}
               </button>
             </AlertDialogPrimitive.Action>
           </div>

@@ -25,8 +25,6 @@
 .stateFilter { display: grid; gap: 8px; color: var(--catalog-muted); font-size: 14px; min-width: 220px; }
 .page input:not([type="checkbox"]), .page select, .page textarea { min-height: 44px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: #fff; color: var(--catalog-ink); padding: 10px 12px; font: inherit; width: 100%; min-width: 0; }
 .page select { appearance: none; padding-right: 40px; text-overflow: ellipsis; }
-.selectWrap { display: inline-flex; position: relative; min-width: 0; }
-.selectWrap > svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .works { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--catalog-control-border); }
 .works li { border-bottom: 1px solid var(--catalog-border); }
 .works .workListRow { display: flex; align-items: center; flex-wrap: wrap; gap: 0 20px; }

@@ -9,6 +9,7 @@ it('keeps the work on failed login and refuses to resume under another account',
   const ready = vi.fn();
   vi.mocked(authApi.signIn).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ user: { id: 'other', role: 'student' } } as never).mockResolvedValueOnce({ user: { id: 'owner', role: 'student' } } as never);
   render(<QueryClientProvider client={new QueryClient()}><StudentReauthenticate owner="owner" login="student1" onReady={ready} /></QueryClientProvider>);
+  await waitFor(() => expect(screen.getByLabelText('Пароль для продолжения работы')).toHaveFocus());
   const submit = () => { fireEvent.change(screen.getByLabelText('Пароль для продолжения работы'), { target: { value: 'password' } }); fireEvent.click(screen.getByRole('button', { name: 'Войти и продолжить' })); };
   submit();
   await screen.findByRole('alert');

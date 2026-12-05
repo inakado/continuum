@@ -17,6 +17,7 @@ export default function WorkBankPicker({ existing, grade, onClose, onAdd }: { ex
   const [mode, setMode] = useState<'bank' | 'selected'>('bank');
   const heading = useRef<HTMLHeadingElement>(null);
   const [selected, setSelected] = useState<Map<string, AssessmentTaskSummary>>(() => new Map());
+  const [clearedSelection, setClearedSelection] = useState<typeof selected | null>(null);
   const [viewId, setView] = useState<string | null>(null); const [mobileView, setMobileView] = useState(false);
   const [adding, setAdding] = useState(false); const [error, setError] = useState('');
   const bank = useTeacherBank(query);
@@ -26,8 +27,17 @@ export default function WorkBankPicker({ existing, grade, onClose, onAdd }: { ex
   const currentTask = tasks.find((task) => task.id === viewId) ?? tasks[0];
   const used = new Set(existing.map((item) => item.id));
   useEffect(() => { heading.current?.focus(); }, [mode]);
-  function changeMode(next: typeof mode) { setMode(next); setMobileView(false); }
-  function clearSelection() { setSelected(new Map()); setError(''); }
+  function changeMode(next: typeof mode) { setMode(next); setMobileView(false); setClearedSelection(null); }
+  function clearSelection() {
+    setClearedSelection(selected);
+    setSelected(new Map());
+    setError('');
+  }
+  function undoClearSelection() {
+    if (!clearedSelection) return;
+    setSelected(clearedSelection);
+    setClearedSelection(null);
+  }
   function toggle(task: AssessmentTaskSummary) {
     setError('');
     setSelected((previous) => {
@@ -52,7 +62,7 @@ export default function WorkBankPicker({ existing, grade, onClose, onAdd }: { ex
   }
   return <section><button className={styles.textButton} disabled={adding} onClick={() => { if (mode === 'selected') changeMode('bank'); else onClose(); }}><ArrowLeft size={17} />{mode === 'selected' ? 'К банку' : 'К работе'}</button>
     <div className={styles.heading}><div><h1 ref={heading} tabIndex={-1}>{mode === 'selected' ? 'Выбранные задания' : 'Добавить из банка'}</h1></div>
-      {mode === 'selected' && selected.size > 0 && <button className={styles.textButton} disabled={adding} onClick={clearSelection}>Сбросить выбор</button>}
+      {mode === 'selected' && (selected.size > 0 || clearedSelection) && <button type="button" className={styles.textButton} disabled={adding} onClick={clearedSelection ? undoClearSelection : clearSelection}>{clearedSelection ? 'Отменить' : 'Сбросить выбор'}</button>}
     </div>
     {mode === 'bank' && <WorkBankFilters query={query} topicPaths={bank.data?.topicPaths ?? []} sources={data.sources} onChange={(patch) => { setQuery((previous) => ({ ...previous, ...patch, page: 1 })); setView(null); setMobileView(false); }} />}
     {mode === 'bank' && bank.isPending ? <p role="status">Загружаем банк…</p> : mode === 'bank' && bank.error ? <div role="alert"><p>{apiErrorMessage(bank.error)}</p><button className={styles.secondary} onClick={() => void bank.refetch()}>Повторить</button></div> : !tasks.length ? <PickerEmpty reviewing={mode === 'selected'} query={query} onReset={() => { setQuery({ gradeBand: query.gradeBand, search: '', topic: '', page: 1 }); setView(null); setMobileView(false); }} /> : <div className={`${styles.picker} ${mobileView ? styles.pickerViewing : ''}`}>

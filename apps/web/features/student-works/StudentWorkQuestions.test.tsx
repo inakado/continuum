@@ -23,26 +23,26 @@ it('opens a task without photos from the list action and preserves manual naviga
   const answers: SolutionAnswer[] = [{ taskId: 'ext-1', title: 'ext-1', maxPoints: 2, revision: 1, locked: false, publishedReview: null, photos: [{ id: 'photo', sizeBytes: 1, contentType: 'image/png', createdAt: '2026-10-21T00:00:00Z', url: '/photo' }] }];
   history.replaceState({}, '', `/student/works/${work.id}?view=solutions`);
   const view = render(<StudentWorkQuestions work={data} answers={{}} disabled={false} onChange={vi.fn()} entry="solutions" solutions={answers} solutionsLoading renderExtended={(id) => <p>Фото {id}</p>} />);
-  expect(screen.getByText('Условие ext-1')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие ext-1');
   view.rerender(<StudentWorkQuestions work={data} answers={{}} disabled={false} onChange={vi.fn()} entry="solutions" solutions={answers} renderExtended={(id) => <p>Фото {id}</p>} />);
-  expect(screen.getByText('Условие ext-2')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие ext-2');
   expect(location.search).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
   view.rerender(<StudentWorkQuestions work={data} answers={{}} disabled={false} onChange={vi.fn()} entry="solutions" solutions={[...answers]} />);
-  expect(screen.getByText('Условие ext-1')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие ext-1');
 });
 
 it('renders only one question, allows skipping and keeps unsaved inputs when switching', () => {
   render(<Example />);
   expect(screen.getAllByRole('textbox')).toHaveLength(1);
-  expect(screen.queryByText('Условие 2')).not.toBeInTheDocument();
+  expect(screen.getByRole('article')).not.toHaveTextContent('Условие 2');
   expect(screen.getByRole('button', { name: 'Задание 1: без ответа' })).toHaveAttribute('aria-current', 'step');
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '4,83' } });
   expect(screen.getByRole('button', { name: 'Задание 1: есть ответ' })).toHaveAttribute('aria-current', 'step');
   fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
-  expect(screen.getByText('Условие 2')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие 2');
   fireEvent.click(screen.getByRole('button', { name: 'Задание 30: без ответа' }));
-  expect(screen.getByText('Условие 30')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие 30');
   expect(screen.getByRole('button', { name: 'Далее' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Задание 1: есть ответ' }));
   expect(screen.getByRole('textbox')).toHaveValue('4,83');
@@ -55,14 +55,14 @@ it('restores the last position in this tab without storing any answers', () => {
   expect(sessionStorage.getItem(`continuum:work-position:${work.id}`)).toBe('task-12');
   first.unmount();
   render(<Example />);
-  expect(screen.getByText('Условие 12')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие 12');
   expect(sessionStorage.length).toBe(1);
 });
 
 it('ignores a missing stored task and distinguishes partial matching from a filled answer', () => {
   sessionStorage.setItem(`continuum:work-position:${work.id}`, 'missing');
   render(<Example />);
-  expect(screen.getByText('Условие 1')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие 1');
   const matching = { id: 'match', title: 'Соответствие', type: 'matching' as const, statement: 'Условие', images: {}, maxPoints: 2,
     rows: [{ id: 'a', content: 'А' }, { id: 'b', content: 'Б' }], options: [{ id: '1', content: 'Первый' }, { id: '2', content: 'Второй' }] };
   expect(studentAnswerState(matching, { type: 'matching', matches: { a: '1' } })).toBe('partial');
@@ -75,7 +75,7 @@ it('keeps navigation available when browser storage is denied', () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Denied', 'SecurityError'); });
   render(<Example />);
   fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
-  expect(screen.getByText('Условие 2')).toBeVisible();
+  expect(screen.getByRole('article')).toHaveTextContent('Условие 2');
 });
 
 it('uses one compact task map on mobile, restores focus and keeps typed answers across navigation', () => {
@@ -153,4 +153,36 @@ it('uses only published extended grades and keeps unreviewed photos neutral befo
   render(<StudentWorkQuestions work={{ ...work, items }} answers={{}} disabled={false} onChange={vi.fn()} solutions={solutions} />);
   expect(screen.getByRole('button', { name: 'Задание 1: 2 из 3 баллов' })).toHaveAttribute('data-score', 'partial');
   expect(screen.getByRole('button', { name: 'Задание 2: без фото' })).not.toHaveAttribute('data-score');
+});
+
+it('toggles marks directly and keeps them on the same task until the open work ends', () => {
+  const view = render(<Example />);
+  const word = () => screen.getByText('Условие', { selector: '[data-word]' });
+  fireEvent.click(word());
+  expect(word()).toHaveAttribute('data-marked');
+  fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
+  expect(word()).not.toHaveAttribute('data-marked');
+  fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
+  expect(word()).toHaveAttribute('data-marked');
+  fireEvent.click(word());
+  expect(word()).not.toHaveAttribute('data-marked');
+  fireEvent.keyDown(screen.getByRole('group', { name: /Условие задачи/ }), { key: ' ' });
+  expect(word()).toHaveAttribute('data-marked');
+  expect(screen.getByRole('textbox')).toHaveValue('');
+  view.rerender(<Example data={{ ...work, status: 'completed' }} />);
+  expect(screen.queryByRole('group', { name: /Условие задачи/ })).toBeNull();
+  expect(screen.getByText('Условие 1')).toBeVisible();
+});
+
+it('marks numbers in inline TeX independently of the surrounding words', () => {
+  const item = { ...work.items[0], statement: 'Масса $2$ кг, сила $6$ Н.' };
+  render(<Example data={{ ...work, items: [item], taskCount: 1 }} />);
+  const quantity = (text: string) => screen.getByText(text, { selector: '[data-word]' });
+  fireEvent.click(quantity('2'));
+  expect(quantity('2')).toHaveAttribute('data-marked');
+  expect(quantity('кг,')).not.toHaveAttribute('data-marked');
+  fireEvent.click(quantity('6'));
+  fireEvent.click(quantity('2'));
+  expect(quantity('2')).not.toHaveAttribute('data-marked');
+  expect(quantity('6')).toHaveAttribute('data-marked');
 });

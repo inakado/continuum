@@ -85,3 +85,32 @@ test('publish keeps files on network loss and cleans exactly the confirmed local
     assert.equal((await publish(api,input,{root,origin})).cleanup.cleaned[0].removedFiles,0);
   } finally {await rm(root,{recursive:true,force:true});}
 });
+
+test('inline feedback reaches the draft directly and full marks accept an empty deduction list', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'reviewer-inline-'));
+  const directory = join(root, id, 'job'), origin = 'https://example.test';
+  try {
+    const source = { id, assignmentId: id, recipientId: id, versionId: id, taskId: id, number: 28, title: 'Кинематика',
+      statement: 'Условие', maxPoints: 2, source: null, sourceRevision: 1, locked: false, review: null, publishedRevision: null, photos: [], images: [] };
+    const manifestPath = await downloadSolution(async () => source, id, directory, origin);
+    const feedbackPath = join(directory, 'feedback.json');
+    const feedback = { examDeductions: [], teacherCriteria: [] };
+    await writeJson(feedbackPath, feedback);
+    const args = { manifestPath, feedbackPath, origin };
+    const publication = { id, publishedAt: '2026-12-01T00:00:00Z', items: [{ reviewId: id, reviewRevision: 1, solutionId: id, points: 2 }] };
+    const api = async (path, { body }) => {
+      if (path === '/reviewer/v1/publications') return publication;
+      assert.equal(path, `/reviewer/v1/solutions/${id}/draft`);
+      assert.deepEqual(body.feedback, feedback);
+      assert.equal(body.reportId, null);
+      return { id, revision: 1, sourceRevision: 1, points: 2, reportId: null, authorUserId: id, savedAt: publication.publishedAt };
+    };
+    await assert.rejects(uploadDraft(api, { ...args, points: 1 }), /за что снижен/);
+    const result = await uploadDraft(api, { ...args, points: 2 });
+    const input = join(root, 'publication.json');
+    await writeJson(input, { requestId: id, items: [result.publicationItem] });
+    const published = await publish(api, input, { root, origin });
+    assert.equal(published.cleanup.cleaned.length, 1);
+    await assert.rejects(readFile(feedbackPath), /ENOENT/);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

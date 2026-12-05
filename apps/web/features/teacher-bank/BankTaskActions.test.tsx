@@ -25,7 +25,7 @@ it('убирает удаление в меню, фокусирует отмен
   setup();
   expect(screen.queryByText('Удалить из банка')).not.toBeInTheDocument();
   const user = await open();
-  expect(screen.getByRole('dialog')).toHaveTextContent('В уже собранных работах оно останется');
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('В уже собранных работах оно останется');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Отмена' })).toHaveFocus());
   await user.click(screen.getByRole('button', { name: 'Отмена' }));
   expect(teacherBankApi.remove).not.toHaveBeenCalled();
@@ -38,14 +38,14 @@ it('отправляет подтверждённую версию и обнов
   await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
   expect(teacherBankApi.remove).toHaveBeenCalledWith(task.id, { expectedVersion: 3, expectedLifecycleRevision: 7 });
   expect(onDeleted).toHaveBeenCalledWith({ ...receipt, title: task.task.title, query: 'search=газ' });
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 it('оставляет ошибку в диалоге и не снимает подтверждение при неудаче', async () => {
   vi.mocked(teacherBankApi.remove).mockRejectedValue(new Error('Банк изменился'));
   setup(); const user = await open();
   await user.click(screen.getByRole('button', { name: 'Удалить из банка' }));
   await screen.findByRole('alert');
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   expect(onDeleted).not.toHaveBeenCalled();
 });
 it('не закрывает диалог и не дублирует запрос во время удаления', async () => {
@@ -54,11 +54,11 @@ it('не закрывает диалог и не дублирует запрос
   setup(); const user = await open();
   await user.click(screen.getByRole('button', { name: 'Удалить из банка' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Удаляем…' })).toBeDisabled());
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   expect(teacherBankApi.remove).toHaveBeenCalledTimes(1);
   pending.resolve(receipt);
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 });
 
 it('открывает меню с клавиатуры, меняет выбранное действие и возвращает фокус по Escape', async () => {

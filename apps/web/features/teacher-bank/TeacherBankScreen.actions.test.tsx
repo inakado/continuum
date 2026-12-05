@@ -38,7 +38,7 @@ it('keeps the original task actions, visible upload/export and the import screen
   await user.click(screen.getByRole('button', { name: 'Закрыть исправление' }));
   await user.click(screen.getByRole('button', { name: 'Действия с заданием' }));
   await user.click(screen.getByRole('menuitem', { name: 'Удалить из банка' }));
-  expect(screen.getByRole('dialog', { name: 'Удалить задание из банка?' })).toBeVisible();
+  expect(screen.getByRole('alertdialog', { name: 'Удалить задание из банка?' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Отмена' }));
   await user.click(screen.getByRole('button', { name: 'Загрузить пакет' }));
   expect(screen.getByRole('heading', { name: 'Загрузить пакет' })).toBeVisible();

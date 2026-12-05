@@ -15,6 +15,8 @@ import { ReadyService } from './ready.service';
 import { AssessmentBankModule } from './assessment-bank/assessment-bank.module';
 import { AssessmentWorksModule } from './assessment-works/assessment-works.module';
 import { AssessmentAssignmentsModule } from './assessment-assignments/assessment-assignments.module';
+import { StudentFeedbackController } from './feedback/student-feedback.controller';
+import { TeacherFeedbackController } from './feedback/teacher-feedback.controller';
 import { ReviewerModule } from './reviewer/reviewer.module';
 
 @Module({
@@ -41,7 +43,7 @@ import { ReviewerModule } from './reviewer/reviewer.module';
     ReviewerModule,
     ObjectStorageModule,
   ],
-  controllers: [HealthController, ReadyController],
+  controllers: [HealthController, ReadyController, StudentFeedbackController, TeacherFeedbackController],
   providers: [
     ReadyService,
     {

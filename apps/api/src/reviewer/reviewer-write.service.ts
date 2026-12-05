@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable } from '@nes
 import type { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
-import { ReviewerPublicationResultSchema, type ReviewerDraft, type ReviewerPublication, type ReviewerReportCreate } from '@continuum/shared';
+import { deductionError, ReviewerPublicationResultSchema, type ReviewerDraft, type ReviewerPublication, type ReviewerReportCreate } from '@continuum/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { ObjectStorageService } from '../infra/storage/object-storage.service';
 import { ReviewerAuthService, unavailable, type ReviewerPrincipal } from './reviewer-auth.service';
@@ -77,13 +77,16 @@ export class ReviewerWriteService {
       if (replay) return replay;
       this.source(row, input.sourceRevision);
       if ((row.review?.revision ?? 0) !== input.expectedReviewRevision) throw conflict('REVIEW_REVISION_CONFLICT', 'Рецензия изменена другим проверяющим. Получите актуальную версию.');
-      if (input.points !== null && input.points > solutionTask(row).item.data.task.maxPoints) throw new BadRequestException({ code: 'POINTS_INVALID', message: 'Баллы превышают максимум задачи.' });
+      const maxPoints = solutionTask(row).item.data.task.maxPoints;
+      const reason = deductionError(input.points, maxPoints, input.feedback);
+      if (reason) throw new BadRequestException({ code: 'REVIEW_DEDUCTIONS_INVALID', message: reason });
+      if (input.points !== null && input.points > maxPoints) throw new BadRequestException({ code: 'POINTS_INVALID', message: 'Баллы превышают максимум задачи.' });
       if (input.reportId) {
         const report = await tx.assessmentReviewReport.findFirst({ where: { id: input.reportId, solutionId: id, sourceRevision: row.revision, confirmedAt: { not: null } } });
         if (!report) throw conflict('REPORT_NOT_READY', 'PDF не загружен или относится к другому решению.');
       }
       const review = await tx.assessmentReview.upsert({ where: { solutionId: id }, create: { solutionId: id, revision: 1 }, update: { revision: { increment: 1 } } });
-      const version = await tx.assessmentReviewVersion.create({ data: { reviewId: review.id, revision: review.revision, sourceRevision: row.revision, points: input.points, reportId: input.reportId, authorUserId: principal.userId, keyId: principal.keyId } });
+      const version = await tx.assessmentReviewVersion.create({ data: { reviewId: review.id, revision: review.revision, sourceRevision: row.revision, points: input.points, reportId: input.reportId, feedback: input.feedback, authorUserId: principal.userId, keyId: principal.keyId } });
       const result = { id: review.id, revision: version.revision, sourceRevision: version.sourceRevision, points: version.points, reportId: version.reportId, authorUserId: version.authorUserId, savedAt: version.createdAt.toISOString() };
       await this.receipt(principal, input.requestId, row.recipient.assignmentId, route, input, result, tx);
       return result;
@@ -104,9 +107,11 @@ export class ReviewerWriteService {
         this.source(row, item.sourceRevision);
         const review = latestReview(row);
         if (!review || review.revision !== item.reviewRevision || review.sourceRevision !== row.revision || row.review!.publishedRevision !== item.expectedPublishedRevision) throw conflict('REVIEW_REVISION_CONFLICT', 'Рецензия или опубликованный результат изменились. Перечитайте выбранную пачку.');
-        if (review.points === null || !review.reportId) throw conflict('REVIEW_INCOMPLETE', 'Для публикации нужны баллы и PDF-разбор каждой задачи.');
-        const report = await tx.assessmentReviewReport.findFirst({ where: { id: review.reportId, solutionId: row.id, sourceRevision: row.revision, confirmedAt: { not: null } } });
-        if (!report) throw conflict('REPORT_NOT_READY', 'Нет готового PDF для актуальных фотографий.');
+        if (review.points === null || (!review.reportId && !row.review?.versions[0]?.feedback)) throw conflict('REVIEW_INCOMPLETE', 'Для публикации нужны баллы и разбор каждой задачи.');
+        if (review.reportId) {
+          const report = await tx.assessmentReviewReport.findFirst({ where: { id: review.reportId, solutionId: row.id, sourceRevision: row.revision, confirmedAt: { not: null } } });
+          if (!report) throw conflict('REPORT_NOT_READY', 'Нет готового PDF для актуальных фотографий.');
+        }
         await tx.assessmentReview.update({ where: { id: review.id }, data: { publishedRevision: review.revision } });
         await tx.assessmentSolutionAnswer.update({ where: { id: row.id }, data: { lockedAt: row.lockedAt ?? new Date() } });
         items.push({ reviewId: review.id, reviewRevision: review.revision, solutionId: row.id, points: review.points });

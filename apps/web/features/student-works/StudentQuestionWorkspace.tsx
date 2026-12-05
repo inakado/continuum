@@ -5,6 +5,7 @@ import type { AssessmentAnswer, StudentWorkDetail } from '@continuum/shared';
 import AssessmentQuestion from '@/components/assessment/AssessmentQuestion';
 import question from '@/components/assessment/assessment-questions.module.css';
 import StudentReviewedQuestion from './StudentReviewedQuestion';
+import StudentStatement from './StudentStatement';
 import StudentTaskNavigation from './StudentTaskNavigation';
 import { useStudentMobile } from './use-student-mobile';
 import styles from './student-works.module.css';
@@ -29,7 +30,7 @@ export default function StudentQuestionWorkspace({ work, answers, activeId, onSe
     {!mobile && navigation}
     <section className={question.questionPane} aria-labelledby={`question-title-${uid}`}>
       {!mobile && <p className={question.questionPosition}>Задание {index + 1} из {work.items.length}</p>}
-      {answerKey && score ? <StudentReviewedQuestion {...questionProps} answerKey={answerKey} score={score} /> : <AssessmentQuestion {...questionProps} />}
+      {answerKey && score ? <StudentReviewedQuestion {...questionProps} answerKey={answerKey} score={score} /> : <AssessmentQuestion {...questionProps} statement={work.status === 'in_progress' ? <StudentStatement key={work.id} item={item} /> : undefined} />}
       {!mobile && <div className={`${question.questionActions} ${styles.desktopQuestionActions}`}>
         <button className={styles.secondary} type="button" disabled={disabled || index === 0} onClick={() => onSelect(work.items[index - 1].id)}><ArrowLeft size={16} aria-hidden="true" />Назад</button>
         <button className={styles.primary} type="button" disabled={disabled || index === work.items.length - 1} onClick={() => onSelect(work.items[index + 1].id)}>Далее<ArrowRight size={16} aria-hidden="true" /></button>

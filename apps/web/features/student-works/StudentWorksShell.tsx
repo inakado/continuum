@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackAction } from '@/features/student-feedback/FeedbackAction';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
@@ -10,7 +11,7 @@ export function StudentNavigation({ active }: { active: 'materials' | 'works' })
   return <nav className={styles.nav} aria-label="Разделы ученика"><Link href="/student" aria-current={active === 'materials' ? 'page' : undefined}>Материалы</Link><Link href="/student/works" aria-current={active === 'works' ? 'page' : undefined}>Работы</Link></nav>;
 }
 export function StudentChrome({ active, beforeLogout }: { active: 'materials' | 'works'; beforeLogout?: () => Promise<boolean> }) {
-  return <div className={styles.chrome}><ContinuumHeader homeHref="/student" beforeLogout={beforeLogout} /><StudentNavigation active={active} /></div>;
+  return <div className={styles.chrome}><ContinuumHeader homeHref="/student" beforeLogout={beforeLogout} headerAction={<FeedbackAction />} /><StudentNavigation active={active} /></div>;
 }
 export default function StudentWorksShell({ children, beforeLeave, mobileHeader }: { children: ReactNode; beforeLeave?: () => Promise<boolean>; mobileHeader?: ReactNode }) {
   const mobile = useStudentMobile();

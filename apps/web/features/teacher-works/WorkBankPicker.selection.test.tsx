@@ -55,6 +55,15 @@ it('reviews selections across filters and pages, removes a check and adds only t
   expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Далее' })).not.toBeInTheDocument();
   expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  const clear = screen.getByRole('button', { name: 'Сбросить выбор' });
+  clear.focus();
+  fireEvent.click(clear);
+  fixture.version = 3;
+  const undo = screen.getByRole('button', { name: 'Отменить' });
+  expect(undo).toHaveFocus();
+  fireEvent.click(undo);
+  expect(screen.getByRole('status')).toHaveTextContent('Выбрано 3 задания · 4 балла');
+  expect(screen.getByRole('button', { name: 'Сбросить выбор' })).toHaveFocus();
   expect(screen.getByText('Термодинамика')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
   expect(screen.getByText('Условие a, версия 1')).toBeVisible();
@@ -106,6 +115,7 @@ it('keeps an empty review after removing the last checkbox and returns to the ba
   fireEvent.click(screen.getByRole('button', { name: 'Посмотреть' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Выбрать: Давление' }));
   expect(screen.getByText('Ничего не выбрано')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Отменить' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Выбранные задания' })).toBeVisible();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'К банку' }));

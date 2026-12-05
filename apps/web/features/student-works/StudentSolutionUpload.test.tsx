@@ -58,20 +58,30 @@ it('rejects unsupported files and does not offer changes for a locked answer', a
   expect(screen.queryByRole('button', { name: 'Заменить фото 1' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Добавить фото' })).not.toBeInTheDocument();
 });
-it('shows a published zero score and PDF only after publication', async () => {
+it('shows a published legacy zero score inline', async () => {
   const first = show({ ...added, publishedReview: null });
   await screen.findByText('Ожидает проверки');
   expect(screen.queryByRole('link', { name: 'Разбор решения · PDF' })).not.toBeInTheDocument();
   expect(screen.queryByText('Эталонное решение')).not.toBeInTheDocument();
   first.unmount();
   show({ ...added, locked: true, publishedReview: { points: 0, revision: 1, reportUrl: '/assessment-solutions/report.pdf' } });
-  expect(await screen.findByText('0 из 2 баллов')).toBeVisible();
+  expect(await screen.findByText('Баллы: 0 из 2')).toBeVisible();
   expect(screen.queryByText('Эталонное решение')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Разбор решения · PDF' })).toHaveAttribute('href', 'http://localhost:3000/assessment-solutions/report.pdf');
+  expect(screen.queryByRole('link', { name: 'Разбор решения · PDF' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Добавить фото' })).not.toBeInTheDocument();
 });
 
-it('opens a published reference inline with its protected images and preserves the review PDF', async () => {
+it('identifies published photos by position and omits the repeated submission status', async () => {
+  const first = added.photos[0];
+  show({ ...added, locked: true, photos: [first, { ...first, id: '00000000-0000-4000-8000-000000000002' }],
+    publishedReview: { points: 2, revision: 1, feedback: { examDeductions: [], teacherCriteria: [] } } });
+  expect(await screen.findByRole('button', { name: 'Открыть фото вашего решения, 1 из 2' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Открыть фото вашего решения, 2 из 2' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Ваше решение' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Проверено')).not.toBeInTheDocument();
+});
+
+it('opens a published reference inline with its protected images', async () => {
   const imagePath = '/student/assessment-works/work/items/task/images/graph.png';
   show({ ...added, locked: true, publishedReview: { points: 0, revision: 1, reportUrl: '/review.pdf',
     referenceSolution: { markdown: 'Ход решения.\n\n![Схема](images/graph.png)', images: { 'images/graph.png': imagePath } } } });
@@ -82,9 +92,10 @@ it('opens a published reference inline with its protected images and preserves t
   const picture = screen.getByRole('img', { name: 'Схема' });
   expect(picture).toHaveAttribute('src', `http://localhost:3000${imagePath}`);
   expect(picture).toHaveAttribute('crossorigin', 'use-credentials');
-  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть решение' }));
   await waitFor(() => expect(picture).not.toBeInTheDocument());
-  expect(screen.getByRole('link', { name: 'Разбор решения · PDF' })).toBeVisible();
+  expect(summary).toHaveFocus();
+  expect(screen.queryByRole('link', { name: 'Разбор решения · PDF' })).not.toBeInTheDocument();
 });
 
 it('refreshes a published review on return, but does not refetch over an upload in flight', async () => {
@@ -99,7 +110,7 @@ it('refreshes a published review on return, but does not refetch over an upload 
   await act(async () => { finishUpload([{ ...added, revision: 2 }]); });
   vi.mocked(solutionsApi.list).mockResolvedValue([{ ...added, revision: 2, locked: true, publishedReview: { points: 1, revision: 1, reportUrl: '/review.pdf' } }]);
   act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
-  expect(await screen.findByText('1 из 2 баллов')).toBeVisible();
+  expect(await screen.findByText('Баллы: 1 из 2')).toBeVisible();
   act(() => focusManager.setFocused(undefined));
 });
 
@@ -179,4 +190,19 @@ it('refreshes a submitted photo answer while the student is waiting on the page'
   } finally {
     vi.useRealTimers();
   }
+});
+
+it.each([
+  { points: 1, met: true, awarded: false },
+  { points: 3, met: false, awarded: false },
+  { points: 3, met: true, awarded: true },
+])('shows the teacher mark for full points and completed criteria ($points, $met)', async ({ points, met, awarded }) => {
+  show({ ...added, maxPoints: 3, examTaskNumber: 24, locked: true, publishedReview: { points, revision: 1,
+    feedback: { examDeductions: points === 3 ? [] : ['Пропущена подстановка времени.'], teacherCriteria: [{ text: 'Пояснение выбора оси.', met }] } } });
+  await screen.findByText(`Баллы: ${points} из 3`);
+  expect(Boolean(screen.queryByRole('region', { name: 'Разбор решения' }))).toBe(points < 3 || !met);
+  expect(Boolean(screen.queryByRole('heading', { name: /Критерии ЕГЭ.*задание 24/ }))).toBe(points < 3);
+  expect(Boolean(screen.queryByText('Пояснение выбора оси.'))).toBe(!met);
+  expect(screen.getByText(`Баллы: ${points} из 3`)).toBeInTheDocument();
+  expect(Boolean(screen.queryByRole('img', { name: 'Все критерии преподавателя выполнены' }))).toBe(awarded);
 });

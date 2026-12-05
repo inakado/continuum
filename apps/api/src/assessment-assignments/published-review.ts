@@ -1,6 +1,16 @@
 import type { Prisma } from '@prisma/client';
 
-const versionFields = { revision: true, sourceRevision: true, points: true,
+import { ReviewFeedbackSchema } from '@continuum/shared';
+
+export function hasPublishedContent(answer: { id: string; revision: number }, version: {
+  points: number | null; sourceRevision: number; feedback: Prisma.JsonValue;
+  report: { confirmedAt: Date | null; solutionId: string; sourceRevision: number } | null;
+}) {
+  return version.points !== null && version.sourceRevision === answer.revision &&
+    (version.feedback != null || Boolean(version.report?.confirmedAt && version.report.solutionId === answer.id && version.report.sourceRevision === answer.revision));
+}
+
+const versionFields = { revision: true, sourceRevision: true, points: true, feedback: true,
   report: { select: { confirmedAt: true, solutionId: true, sourceRevision: true, objectKey: true } },
 } satisfies Prisma.AssessmentReviewVersionSelect;
 
@@ -13,9 +23,8 @@ export function publishedReview(answer: Answer | null | undefined) {
   const review = answer?.review;
   if (!answer || review?.publishedRevision == null) return null;
   const version = review.versions.find(entry => entry.revision === review.publishedRevision);
-  if (!version || version.points === null || version.sourceRevision !== answer.revision ||
-      !version.report?.confirmedAt || version.report.solutionId !== answer.id || version.report.sourceRevision !== answer.revision) return null;
-  return { revision: version.revision, points: version.points, report: version.report };
+  if (!version || version.points === null || !hasPublishedContent(answer, version)) return null;
+  return { revision: version.revision, points: version.points, report: version.report, feedback: version.feedback == null ? undefined : ReviewFeedbackSchema.parse(version.feedback) };
 }
 
 export async function readPublishedReview(db: Prisma.TransactionClient, recipientId: string, taskId: string) {
