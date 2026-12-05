@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, memo, useEffect, useRef } from 'react';
+import { createElement, memo, useEffect, useRef, type HTMLAttributes } from 'react';
 import { parseAssessmentMarkdown, type AssessmentMarkdownNode } from '@continuum/shared';
 import AssessmentImage from './AssessmentImage';
 import styles from './assessment-content.module.css';
@@ -34,12 +34,15 @@ function loadMath() {
   });
   return mathReady;
 }
-type FormulaProps = { value: string; display: boolean; punctuation?: string };
+type FormulaProps = { value: string; display: boolean; punctuation?: string; attributes?: HTMLAttributes<HTMLSpanElement> };
+function formulaClass(display: boolean, extra?: string) {
+  return [display ? styles.displayMath : styles.inlineMath, extra].filter(Boolean).join(' ');
+}
 export function AssessmentFormula(props: FormulaProps) {
   const render = useLessonFormulaRenderer();
-  return render ? <span className={props.display ? styles.displayMath : styles.inlineMath}>{render(props.value + (props.punctuation ?? ''), props.display)}</span> : <LiveAssessmentFormula {...props} />;
+  return render ? <span {...props.attributes} className={formulaClass(props.display, props.attributes?.className)}>{render(props.value + (props.punctuation ?? ''), props.display)}</span> : <LiveAssessmentFormula {...props} />;
 }
-function LiveAssessmentFormula({ value, display, punctuation = '' }: FormulaProps) {
+function LiveAssessmentFormula({ value, display, punctuation = '', attributes }: FormulaProps) {
   const slot = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (slot.current) slot.current.textContent = value + punctuation;
@@ -84,28 +87,34 @@ function LiveAssessmentFormula({ value, display, punctuation = '' }: FormulaProp
     return () => { active = false; observer?.disconnect(); };
   }, [value, display, punctuation]);
   // MathJax owns these children; React must not reconcile replaced text nodes.
-  return <span className={display ? styles.displayMath : styles.inlineMath} ref={slot} />;
+  return <span {...attributes} className={formulaClass(display, attributes?.className)} ref={slot} />;
 }
 type EnlargeImage = (image: HTMLImageElement) => void;
 
-function renderNodes(nodes: AssessmentMarkdownNode[], images: Record<string, string>, prefix = 'n', onEnlarge?: EnlargeImage): React.ReactNode[] {
+type MarkdownDecorations = {
+  renderText: (value: string, key: string) => React.ReactNode;
+  formulaAttributes: (key: string) => HTMLAttributes<HTMLSpanElement>;
+};
+
+function renderNodes(nodes: AssessmentMarkdownNode[], images: Record<string, string>, prefix = 'n', onEnlarge?: EnlargeImage, decorations?: MarkdownDecorations): React.ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${prefix}-${index}`;
     if (node.kind === 'text') {
       const previous = nodes[index - 1];
-      return previous?.kind === 'math' && !previous.display ? node.value.replace(/^[.,;:!?…]+/, '') : node.value;
+      const value = previous?.kind === 'math' && !previous.display ? node.value.replace(/^[.,;:!?…]+/, '') : node.value;
+      return decorations ? decorations.renderText(value, key) : value;
     }
     if (node.kind === 'math') {
       const next = nodes[index + 1];
       const punctuation = !node.display && next?.kind === 'text' ? next.value.match(/^[.,;:!?…]+/)?.[0] ?? '' : '';
-      return <AssessmentFormula key={`${key}-${node.value}`} value={node.value} display={node.display} punctuation={punctuation} />;
+      return <AssessmentFormula key={`${key}-${node.value}`} value={node.value} display={node.display} punctuation={punctuation} attributes={decorations?.formulaAttributes(key)} />;
     }
     if (node.kind === 'image') {
       const src = imageUrl(images[node.src] ?? '');
       return src ? <AssessmentImage key={`${key}-${src}`} src={src} alt={node.alt} onEnlarge={onEnlarge} /> : <span key={key} role="alert">Рисунок недоступен: {node.alt}</span>;
     }
     if (node.kind === 'link') return <a key={key} href={node.href} target="_blank" rel="noopener noreferrer">{renderNodes(node.children, images, key)}</a>;
-    const content = createElement(node.tag, { key, style: node.align ? { textAlign: node.align } : undefined }, ...(node.tag === 'br' ? [] : renderNodes(node.children, images, key, onEnlarge)));
+    const content = createElement(node.tag, { key, style: node.align ? { textAlign: node.align } : undefined }, ...(node.tag === 'br' ? [] : renderNodes(node.children, images, key, onEnlarge, decorations)));
     return node.tag === 'table' ? <div key={key} className={styles.tableScroll} tabIndex={0} role="region" aria-label="Таблица данных">{content}</div> : content;
   });
 }
@@ -115,12 +124,12 @@ function referenceHeading(node: AssessmentMarkdownNode) {
   return title.kind === 'text' ? title.value.trim() : undefined;
 }
 
-const AssessmentMarkdown = memo(function AssessmentMarkdown({ text, images, onEnlarge, reference = false }: {
-  text: string; images: Record<string, string>; onEnlarge?: EnlargeImage; reference?: boolean;
+const AssessmentMarkdown = memo(function AssessmentMarkdown({ text, images, onEnlarge, decorations, reference = false }: {
+  text: string; images: Record<string, string>; onEnlarge?: EnlargeImage; decorations?: MarkdownDecorations; reference?: boolean;
 }) {
   try {
     const nodes = parseAssessmentMarkdown(text);
-    const render = (part: AssessmentMarkdownNode[]) => renderNodes(part, images, 'n', onEnlarge);
+    const render = (part: AssessmentMarkdownNode[]) => renderNodes(part, images, 'n', onEnlarge, decorations);
     if (reference && nodes.length && referenceHeading(nodes[0]) === 'Дано') {
       const solution = nodes.findIndex(node => referenceHeading(node) === 'Решение');
       const answer = nodes.findIndex(node => referenceHeading(node) === 'Ответ');

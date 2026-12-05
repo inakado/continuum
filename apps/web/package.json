@@ -24,6 +24,7 @@
     "better-auth": "1.7.14",
     "bloom-menu": "0.1.0",
     "framer-motion": "^12.43.0",
+    "html-to-image": "1.11.13",
     "lucide-react": "^0.475.0",
     "mathjax": "^4.1.2",
     "medeo-font": "1.0.0-rc.3",

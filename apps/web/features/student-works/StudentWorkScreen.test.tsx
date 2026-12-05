@@ -35,11 +35,14 @@ it('refreshes corrected text without resetting a pending answer or focus', async
   vi.mocked(studentWorksApi.save).mockReturnValue(new Promise(() => {}));
   show(cache);
   const input = await screen.findByRole('textbox', { name: 'Ответ: Давление' });
+  fireEvent.click(screen.getByText('Найдите'));
+  expect(screen.getByText('Найдите')).toHaveAttribute('data-marked');
   input.focus(); fireEvent.change(input, { target: { value: '7' } });
   vi.mocked(studentWorksApi.detail).mockResolvedValue({ ...started, presentationRevision: 'b'.repeat(64), items: [{ ...initial.items[0], statement: 'Исправленное условие газа.' }] });
   vi.mocked(studentWorksApi.availability).mockResolvedValue({ id, presentationRevision: 'b'.repeat(64) });
   await cache.invalidateQueries({ queryKey: studentWorkQueryKeys.availability(id) });
-  await screen.findByText('Исправленное условие газа.');
+  await waitFor(() => expect(screen.getByRole('article')).toHaveTextContent('Исправленное условие газа.'));
+  expect(screen.getByText('Исправленное')).not.toHaveAttribute('data-marked');
   expect(input).toHaveValue('7'); expect(input).toHaveFocus();
   expect(studentWorksApi.start).not.toHaveBeenCalled(); expect(studentWorksApi.finish).not.toHaveBeenCalled();
 });

@@ -8,7 +8,7 @@ import styles from "./bloom-menu.module.css";
 
 const menuRadius = 8;
 
-type Action = { label: string; icon?: ReactNode; href?: string; run?: () => void; disabled?: boolean; danger?: boolean; divider?: boolean };
+type Action = { label: string; icon?: ReactNode; trailing?: ReactNode; href?: string; run?: () => void; disabled?: boolean; danger?: boolean; divider?: boolean };
 type Props = {
   button: ButtonHTMLAttributes<HTMLButtonElement>;
   triggerRef?: RefObject<HTMLButtonElement | null>;
@@ -180,7 +180,7 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
               <Menu.Content className={styles.items} onAnimationComplete={() => { if (open) setHoverReady(true); }}>
                 {caption && <div className={styles.caption}>{caption}</div>}
                 {actions.map(action => {
-                  const content = <>{action.icon}{action.label}</>;
+                  const content = <>{action.icon}{action.label}{action.trailing}</>;
                   const select = () => { if (open && !action.disabled) { close(true); action.run?.(); } };
                   return <div key={action.label}>
                     {action.divider && <div role="separator" className={styles.rule} />}

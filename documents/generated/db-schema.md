@@ -24,6 +24,7 @@
 
 | Field | Type | Attributes |
 | --- | --- | --- |
+| `feedbackReports` | `FeedbackReport[]` |  |
 | `reviewerKeys` | `ReviewerDeviceKey[]` |  |
 | `reviewerGrants` | `AssessmentReviewerGrant[]` |  |
 | `assessmentWorks` | `AssessmentWork[]` |  |
@@ -687,3 +688,22 @@
 | `image` | `Asset?` | `@relation("TaskImage", fields: [imageAssetId], references: [id], onDelete: SetNull)` |
 | `diagramScene` | `Asset?` | `@relation("TaskDiagramScene", fields: [diagramSceneAssetId], references: [id], onDelete: SetNull)` |
 | `diagramPreview` | `Asset?` | `@relation("TaskDiagramPreview", fields: [diagramPreviewAssetId], references: [id], onDelete: SetNull)` |
+
+### FeedbackReport
+
+- Таблица: `feedback_reports`
+- Model attributes: `@@unique([studentId, requestId])`, `@@index([completed, read])`, `@@index([createdAt])`, `@@map("feedback_reports")`
+
+| Field | Type | Attributes |
+| --- | --- | --- |
+| `id` | `String` | `@id @default(uuid()) @db.Uuid` |
+| `studentId` | `String` | `@map("student_id") @db.Uuid` |
+| `requestId` | `String` | `@map("request_id") @db.Uuid` |
+| `student` | `User` | `@relation(fields: [studentId], references: [id], onDelete: Cascade)` |
+| `category` | `String` |  |
+| `context` | `String` |  |
+| `comment` | `String` |  |
+| `image` | `Bytes?` |  |
+| `createdAt` | `DateTime` | `@default(now()) @map("created_at")` |
+| `read` | `Boolean` | `@default(false)` |
+| `completed` | `Boolean` | `@default(false)` |

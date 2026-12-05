@@ -14,3 +14,4 @@ export * from './contracts/reviewer';
 export * from './contracts/bulk-actions';
 export * from './contracts/interactive-lesson';
 export * from './contracts/interactive-lesson-bridge';
+export * from './contracts/feedback';

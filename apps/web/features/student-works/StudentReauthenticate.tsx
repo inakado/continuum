@@ -14,7 +14,7 @@ export default function StudentReauthenticate({ owner, login, onReady }: { owner
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  return <Dialog open onOpenChange={() => {}} title="Войдите, чтобы сохранить ответы" description="Сессия завершилась. Ваш ввод остаётся в этой вкладке." className={`${styles.workDialog} ${styles.reauthDialog}`} overlayClassName={styles.reauthOverlay}>
+  return <Dialog open onOpenChange={() => {}} title="Войдите, чтобы сохранить ответы" description="Сессия завершилась. Ваш ввод остаётся в этой вкладке." className={`${styles.workDialog} ${styles.formDialog}`} overlayClassName={styles.formOverlay}>
     <form className={styles.reauth} onSubmit={(event) => {
       event.preventDefault();
       if (busy || !password) return;

@@ -27,6 +27,7 @@
 | `POST` | `/student/assessment-works/:id/finish` | `finish` | `apps/api/src/assessment-assignments/student-attempts.controller.ts:33` |
 | `GET` | `/student/assessment-works/:id/items/:taskId/images/:name` | `image` | `apps/api/src/assessment-assignments/student-attempts.controller.ts:37` |
 | `POST` | `/student/assessment-works/:id/start` | `start` | `apps/api/src/assessment-assignments/student-attempts.controller.ts:26` |
+| `POST` | `/student/feedback` | `submit` | `apps/api/src/feedback/student-feedback.controller.ts:18` |
 | `GET` | `/student/library` | `getLibrary` | `apps/api/src/library/student-library.controller.ts:16` |
 | `GET` | `/student/library/artifacts/:id/interactive` | `getInteractive` | `apps/api/src/library/student-library.controller.ts:37` |
 | `GET` | `/student/library/artifacts/:id/view` | `getArtifactView` | `apps/api/src/library/student-library.controller.ts:29` |
@@ -71,6 +72,10 @@
 | `DELETE` | `/teacher/classes/:id` | `deleteClass` | `apps/api/src/identity-access/teacher-classes.controller.ts:41` |
 | `PATCH` | `/teacher/classes/:id` | `updateClass` | `apps/api/src/identity-access/teacher-classes.controller.ts:30` |
 | `POST` | `/teacher/classes/students` | `createStudents` | `apps/api/src/identity-access/teacher-classes.controller.ts:35` |
+| `GET` | `/teacher/feedback` | `list` | `apps/api/src/feedback/teacher-feedback.controller.ts:24` |
+| `PATCH` | `/teacher/feedback/:id` | `update` | `apps/api/src/feedback/teacher-feedback.controller.ts:44` |
+| `GET` | `/teacher/feedback/:id/image` | `image` | `apps/api/src/feedback/teacher-feedback.controller.ts:36` |
+| `GET` | `/teacher/feedback/unread` | `unread` | `apps/api/src/feedback/teacher-feedback.controller.ts:18` |
 | `GET` | `/teacher/library` | `getLibrary` | `apps/api/src/library/teacher-library.controller.ts:65` |
 | `PUT` | `/teacher/library/access-grants` | `setAccessGrant` | `apps/api/src/library/teacher-library.controller.ts:158` |
 | `GET` | `/teacher/library/artifacts/:id/interactive` | `getInteractive` | `apps/api/src/library/teacher-library.controller.ts:152` |

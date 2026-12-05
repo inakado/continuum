@@ -3,6 +3,7 @@ import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useStudentMobile } from './use-student-mobile';
+import { FeedbackAction } from '@/features/student-feedback/FeedbackAction';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { StudentWorkDetail } from '@continuum/shared';
@@ -78,7 +79,7 @@ function StudentWorkPlayer({ initial, onReload, reloadError, onUnavailable, entr
   const expired = (error instanceof ApiError && error.status === 401) || session.data === null;
   const blocked = attempt.finishing || leave.leaving || expired || Boolean(draft.candidate);
   const playerStatus = <PlayerStatus attempt={attempt} photos={photos} onPhotos={id => setRequestedTask(previous => ({ id, request: (previous?.request ?? 0) + 1 }))} />;
-  return <StudentWorksShell beforeLeave={leave.request} mobileHeader={<header className={styles.mobilePlayerHeader}><Link className={styles.textButton} href="/student/works"><ArrowLeft size={18} aria-hidden="true" />К работам</Link>{playerStatus}<AssessmentHeading as="h1" title={initial.title} /></header>}>
+  return <StudentWorksShell beforeLeave={leave.request} mobileHeader={<header className={styles.mobilePlayerHeader}><Link className={styles.textButton} href="/student/works"><ArrowLeft size={18} aria-hidden="true" />К работам</Link>{playerStatus}<FeedbackAction /><AssessmentHeading as="h1" title={initial.title} /></header>}>
     <StudentLeaveDialog open={leave.failed} decide={leave.decide} />
     {expired && principal.id && <StudentReauthenticate owner={principal.id} login={principal.login} onReady={() => { attempt.retry(); void photos.retry(); }} />}
     {!mobile && <Link className={styles.textButton} href="/student/works">К работам</Link>}
