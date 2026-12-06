@@ -130,7 +130,31 @@
 .mobileTaskBar > button { padding: 8px; min-height: 48px; white-space: nowrap; }
 .mobileTaskBar > button:first-child { justify-self: start; }
 .mobileTaskBar > button:last-child { justify-self: end; }
-.taskSheet.taskSheet { inset: auto 0 0; transform: none; width: 100%; max-width: 640px; max-height: calc(100dvh - 24px); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 8px 8px 0 0; background: #fff; color: var(--catalog-ink); }
+.taskSheetStage {
+  position: fixed;
+  inset: 0;
+  z-index: 121;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+.taskSheetStage::-webkit-scrollbar { display: none; }
+.taskSheetSpace { height: 100%; scroll-snap-align: start; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    body:has(.taskSheetStage) { timeline-scope: --student-task-sheet; }
+    .taskSheetOverlay {
+      animation: task-sheet-fade 1s linear both;
+      animation-timeline: --student-task-sheet;
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes task-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+.taskSheet.taskSheet { position: relative; inset: auto; overflow: clip; overscroll-behavior: auto; scroll-snap-align: end; view-timeline: --student-task-sheet block; transform: none; width: 100%; max-width: 640px; max-height: calc(100dvh - 24px); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 8px 8px 0 0; background: #fff; color: var(--catalog-ink); }
 .taskSheet h2 { flex-shrink: 0; margin: 0; padding-right: 44px; }
 .taskSheet > p { flex-shrink: 0; margin: 0; font-size: 13px; line-height: 1.5; }
 .sheetClose { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; background: #fff; color: var(--catalog-ink); cursor: pointer; }
