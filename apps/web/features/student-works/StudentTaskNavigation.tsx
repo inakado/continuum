@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { ArrowLeft, ArrowRight, Grid2X2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Grid2X2 } from 'lucide-react';
 import type { AssessmentAnswer, PublicAssessmentItem, StudentWorkDetail } from '@continuum/shared';
-import Dialog from '@/components/ui/Dialog';
+import StudentTaskSheet from './StudentTaskSheet';
 import { assessmentAnswerState } from '@/components/assessment/AssessmentQuestions';
 import question from '@/components/assessment/assessment-questions.module.css';
 import styles from './student-works.module.css';
@@ -48,10 +48,9 @@ export default function StudentTaskNavigation({ items, answers, index, photoTask
       <button ref={trigger} className={styles.textButton} type="button" aria-label={`Задания · ${index + 1} из ${items.length}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => { chosen.current = false; setOpen(true); }}><Grid2X2 size={18} aria-hidden="true" />{index + 1} из {items.length}</button>
       <button className={styles.textButton} type="button" disabled={disabled || index === items.length - 1} onClick={() => select(items[index + 1].id)}>Далее<ArrowRight size={18} aria-hidden="true" /></button>
     </nav>
-    <Dialog open={open} onOpenChange={setOpen} title="Задания" className={styles.taskSheet} onCloseAutoFocus={event => { event.preventDefault(); if (chosen.current) { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView?.({ block: 'start' }); } else trigger.current?.focus({ preventScroll: true }); }}>
-      <button className={styles.sheetClose} type="button" aria-label="Закрыть список заданий" onClick={() => setOpen(false)}><X size={22} aria-hidden="true" /></button>
+    <StudentTaskSheet open={open} onOpenChange={setOpen} onCloseAutoFocus={event => { event.preventDefault(); if (chosen.current) { heading.current?.focus({ preventScroll: true }); heading.current?.scrollIntoView?.({ block: 'start' }); } else trigger.current?.focus({ preventScroll: true }); }}>
       <div className={styles.taskMapBody}>{numbers}
       {instructions && <details className={styles.workInstructions}><summary>Инструкция к работе</summary><p>{instructions}</p></details>}</div>
-    </Dialog>
+    </StudentTaskSheet>
   </>;
 }
