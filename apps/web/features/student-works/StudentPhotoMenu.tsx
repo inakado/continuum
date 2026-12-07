@@ -17,7 +17,9 @@ export default function StudentPhotoMenu({ position, disabled, replace, remove }
   const label = `Действия с фото ${position}`;
   return <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild>
-      <button type="button" ref={trigger} disabled={disabled} aria-label={label} title={label}><Ellipsis size={19} aria-hidden="true" /></button>
+      <button type="button" ref={trigger} disabled={disabled} aria-label={label} title={label}>
+        <Ellipsis size={23} fill="currentColor" aria-hidden="true" />
+      </button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" sideOffset={2} collisionPadding={8} aria-label={label} onCloseAutoFocus={event => {
       if (openingConfirmation.current) event.preventDefault();

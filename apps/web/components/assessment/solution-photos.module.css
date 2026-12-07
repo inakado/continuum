@@ -13,12 +13,20 @@
   content: ''; width: 28px; height: 28px; border: 1px solid var(--catalog-border);
   border-radius: var(--catalog-control-radius); background: var(--catalog-paper);
 }
+.photoActions > button[aria-haspopup="menu"]::before {
+  width: 32px; height: 32px; border: 0; border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(32 38 51 / 14%);
+}
 .photoActions svg { position: relative; pointer-events: none; }
 .photoActions > button:focus-visible { outline: 0; }
 .photoActions > button:focus-visible::before { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .photoActions > button[data-state="open"]::before { background: var(--catalog-selected); }
 .photoActions > button:disabled { color: var(--catalog-muted); cursor: default; }
-@media (hover: hover) { .photoActions > button:enabled:hover::before { border-color: var(--catalog-action-border); } }
+@media (hover: hover) {
+  .photoActions > button:enabled:hover::before { border-color: var(--catalog-action-border); }
+  .photoActions > button[aria-haspopup="menu"][data-state="closed"]:enabled:hover::before { background: var(--catalog-hover); }
+}
+@media (forced-colors: active) { .photoActions > button[aria-haspopup="menu"]:not(:focus-visible)::before { outline: 1px solid ButtonText; } }
 @media (max-width: 640px) {
   .photos[data-editable] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); gap: 10px; }
   .photos[data-editable] .thumbnail { height: 124px; }
