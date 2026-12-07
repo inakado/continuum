@@ -22,6 +22,11 @@ function show(answer = empty) {
   vi.mocked(solutionsApi.list).mockResolvedValue([answer]);
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Harness /></QueryClientProvider>);
 }
+async function openPhotoMenu() {
+  const button = await screen.findByRole('button', { name: 'Действия с фото 1' });
+  fireEvent.keyDown(button, { key: 'ArrowDown' });
+  return screen.findByRole('menu');
+}
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it('uploads several pages serially with current revisions and displays only confirmed photos', async () => {
   vi.mocked(solutionsApi.upload).mockResolvedValueOnce([added]).mockResolvedValueOnce([{ ...added, revision: 2, photos: [...added.photos, { ...added.photos[0], id: '00000000-0000-4000-8000-000000000002' }] }]);
@@ -35,8 +40,8 @@ it('uploads several pages serially with current revisions and displays only conf
 it('retains the current photo on failed replacement and repeats the same file id', async () => {
   vi.mocked(solutionsApi.upload).mockRejectedValueOnce(new TypeError('offline')).mockResolvedValue([added]);
   show(added);
-  await screen.findByRole('button', { name: 'Заменить фото 1' });
-  fireEvent.click(screen.getByRole('button', { name: 'Заменить фото 1' }));
+  await openPhotoMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Заменить фото' }));
   const input = screen.getByLabelText('Выбрать фотографии решения');
   expect(input).not.toHaveAttribute('multiple');
   fireEvent.change(input, { target: { files: [new File(['abc'], 'new.png', { type: 'image/png' })] } });
@@ -55,7 +60,7 @@ it('rejects unsupported files and does not offer changes for a locked answer', a
   expect(solutionsApi.upload).not.toHaveBeenCalled();
   first.unmount(); show({ ...added, locked: true });
   await screen.findByText('Проверено');
-  expect(screen.queryByRole('button', { name: 'Заменить фото 1' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Действия с фото 1' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Добавить фото' })).not.toBeInTheDocument();
 });
 it('shows a published legacy zero score inline', async () => {
@@ -117,11 +122,13 @@ it('refreshes a published review on return, but does not refetch over an upload 
 it('confirms a photo deletion, leaves it on cancellation, and retries the same photo after a failure', async () => {
   vi.mocked(solutionsApi.remove).mockRejectedValueOnce(new TypeError('offline')).mockResolvedValue([{ ...empty, revision: 2 }]);
   show(added);
-  fireEvent.click(await screen.findByRole('button', { name: 'Удалить фото 1' }));
+  await openPhotoMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить фото' }));
   expect(solutionsApi.remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
   expect(screen.getByRole('button', { name: 'Открыть фото 1' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить фото 1' }));
+  await openPhotoMenu();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить фото' }));
   fireEvent.click(screen.getByRole('button', { name: 'Удалить фото' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось выполнить действие');
   fireEvent.click(screen.getByRole('button', { name: 'Удалить фото' }));

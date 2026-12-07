@@ -1,30 +1,67 @@
 "use client";
-import { useRef, useState, type ReactNode } from 'react';
+
+import * as Lightbox from '@ramka/react/lightbox';
 import Image from 'next/image';
+import { useRef, useState, type ReactNode } from 'react';
 import type { SolutionAnswer } from '@continuum/shared';
-import SolutionPhotoViewer from './SolutionPhotoViewer';
+import SolutionPhotoViewer, { type PhotoSize } from './SolutionPhotoViewer';
+import { solutionPhotoUrl } from './solution-photo-url';
 import styles from './solution-photos.module.css';
 
-import { solutionPhotoUrl } from './solution-photo-url';
-
+type Props = {
+  photos: SolutionAnswer['photos'];
+  attachments?: boolean;
+  actions?: (id: string, index: number) => ReactNode;
+};
 const previewLimit = 4;
 
-export default function SolutionPhotoList({ photos, actions, attachments = false }: { attachments?: boolean; photos: SolutionAnswer['photos']; actions?: (id: string, index: number) => ReactNode }) {
-  const [opened, setOpened] = useState<string | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const close = () => { setOpened(null); requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true })); };
-  const index = photos.findIndex(item => item.id === opened);
+export default function SolutionPhotoList({ photos, actions, attachments = false }: Props) {
+  const [sizes, setSizes] = useState<Record<string, PhotoSize>>({});
+  const [parentDialog, setParentDialog] = useState<HTMLElement | null>(null);
+  const origin = useRef<{ button: HTMLElement; x: number; y: number } | null>(null);
   const previews = attachments ? photos.slice(0, previewLimit) : photos;
-  return <>
-    {photos.length > 0 && <ol className={attachments ? styles.attachments : styles.photos} aria-label="Фотографии решения">{previews.map((item, index) => <li key={item.id}>
-      <button type="button" className={attachments ? styles.attachment : styles.thumbnail} onClick={(event) => { trigger.current = event.currentTarget; setOpened(item.id); }}
-        aria-label={attachments ? `Открыть фото вашего решения, ${index + 1} из ${photos.length}` : `Открыть фото ${index + 1}`}>
-        <Image src={solutionPhotoUrl(item.url)} crossOrigin="use-credentials" unoptimized width={240} height={180} alt={attachments ? '' : `Фото решения ${index + 1}`} />
-        {attachments && index === previewLimit - 1 && photos.length > previewLimit && <span className={styles.more} aria-hidden="true">+{photos.length - previewLimit}</span>}
-      </button>
-      {!attachments && <div className={styles.caption}><span>Фото {index + 1}</span>{actions?.(item.id, index)}</div>}
-    </li>)}</ol>}
-    {index >= 0 && <SolutionPhotoViewer photos={photos} index={index} close={close} select={setOpened}
-      portalRoot={trigger.current?.closest<HTMLElement>('[role="dialog"], dialog[open]') ?? undefined} />}
-  </>;
+
+  function remember(button: HTMLElement) {
+    origin.current = { button, x: window.scrollX, y: window.scrollY };
+    setParentDialog(button.closest<HTMLElement>('[role="dialog"], dialog[open]'));
+  }
+
+  function restoreFocus(open: boolean) {
+    const saved = origin.current;
+    if (open || !saved) return;
+    requestAnimationFrame(() => {
+      if (origin.current !== saved || !saved.button.isConnected || document.querySelector('[data-ramka-content][data-open]')) return;
+      saved.button.focus({ preventScroll: true });
+      if (window.scrollY !== saved.y || window.scrollX !== saved.x) {
+        window.scrollTo({ left: saved.x, top: saved.y, behavior: 'instant' });
+      }
+    });
+  }
+
+  function measure(url: string, image: HTMLImageElement) {
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (width && height) setSizes(previous =>
+      previous[url]?.width === width && previous[url]?.height === height ? previous : { ...previous, [url]: { width, height } });
+  }
+
+  if (!photos.length) return null;
+  return <Lightbox.Root itemIds={photos.map(photo => photo.id)} awaitImageDecode={false} morphTo="origin" onOpenChangeComplete={restoreFocus}>
+    <ol className={attachments ? styles.attachments : styles.photos} data-editable={actions ? true : undefined} aria-label="Фотографии решения">
+      {previews.map((item, index) => <li key={item.id}>
+        <Lightbox.Trigger itemId={item.id} className={attachments ? styles.attachment : styles.thumbnail}
+          onClickCapture={event => remember(event.currentTarget)}
+          aria-label={attachments ? `Открыть фото вашего решения, ${index + 1} из ${photos.length}` : `Открыть фото ${index + 1}`}>
+          {({ imageRef, morphRef }) => <>
+            <Image ref={node => { imageRef(node); morphRef(node); }} src={solutionPhotoUrl(item.url)}
+              crossOrigin="use-credentials" unoptimized width={240} height={180}
+              alt={attachments ? '' : `Фото решения ${index + 1}`} onLoad={event => measure(item.url, event.currentTarget)} />
+            {attachments && index === previewLimit - 1 && photos.length > previewLimit &&
+              <span className={styles.more} aria-hidden="true">+{photos.length - previewLimit}</span>}
+          </>}
+        </Lightbox.Trigger>
+        {!attachments && actions && <div className={styles.photoActions}>{actions(item.id, index)}</div>}
+      </li>)}
+    </ol>
+    <SolutionPhotoViewer photos={photos} sizes={sizes} measure={measure} parentDialog={parentDialog} />
+  </Lightbox.Root>;
 }
