@@ -9,12 +9,14 @@ import SolutionPhotoList from '@/components/assessment/SolutionPhotoList';
 import type { StudentSolutionPhotos } from './use-solution-photos';
 import styles from './student-works.module.css';
 import { useConfirmation } from '@/components/ui/useConfirmation';
+import StudentPhotoMenu from './StudentPhotoMenu';
 import StudentPhotoQueue from './StudentPhotoQueue';
 import StudentPhotoFeedback from './StudentPhotoFeedback';
 
 export default function StudentSolutionUpload({ taskId, controller, disabled }: { taskId: string; controller: StudentSolutionPhotos; disabled: boolean }) {
   const confirmation = useConfirmation();
   const input = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const replaceId = useRef<string | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
@@ -35,13 +37,18 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
     {!reviewed && <div className={styles.solutionHeading}><h3>Ваше решение</h3><span>{answer?.locked ? 'Проверено' : answer?.photos.length ? 'Ожидает проверки' : 'Фото ещё не добавлены'}</span></div>}
     {controller.loading && <p role="status">Загружаем фотографии…</p>}
     <input ref={input} type="file" aria-label="Выбрать фотографии решения" className={styles.srOnly} tabIndex={-1} accept="image/jpeg,image/png,image/webp" multiple disabled={blocked} onChange={(event) => { choose(Array.from(event.target.files ?? []), replaceId.current); event.target.value = ''; }} />
-    {answer && <SolutionPhotoList photos={answer.photos} attachments={reviewed && answer.locked} actions={answer.locked ? undefined : (id, index) => <>
-      <button type="button" className={styles.textButton} disabled={blocked} aria-label={`Заменить фото ${index + 1}`} onClick={() => picker(id)}>Заменить</button>
-      <button type="button" className={styles.textButton} disabled={blocked} aria-label={`Удалить фото ${index + 1}`} onClick={() => confirmation.ask({ title: 'Удалить фотографию?', description: `Фото ${index + 1} будет удалено из решения. При необходимости его можно загрузить заново.`, confirmText: 'Удалить фото', destructive: true }, async () => { controller.remove(taskId, id); if (!await controller.flush()) throw new Error('Не удалось удалить фото. Проверьте соединение и повторите попытку.'); })}>Удалить</button>
-    </>} />}
+    {answer && <SolutionPhotoList photos={answer.photos} attachments={reviewed && answer.locked} actions={answer.locked ? undefined : (id, index) =>
+      <StudentPhotoMenu position={index + 1} disabled={blocked} replace={() => picker(id)} remove={trigger => confirmation.ask({
+        title: 'Удалить фотографию?', description: `Фото ${index + 1} будет удалено из решения. При необходимости его можно загрузить заново.`,
+        confirmText: 'Удалить фото', destructive: true,
+        returnFocus: () => (trigger.isConnected ? trigger : addButton.current)?.focus({ preventScroll: true }),
+      }, async () => {
+        controller.remove(taskId, id);
+        if (!await controller.flush()) throw new Error('Не удалось удалить фото. Проверьте соединение и повторите попытку.');
+      })} />} />}
     {!answer?.locked && <>
       <div className={`${styles.photoDrop} ${dragging ? styles.photoDropActive : ''}`} aria-busy={controller.busy} onDragOver={(event) => { event.preventDefault(); if (!blocked) setDragging(true); }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }} onDrop={(event) => { event.preventDefault(); choose(Array.from(event.dataTransfer.files)); }}>
-        <ImagePlus size={22} aria-hidden="true" /><div><button type="button" className={styles.textButton} disabled={blocked || answer?.photos.length === solutionPhotoPolicy.maxPhotos} onClick={() => picker()}>Добавить фото</button><span className={styles.dragHint}>или перетащите сюда</span><p>JPG, PNG или WebP · до 10 МБ · не более 10 фото</p></div>
+        <ImagePlus size={22} aria-hidden="true" /><div><button ref={addButton} type="button" className={styles.textButton} disabled={blocked || answer?.photos.length === solutionPhotoPolicy.maxPhotos} onClick={() => picker()}>Добавить фото</button><span className={styles.dragHint}>или перетащите сюда</span><p>JPG, PNG или WebP · до 10 МБ · не более 10 фото</p></div>
       </div>
       <p className={styles.answerHint}>После загрузки фото сразу доступны преподавателю. До проверки их можно заменить.</p>
     </>}

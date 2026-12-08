@@ -7,7 +7,7 @@ import { downloadStatisticsCsv } from './statistics-csv';
 
 vi.mock('@/components/ContinuumHeader', () => ({ default: () => null }));
 vi.mock('./statistics-csv', () => ({ downloadStatisticsCsv: vi.fn() }));
-vi.mock('./StatisticsAnswerContent', () => ({ default: ({ recipient }: { recipient?: string }) => <section aria-label="Ответ ученика">{recipient ?? 'Условие задания'}</section> }));
+vi.mock('./StatisticsAnswerContent', () => ({ default: ({ recipient, taskId }: { recipient?: string; taskId: string }) => <section aria-label="Ответ ученика" data-task={taskId}>{recipient ?? 'Условие задания'}</section> }));
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
   return { useSearchParams: () => new URLSearchParams(useSyncExternalStore((callback) => { window.addEventListener('popstate', callback); return () => window.removeEventListener('popstate', callback); }, () => window.location.search)) };
@@ -48,7 +48,7 @@ it('exports all filtered students across pages, respecting class, search, task a
   fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск ученика' }), { target: { value: 'Иванов' } });
   fireEvent.change(screen.getByRole('combobox', { name: 'Задание' }), { target: { value: id(7) } });
   fireEvent.change(screen.getByRole('combobox', { name: 'Полученный балл' }), { target: { value: '1' } });
-  expect(within(screen.getByRole('region', { name: 'Баллы учеников по заданиям' })).getAllByRole('row')).toHaveLength(21);
+  expect(within(screen.getByRole('region', { name: 'Баллы учеников по заданиям' })).getAllByRole('button', { name: /^Выделить строку/ })).toHaveLength(20);
   fireEvent.click(screen.getByRole('button', { name: /Скачать CSV/ }));
   expect(downloadStatisticsCsv).toHaveBeenCalledWith(expect.anything(), students.slice(0, 25), id(7));
   fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск ученика' }), { target: { value: 'нет ученика' } });
@@ -166,22 +166,31 @@ it('shows all supported point levels instead of silently truncating tasks above 
   render(<StatisticsReportView data={{ ...data, tasks: [{ ...data.tasks[0], maxPoints: 5 }, data.tasks[1]], distributions: [distribution([1, 0, 0, 0, 0, 1]), data.distributions[1]] }} />);
   expect(within(table()).getByRole('columnheader', { name: '5 баллов' })).toBeVisible();
 });
-it('keeps all twenty task columns, compact profile names and one-line numbered headers with three pinned totals', () => {
-  const tasks = Array.from({ length: 20 }, (_, index) => ({ ...data.tasks[0], id: id(200 + index), title: `Задание ${index + 1}` }));
+it('keeps all thirty-six task columns, compact profile names and numbered headers with maxima with three pinned totals', () => {
+  const tasks = Array.from({ length: 36 }, (_, index) => ({ ...data.tasks[0], maxPoints: index % 5 + 1, id: id(200 + index), title: `Задание ${index + 1}` }));
   const student = { ...data.students[0], name: 'Анна Мария Петровна Иванова-Смирнова', displayName: 'Иванова-Смирнова Анна Мария', scores: tasks.map(() => ({ state: 'scored' as const, points: 1 })) };
   history.replaceState(null, '', '/teacher/statistics/test?view=students');
   render(<StatisticsReportView data={{ ...data, tasks, students: [student] }} />);
   const grid = within(screen.getByRole('region', { name: 'Баллы учеников по заданиям' }));
-  expect(grid.getAllByRole('columnheader')).toHaveLength(25);
-  expect(grid.getByRole('rowheader')).toHaveTextContent('Иванова-Смирнова Анна Мария');
-  expect(grid.getByRole('rowheader')).not.toHaveTextContent('Петровна');
-  expect(grid.getByRole('rowheader').querySelector('span')).toHaveAttribute('title', student.name);
-  expect(grid.getByRole('button', { name: 'Условие задания 20: Задание 20' })).toHaveTextContent(/^20$/);
+  expect(grid.getAllByRole('columnheader')).toHaveLength(41);
+  expect(grid.getByRole('rowheader', { name: /Иванова-Смирнова/ })).toHaveTextContent('Иванова-Смирнова Анна Мария');
+  expect(grid.getByRole('rowheader', { name: /Иванова-Смирнова/ })).not.toHaveTextContent('Петровна');
+  expect(grid.getByRole('button', { name: `Выделить строку: ${student.name}` })).toHaveAttribute('title', student.name);
+  const lastTask = grid.getByRole('button', { name: 'Условие задания 36: Задание 36' });
+  expect(lastTask).toHaveTextContent(/^36$/);
+  const maxima = grid.getByRole('rowheader', { name: 'Баллов' }).closest('tr')!;
+  expect(within(maxima).getAllByRole('cell').map(cell => cell.textContent)).toEqual(tasks.map(task => String(task.maxPoints)));
+  expect(grid.getByRole('columnheader', { name: 'Класс' })).toHaveAttribute('rowspan', '2');
+  expect(grid.getByRole('cell', { name: '11А' })).toBeVisible();
+  expect(grid.getAllByText('Баллов')).toHaveLength(1);
+  expect(grid.getAllByText('№ задания')).toHaveLength(1);
+  expect(lastTask).toHaveAccessibleDescription('Максимум: 1');
+  expect(grid.getByRole('button', { name: `${student.name}, задание 35: 1 из 5` })).toHaveTextContent(/^1$/);
   expect(grid.queryByText('из 2')).not.toBeInTheDocument();
   const totals = ['Тест', 'Решения', 'Итог'].map((name) => grid.getByRole('columnheader', { name }));
   expect(totals.map((header) => header.style.right)).toEqual(['168px', '84px', '0px']);
   fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск ученика' }), { target: { value: 'Петровна' } });
-  expect(grid.getByRole('rowheader')).toBeVisible();
+  expect(grid.getByRole('rowheader', { name: /Иванова-Смирнова/ })).toBeVisible();
 });
 
 it('opens the condition by task number and preserves score-cell drilldown and numeric search', () => {
@@ -216,4 +225,36 @@ it('uses the first Escape to collapse a long task title and the next to dismiss 
   fireEvent.keyDown(toggle, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await waitFor(() => expect(origin).toHaveFocus());
+});
+
+it('pages through one student’s answers and restores the original matrix cell', async () => {
+  history.replaceState(null, '', '/teacher/statistics/test?view=students');
+  render(<StatisticsReportView data={data} />);
+  const name = screen.getByRole('button', { name: 'Выделить строку: Иванов Иван' });
+  fireEvent.click(name);
+  expect(name).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(name);
+  expect(name).toHaveAttribute('aria-pressed', 'false');
+  const origin = screen.getByRole('button', { name: 'Иванов Иван, задание 1: 1 из 2' });
+  fireEvent.click(origin);
+  const panel = within(screen.getByRole('dialog'));
+  const previous = panel.getByRole('button', { name: 'Предыдущее задание' });
+  const next = panel.getByRole('button', { name: 'Следующее задание' });
+  expect(previous).toHaveAttribute('aria-disabled', 'true');
+  next.focus();
+  fireEvent.click(next);
+  const answer = panel.getByRole('region', { name: 'Ответ ученика' });
+  expect(answer).toHaveTextContent(id(10));
+  expect(answer).toHaveAttribute('data-task', id(8));
+  expect(next).toHaveFocus();
+  expect(next).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(next);
+  expect(answer).toHaveAttribute('data-task', id(8));
+  fireEvent.click(previous);
+  expect(panel.getByRole('region', { name: 'Ответ ученика' })).toHaveAttribute('data-task', id(7));
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => expect(origin).toHaveFocus());
+  expect(name).toHaveAttribute('aria-pressed', 'true');
+  expect(location.search).toBe('?view=students');
 });

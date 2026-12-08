@@ -7,6 +7,7 @@
 .heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; margin: 20px 0 32px; }
 .heading h1, .introHeading h1 { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; color: var(--catalog-heading); }
 .heading p, .muted { font-size: 14px; color: var(--catalog-muted); line-height: 1.5; }
+.autosaveStatus { composes: muted; min-inline-size: 6.5em; min-block-size: 1lh; }
 .intro { max-width: 720px; margin: 24px 0 0; }
 .introHeading { margin-bottom: 24px; }
 .introHeading p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--catalog-muted); }

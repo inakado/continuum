@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { ASSESSMENT_WORK_TASK_LIMIT, type AssessmentTaskSummary, type AssessmentTaskView, type AssessmentBankQuery, type GradeBand } from '@continuum/shared';
 import { useTeacherBank, useTeacherBankTask } from '@/features/teacher-bank/use-teacher-bank';
 import { teacherBankApi } from '@/features/teacher-bank/teacher-bank.api';
+import BankSplitView from '@/features/teacher-bank/BankSplitView';
 import BankTaskPreview from '@/features/teacher-bank/BankTaskPreview';
 import { pointsLabel, taskSourceLabel } from '@/features/teacher-bank/task-source';
 import WorkBankFilters from './WorkBankFilters';
@@ -66,10 +67,11 @@ export default function WorkBankPicker({ existing, grade, onClose, onAdd }: { ex
     </div>
     {mode === 'bank' && <WorkBankFilters query={query} topicPaths={bank.data?.topicPaths ?? []} sources={data.sources} onChange={(patch) => { setQuery((previous) => ({ ...previous, ...patch, page: 1 })); setView(null); setMobileView(false); }} />}
     {mode === 'bank' && bank.isPending ? <p role="status">Загружаем банк…</p> : mode === 'bank' && bank.error ? <div role="alert"><p>{apiErrorMessage(bank.error)}</p><button className={styles.secondary} onClick={() => void bank.refetch()}>Повторить</button></div> : !tasks.length ? <PickerEmpty reviewing={mode === 'selected'} query={query} onReset={() => { setQuery({ gradeBand: query.gradeBand, search: '', topic: '', page: 1 }); setView(null); setMobileView(false); }} /> : <div className={`${styles.picker} ${mobileView ? styles.pickerViewing : ''}`}>
-      <div className={styles.pickerList}><PickerList tasks={tasks} currentId={currentTask.id} selected={selected} used={used} adding={adding} atLimit={selected.size + existing.length >= ASSESSMENT_WORK_TASK_LIMIT} onToggle={toggle} onPreview={(id) => { setView(id); setMobileView(true); }} />
+      <BankSplitView scope="picker" list={<div className={styles.pickerList}><PickerList tasks={tasks} currentId={currentTask.id} selected={selected} used={used} adding={adding} atLimit={selected.size + existing.length >= ASSESSMENT_WORK_TASK_LIMIT} onToggle={toggle} onPreview={(id) => { setView(id); setMobileView(true); }} />
         {mode === 'bank' && <div className={styles.pagination}><button className={styles.textButton} disabled={page === 1} onClick={() => setQuery({ ...query, page: page - 1 })}>Назад</button><span>{page} / {Math.max(1, Math.ceil(total / 50))}</span><button className={styles.textButton} disabled={page * 50 >= total} onClick={() => setQuery({ ...query, page: page + 1 })}>Далее</button></div>}
-      </div>
+      </div>}>
       <PickerPreview task={currentTask} onBack={() => setMobileView(false)} />
+      </BankSplitView>
     </div>}
     <PickerSelectionBar selected={selected} reviewing={mode === 'selected'} adding={adding} error={error} onReview={() => changeMode('selected')} onAdd={() => void add()} />
   </section>;
