@@ -12,8 +12,7 @@ afterEach(cleanup);
 
 it('shows the extended reference once inside the task preview', () => {
   render(<StatisticsAnswerContent id="work" taskId="task" />);
-  const reference = screen.getByText('По второму закону Ньютона.');
-  expect(reference).not.toBeVisible();
+  expect(screen.queryByText('По второму закону Ньютона.')).not.toBeInTheDocument();
   fireEvent.click(screen.getByText('Эталонное решение'));
-  expect(reference).toBeVisible();
+  expect(screen.getByText('По второму закону Ньютона.')).toBeVisible();
 });

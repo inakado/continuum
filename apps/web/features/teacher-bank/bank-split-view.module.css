@@ -1,0 +1,20 @@
+.frame { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; min-width: 0; min-height: 0; }
+.group { position: relative; grid-column: 1 / -1; min-height: 0; }
+.content { min-width: 0; overflow: visible !important; touch-action: pan-y pinch-zoom !important; }
+.group { touch-action: pan-y pinch-zoom !important; }
+.content > :first-child { height: 100%; box-sizing: border-box; }
+.divider { position: relative; width: 24px; cursor: col-resize; touch-action: none; }
+.divider::before, .divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--catalog-border); }
+.divider::after { top: 50%; bottom: auto; width: 3px; height: 28px; transform: translate(-1px,-50%); border-radius: 2px; background: var(--catalog-border-strong); }
+.divider:is(:hover,:focus-visible)::before, .divider:is(:hover,:focus-visible)::after,
+.group[data-resizing] > .divider::after { background: var(--catalog-accent); }
+.divider:focus-visible { outline-offset: -3px !important; }
+.group[data-reader-only] > [data-panel]:first-child, .group[data-reader-only] > .divider { visibility: hidden; }
+.group [data-panel]:last-of-type .content > :first-child { border-inline-start: 0; }
+.group[data-reader-only] > [data-panel]:last-of-type .content { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .group:not([data-resizing]):not([data-reader-only]) > [data-panel] { transition: flex-grow 160ms ease-out; }
+}
+@media (max-width: 1150px) { .divider { width: 16px; } }
+@media (max-width: 800px) { .frame { display: contents; } }
+.group :is(ul[tabindex="0"], [role="region"][tabindex="0"]) { overflow-anchor: none; }

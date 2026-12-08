@@ -45,7 +45,7 @@
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--catalog-muted); font-size: 14px; margin-top: 4px; }
 .meta select { width: auto; border-color: transparent; padding-left: 0; font-size: 14px; }
 .meta .textButton { min-height: 36px; }
-.saveStatus { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--catalog-muted); font-size: 13px; padding-top: 14px; }
+.saveStatus { min-inline-size: 7em; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--catalog-muted); font-size: 13px; padding-top: 14px; }
 .instructionField { margin: 0 0 24px; max-width: 800px; }
 .instructionField textarea { min-height: 100px; resize: vertical; }
 .instructions { white-space: pre-wrap; max-width: 800px; line-height: 1.6; }

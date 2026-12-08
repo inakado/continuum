@@ -1,4 +1,5 @@
 "use client";
+import AutosaveLabel from '@/components/assessment/AutosaveLabel';
 import { worksListHref } from './use-works-filters';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -42,7 +43,10 @@ export default function WorkEditor({ initial, onReload }: { initial: AssessmentW
       <CopyNotice count={initial.copySkippedTaskCount} />
       <div className={styles.editorHeading}><div>{preview ? <h1>{draft.title}</h1> : <input ref={titleInput} className={styles.titleInput} aria-label="Название работы" maxLength={200} value={draft.title} onChange={(event) => { editor.change({ title: event.target.value }); }} />}
         <div className={styles.meta}>{preview ? workGrades[draft.gradeBand] : <WorkSelect aria-label="Параллель работы" value={draft.gradeBand} onChange={(event) => { editor.change({ gradeBand: event.target.value as GradeBand }); }}>{Object.entries(workGrades).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</WorkSelect>}{initial.isArchived && <span>· Архив</span>}{!preview && <button className={styles.textButton} onClick={() => setInstructions(!instructionsOpen)}>{instructionsOpen ? 'Скрыть инструкцию' : draft.instructions ? 'Инструкция' : 'Добавить инструкцию'}</button>}</div>
-      </div><span className={styles.saveStatus} role="status">{editor.saving ? 'Сохраняем…' : editor.error ? 'Не сохранено' : !draft.title.trim() ? 'Введите название' : editor.dirty ? 'Есть изменения' : <><Check size={17} />Сохранено</>}</span></div>
+      </div><span className={styles.saveStatus} role="status">
+        {editor.error ? 'Не сохранено' : !draft.title.trim() ? 'Введите название' :
+          <AutosaveLabel saving={editor.saving} dirty={editor.dirty}><Check size={17} aria-hidden="true" />Сохранено</AutosaveLabel>}
+      </span></div>
       {instructionsOpen && !preview && <label className={styles.instructionField}>Инструкция ученику<textarea maxLength={10000} value={draft.instructions} onChange={(event) => { editor.change({ instructions: event.target.value }); }} /></label>}
       {preview && draft.instructions && <p className={styles.instructions}>{draft.instructions}</p>}
       <div className={styles.sectionHeading}><div><h2>{extended.length ? 'Задания работы' : 'Тестовая часть'}</h2><span>{taskCountLabel(draft.items.length)} · {pointsLabel(total)}</span>{extended.length > 0 && <p>Тестовая часть: {draft.items.length - extended.length} · Развёрнутые задачи: {extended.length} ({pointsLabel(extended.reduce((sum, item) => sum + item.task.maxPoints, 0))})</p>}</div><div className={styles.actions}><button className={styles.secondary} disabled={editor.dirty || !draft.items.length} onClick={() => router.push(`/teacher/works/${initial.id}/assign`)}>Назначить классам</button>{!preview && <button className={styles.primary} onClick={() => setPicking(true)}><Plus size={18} />Добавить из банка</button>}<button className={styles.secondary} disabled={!draft.items.length} onClick={() => setPreview(!preview)}><Eye size={17} />{preview ? 'К редактированию' : 'Просмотр работы'}</button></div></div>

@@ -77,14 +77,23 @@ function LiveAssessmentFormula({ value, display, punctuation = '', attributes }:
       }
     }
     void typeset();
+    const settleWidth = parent?.closest('[data-settle-math]');
+    let resizeTimer: number | undefined;
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(([entry]) => {
       const nextFontSize = parent ? getComputedStyle(parent).fontSize : undefined;
       if (entry && (entry.contentRect.width !== width || nextFontSize !== fontSize)) {
-        width = entry.contentRect.width; fontSize = nextFontSize; void typeset();
+        width = entry.contentRect.width;
+        fontSize = nextFontSize;
+        if (settleWidth) {
+          window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(typeset, 120);
+        } else {
+          void typeset();
+        }
       }
     });
     if (parent) observer?.observe(parent);
-    return () => { active = false; observer?.disconnect(); };
+    return () => { active = false; observer?.disconnect(); window.clearTimeout(resizeTimer); };
   }, [value, display, punctuation]);
   // MathJax owns these children; React must not reconcile replaced text nodes.
   return <span {...attributes} className={formulaClass(display, attributes?.className)} ref={slot} />;

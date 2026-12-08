@@ -78,22 +78,68 @@
 .matrix :is(th, td), .classesTable :is(th, td) { height: 48px; padding: 8px 12px; border-bottom: 1px solid #e9ecef; background: #fff; text-align: right; white-space: nowrap; }
 .matrix thead, .classesTable thead { position: sticky; top: 0; z-index: 3; }
 .matrix thead th, .classesTable thead th { height: 44px; background: #f6f7f8; color: #596372; font-weight: 400; font-size: 12px; }
-.matrix { --matrix-name-width: 200px; table-layout: fixed; }
-.tableScroll.matrixScroll { width: max-content; max-height: none; overflow-x: auto; }
+.matrix { --matrix-name-width: clamp(152px, 13vw, 184px); --matrix-class-width: 84px; --matrix-label-width: 76px; --matrix-header-bg: #f6f7f8; table-layout: fixed; }
+.tableScroll.matrixScroll {
+  width: max-content;
+  max-height: min(65dvh, 760px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: 66px;
+}
 .matrixNameColumn { width: var(--matrix-name-width); }
 .matrix :is(th, td) { height: 44px; padding: 0 6px; }
-.matrix th:first-child { position: sticky; left: 0; z-index: 2; border-right: 1px solid #dfe3e7; text-align: left; font-weight: 400; }
-.matrix thead { position: static; }
-.matrix thead th:first-child { z-index: 4; background: #f6f7f8; }
-.matrix th:first-child > span { display: block; overflow: hidden; text-overflow: ellipsis; }
-.matrixClass { display: block; overflow: hidden; text-overflow: ellipsis; }
-.matrix .scoreButton { min-height: 40px; width: 44px; padding: 0; justify-content: center; }
+.matrix tbody th[scope="row"], .matrix .nameHeading { position: sticky; left: 0; z-index: 2; text-align: left; font-weight: 400; }
+.matrix thead .nameHeading { z-index: 4; }
+.studentName {
+  display: block; width: 100%; min-height: 44px; padding: 0;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+@media (hover: hover) {
+  .studentName:hover { color: var(--catalog-accent); }
+}
+.matrix button:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: -2px; }
+.studentName > span, .classCell > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.matrix .classCell, .matrix .classHeading {
+  position: sticky; left: var(--matrix-name-width); z-index: 2; text-align: left;
+  border-inline-end: 1px solid var(--catalog-control-border);
+}
+.matrix .axisLabel, .matrix .axisGutter {
+  position: sticky; left: calc(var(--matrix-name-width) + var(--matrix-class-width)); z-index: 2;
+  text-align: left; padding-inline-start: 8px;
+}
+.matrix thead tr:first-child > :not([rowspan]) { border-bottom: 0; }
+.matrix thead tr:first-child .axisLabel { padding-block-start: 8px; }
+.matrix .shortAxisLabel { display: none; }
+.matrix thead .classHeading, .matrix thead .nameHeading, .matrix thead .matrixTotal {
+  /* Centre the label between the text lines of the 44px and 22px rows. */
+  vertical-align: middle; padding-block-start: 12px; line-height: 18px;
+  font-size: 13px; font-weight: 500; color: var(--catalog-ink);
+}
+.matrix .maximumRow > :is(th, td) {
+  height: 22px; padding-block: 0 5px; background: var(--matrix-header-bg); color: var(--catalog-muted);
+  font-size: 12px; line-height: 16px; font-weight: 400;
+}
+.taskColumn { width: 56px; }
+.taskColumn[data-active] { background: var(--catalog-hover); }
+.matrix tbody td.matrixTaskCell { background: transparent; }
+.matrix { background: var(--catalog-paper); }
+
+.matrix .scoreButton { min-height: 44px; width: 44px; padding: 0; justify-content: center; }
 .matrix :is(th, td).matrixTaskCell { text-align: center; }
-.matrixTaskButton { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 4px; border: 0; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-accent); font: inherit; font-size: 12px; cursor: pointer; }
-.matrixTaskButton:hover { background: var(--catalog-selected); }
+.matrixTaskButton { min-width: 44px; min-height: 44px; padding: 8px 0 0; border: 0; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-accent); font: inherit; font-size: 14px; font-weight: 500; line-height: 18px; cursor: pointer; }
 .matrix .matrixTotal { position: sticky; z-index: 1; border-left: 1px solid #dfe3e7; }
-.matrix :is(th, td).matrixTotal { background: var(--catalog-selected); }
+.matrix :is(th, td).matrixTotal { background: var(--catalog-hover); }
+/* Overlay scrollbars use no gutter on macOS and iOS. */
+.matrix .matrixTotal:last-child { padding-inline-end: 18px; }
+.matrix tbody tr[data-selected] > :is(th, td) { background: var(--catalog-selected); }
+.matrix tr[data-selected] .studentName { font-weight: 600; }
+.matrix .scoreButton [data-tone] { font-weight: 500; }
+.matrix .scoreButton [data-tone="partial"] { color: var(--catalog-warning); }
+
+.matrix thead th, .matrix thead .matrixTotal { background: var(--matrix-header-bg); }
 .matrix thead .matrixTotal { z-index: 4; }
+.matrix thead .matrixTaskCell[data-active] { background: var(--catalog-selected); }
 .scoreValue { display: inline-flex; align-items: baseline; white-space: nowrap; }
 .matrix small, .classesTable small { display: block; margin-top: 4px; color: var(--catalog-muted); font-size: 11px; font-weight: 400; }
 .matrix .muted { font-size: 11px; }
@@ -107,11 +153,48 @@
 .mobileHint { display: none; }
 .empty { margin: 24px 0; padding: 20px 0; border-block: 1px solid var(--catalog-border); }
 .empty h2 { font-size: 20px; margin: 0 0 12px; }
-.drawer.drawer { color-scheme: light; position: fixed; inset: 0 0 0 auto; transform: none; width: min(560px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; padding: 24px; border: 0; border-left: 1px solid var(--catalog-border); border-radius: 0; background: #fff; color: var(--catalog-ink); box-shadow: none; display: block; overscroll-behavior: contain; }
-.drawer > h2 { margin: 4px 44px 4px 0; font-size: 20px; line-height: 1.4; letter-spacing: -.02em; }
-.drawer > p { margin: 0; padding-bottom: 20px; border-bottom: 1px solid #e2e5e8; color: var(--catalog-muted); font-size: 12px; }
-.drawerClose { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--catalog-muted); cursor: pointer; }
-.drawerBody { padding-top: 16px; }
+.drawer.drawer {
+  --drawer-gutter: 24px;
+  color-scheme: light;
+  position: fixed;
+  inset: 0 0 0 auto;
+  transform: none;
+  width: min(560px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) max(var(--drawer-gutter), env(safe-area-inset-right)) 0 max(var(--drawer-gutter), env(safe-area-inset-left));
+  border: 0;
+  border-inline-start: 1px solid var(--catalog-border);
+  border-radius: 0;
+  background: var(--catalog-paper);
+  color: var(--catalog-ink);
+  box-shadow: none;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 0 8px;
+  overflow: hidden;
+}
+.drawer > h2 { grid-area: 1 / 1; align-self: end; margin: 0; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.drawer > p { grid-area: 2 / 1; margin: 4px 0 0; color: var(--catalog-muted); font-size: 13px; }
+.drawerControls { grid-area: 1 / 2 / 3; display: flex; align-items: center; }
+.drawerControls nav { display: flex; }
+.drawerControls button {
+  display: grid; place-items: center; width: 40px; height: 44px;
+  border: 0; border-radius: var(--catalog-control-radius); background: transparent;
+  color: var(--catalog-muted); cursor: pointer;
+}
+.drawerControls button[aria-disabled="true"] { opacity: .38; cursor: default; }
+@media (hover: hover) {
+  .drawerControls button:not([aria-disabled="true"]):hover { background: var(--catalog-hover); color: var(--catalog-ink); }
+}
+.drawerBody { grid-area: 3 / 1 / 4 / -1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; margin-top: 16px; padding: 8px 2px max(24px, env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: no-preference) {
+  .drawerControls button { transition: color var(--motion-fast), background-color var(--motion-fast); }
+}
+.drawerBody .taskTitle { font-size: 21px; line-height: 1.3; margin: 0 0 14px; }
+.drawerBody section[aria-label="Варианты ответа"] > div { border: 0; padding-block: 6px; }
 .drawerSectionTitle { margin: 20px 0 10px; font-size: 15px; font-weight: 600; }
 .drawerNote { margin: 0 0 16px; font-size: 12px; color: var(--catalog-muted); line-height: 1.7; }
 .drawerComparison .tableScroll { max-height: 320px; }
@@ -133,9 +216,9 @@
 .groupStudents button > span:last-child { flex-shrink: 0; text-align: right; }
 .drawerPrimary { display: inline-flex; min-height: 40px; padding: 10px 14px; margin-top: 20px; border: 0; border-radius: var(--catalog-control-radius); background: var(--catalog-accent); color: var(--catalog-on-accent); font: inherit; font-size: 13px; cursor: pointer; }
 .answerOverlay.answerOverlay { background: rgb(9 13 19 / 24%); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.studentAnswer { padding: 16px 0; margin: 16px 0 24px; border-block: 1px solid var(--catalog-border); }
-.studentAnswer h3 { margin: 0 0 12px; font-size: 15px; }
-.answerText { white-space: pre-wrap; overflow-wrap: anywhere; }
+.studentAnswer { margin: 22px 0 8px; }
+.studentAnswer > h3 { margin: 0 0 6px; font-size: 13px; color: var(--catalog-muted); font-weight: 500; }
+.answerText { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
 .filters { display: flex; align-items: end; flex-wrap: wrap; gap: 16px 24px; margin-bottom: 24px; }
 .filters label { display: grid; gap: 8px; color: var(--catalog-muted); font-size: 14px; flex: 1 1 220px; max-width: 420px; min-width: 0; }
 .workList { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--catalog-control-border); }
@@ -180,14 +263,21 @@
   .pendingColumn { width: 104px; }
   .scoreTable :is(th, td) { padding-inline: 10px; }
   .tableScroll { max-height: 65vh; }
-  .matrix { --matrix-name-width: 160px; }
+  .matrix { --matrix-name-width: min(31vw, 152px); }
   .comparisonSelect { align-items: flex-start; flex-direction: column; gap: 8px; }
   .report .comparisonSelect > span, .report .comparisonSelect select { width: 100%; max-width: 100%; font-size: 16px; }
-  .drawer.drawer { width: 100vw; padding: 20px; }
+  .drawer.drawer { width: 100vw; --drawer-gutter: 16px; border: 0; }
+  .drawerControls button { width: 44px; }
   .drawer > h2 { font-size: 19px; }
   .workList a { flex-direction: column; gap: 16px; }
   .filters { align-items: stretch; gap: 16px; }
   .filters label { flex-basis: 100%; max-width: none; }
+}
+
+@media (max-width: 480px) {
+  .matrix { --matrix-label-width: 52px; }
+  .matrix .fullAxisLabel { display: none; }
+  .matrix .shortAxisLabel { display: inline; }
 }
 
 .mobileScoreLabel { display: none; }

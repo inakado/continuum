@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { X, ArrowLeft } from 'lucide-react';
+import { X, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AssessmentStatistics } from '@continuum/shared';
 import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import Dialog from '@/components/ui/Dialog';
@@ -40,14 +40,20 @@ function GroupContent({ data, group, filters, onSelect, close }: Omit<Props, 'se
 export default function StatisticsDetailsDrawer({ data, selection, filters, onSelect, close }: Props) {
   const restoreFocus = useRef(typeof document === 'undefined' ? null : document.activeElement);
   const heading = useRef<HTMLSpanElement>(null);
+  const reader = useRef<HTMLDivElement>(null);
   const taskId = selection.kind === 'group' ? selection.group.taskId : selection.taskId;
   const index = data.tasks.findIndex((task) => task.id === taskId);
   const task = data.tasks[index];
   const student = selection.kind === 'answer' ? data.students.find((row) => row.id === selection.recipient) : undefined;
   const key = selection.kind === 'group' ? `${taskId}:${selection.group.assignmentId}:${selection.group.bucket}` : selection.kind === 'answer' ? `${taskId}:${selection.recipient}` : taskId;
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [key]);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [selection.kind]);
+  useEffect(() => { if (reader.current) reader.current.scrollTop = 0; }, [key]);
+  function move(offset: number) {
+    const next = data.tasks[index + offset];
+    if (next && selection.kind !== 'group') onSelect({ ...selection, taskId: next.id });
+  }
   if (!task) return null;
-  return <Dialog open onOpenChange={(open) => { if (!open) close(); }} title={<span ref={heading} tabIndex={-1}>{student ? student.name : <AssessmentHeading key={task.id} as="span" title={task.title} />}</span>} description={`Задание ${index + 1} · ${pointsLabel(task.maxPoints)}`} className={styles.drawer} overlayClassName={styles.answerOverlay}
+  return <Dialog open onOpenChange={(open) => { if (!open) close(); }} title={<span ref={heading} tabIndex={-1}>{student ? student.name : <AssessmentHeading key={task.id} as="span" title={task.title} />}</span>} description={<span aria-live="polite" aria-atomic="true">Задание {index + 1} из {data.tasks.length}{' · '}{student ? <ScoreValue cell={student.scores[index]} max={task.maxPoints} /> : pointsLabel(task.maxPoints)}</span>} className={styles.drawer} overlayClassName={styles.answerOverlay}
     onEscapeKeyDown={event => {
       const toggle = heading.current?.closest('[role="dialog"]')?.querySelector<HTMLButtonElement>('[data-heading-disclosure][aria-expanded="true"]');
       if (toggle) {
@@ -56,11 +62,18 @@ export default function StatisticsDetailsDrawer({ data, selection, filters, onSe
         toggle.focus({ preventScroll: true });
       }
     }}
-    onCloseAutoFocus={(event) => { event.preventDefault(); if (restoreFocus.current instanceof HTMLElement && restoreFocus.current.isConnected) restoreFocus.current.focus(); }}>
-    <button className={styles.drawerClose} aria-label="Закрыть подробности" onClick={close}><X size={20} aria-hidden="true" /></button>
-    <div className={styles.drawerBody}>
+    onCloseAutoFocus={(event) => { event.preventDefault(); if (restoreFocus.current instanceof HTMLElement && restoreFocus.current.isConnected) restoreFocus.current.focus({ preventScroll: true }); }}>
+    <div className={styles.drawerControls}>
+      {selection.kind !== 'group' && data.tasks.length > 1 && <nav aria-label="Переход между заданиями">
+        <button aria-label="Предыдущее задание" title="Предыдущее задание" aria-disabled={index === 0} onClick={() => move(-1)}><ChevronLeft size={19} /></button>
+        <button aria-label="Следующее задание" title="Следующее задание" aria-disabled={index === data.tasks.length - 1} onClick={() => move(1)}><ChevronRight size={19} /></button>
+      </nav>}
+      <button aria-label="Закрыть подробности" onClick={close}><X size={20} aria-hidden="true" /></button>
+    </div>
+    <div className={styles.drawerBody} data-bank-reader ref={reader}>
       {selection.kind === 'answer' && selection.back && <button className={styles.textAction} onClick={() => onSelect({ kind: 'group', group: selection.back! })}><ArrowLeft size={16} />К списку учеников</button>}
-      <p className={styles.drawerNote}>{taskTypeLabels[task.type]} · {taskSourceLabel(task.source)}</p>
+      {student && <AssessmentHeading key={task.id} as="h3" className={styles.taskTitle} title={task.title} />}
+      {selection.kind === 'group' && <p className={styles.drawerNote}>{taskTypeLabels[task.type]} · {taskSourceLabel(task.source)}</p>}
       {selection.kind === 'group' ? <GroupContent key={key} data={data} group={selection.group} filters={filters} onSelect={onSelect} close={close} /> : <StatisticsAnswerContent key={key} id={data.versionId} taskId={taskId} recipient={selection.kind === 'answer' ? selection.recipient : undefined} />}
       {selection.kind === 'task' && data.classes.length > 1 && <section className={styles.drawerComparison}><h3 className={styles.drawerSectionTitle}>Распределение по классам</h3>
         <StatisticsScoreTable rows={data.classResults.map((row, n) => ({ id: row.assignmentId, title: data.classes.find((group) => group.id === row.assignmentId)?.title ?? '', order: n, max: task.maxPoints, distribution: row.distributions[index] }))} max={task.maxPoints} unit={filters.unit} label="Класс" showNumbers={false} compact onGroup={(assignmentId, bucket) => onSelect({ kind: 'group', group: { taskId, assignmentId, bucket } })} />

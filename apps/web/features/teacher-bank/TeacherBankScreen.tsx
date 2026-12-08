@@ -8,6 +8,7 @@ import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
 import { SelectionCheckbox } from '@/features/teacher-bulk-actions/BulkActionBar';
 import { useBulkDelete } from '@/features/teacher-bulk-actions/use-bulk-delete';
 import { teacherBankQueryKeys } from '@/lib/query/keys';
+import BankSplitView from './BankSplitView';
 import BankTaskPreview from './BankTaskPreview';
 import BankTaskDetails from './BankTaskDetails';
 import { useTeacherBank, useTeacherBankTask } from './use-teacher-bank';
@@ -78,7 +79,7 @@ export default function TeacherBankScreen() {
   </>;
   return <div className={`${styles.page} ${importing ? styles.importing : ''} ${taskId && !importing ? styles.viewing : ''} ${focused ? styles.expanded : ''}`}>
     <TeacherChrome active="bank" hideSections={focused} />
-    <main className={importing ? styles.importPage : styles.workspace}>{importing ? <BankImportPanel onClose={grade => { setImporting(false); change({ ...clearedFilters, gradeBand: grade ?? gradeBand }); }} /> : <>
+    <main className={importing ? styles.importPage : styles.workspace}>{importing ? <BankImportPanel onClose={grade => { setImporting(false); change({ ...clearedFilters, gradeBand: grade ?? gradeBand }); }} /> : <BankSplitView scope="bank" expanded={focused} list={
       <aside ref={navigation.sidebar} className={styles.sidebar} aria-label="Банк и фильтры" aria-hidden={focused || undefined} inert={focused}>
         {controls}
         {error && <p className={styles.error} role="alert">{error}</p>}
@@ -89,7 +90,7 @@ export default function TeacherBankScreen() {
           <button data-bank-task={task.id} className={styles.taskRow} aria-pressed={taskId === task.id} onClick={() => navigation.select(task.id)}><span className={styles.rowTitle}><strong title={task.title}>{task.title}</strong><span>{pointsLabel(task.maxPoints)}</span></span><span className={styles.rowMeta}><span title={taskSourceLabel(task.source)}>{taskSourceLabel(task.source)}</span>{task.createdAt && <time dateTime={task.createdAt} title="Дата загрузки" aria-label={`Загружено ${uploadDateLabel(task.createdAt)}`}>{uploadDateLabel(task.createdAt)}</time>}</span><span className={styles.rowClassification}><span>{taskTypeLabels[task.type]}</span><span>{task.topicPath.at(-1)}</span></span></button>
         </li>)}</ul>}
         {bank.data && bank.data.total > bank.data.pageSize && <div className={styles.pagination}><button disabled={page === 1} onClick={() => filters.update({ page: page - 1, taskId: null })}>Назад</button><span>{page} / {Math.ceil(bank.data.total / bank.data.pageSize)}</span><button disabled={page * bank.data.pageSize >= bank.data.total} onClick={() => filters.update({ page: page + 1, taskId: null })}>Далее</button></div>}
-      </aside>
+      </aside>}>
       <section ref={navigation.reader} className={styles.reader} aria-label="Просмотр задания">
         {current ? <>
           <header className={styles.readerHeader}>
@@ -100,6 +101,6 @@ export default function TeacherBankScreen() {
           <div data-reading-anchor data-bank-reader className={styles.readerBody} key={current.id} role="region" aria-label="Условие выбранного задания" aria-busy={view.isPending} tabIndex={0}>{view.isPending ? <p role="status" className={styles.loadingState}>Загружаем условие…</p> : view.error ? <div role="alert"><p>{view.error.message}</p><button onClick={() => void view.refetch()}>Повторить загрузку условия</button></div> : view.data && <BankTaskPreview data={view.data} compact zoomFigures renderDetails={sections => <BankTaskDetails {...sections} />} />}</div>
         </> : bank.isPending ? <div className={styles.readerBody} aria-busy="true"><p role="status" className={styles.loadingState}>Загружаем задания…</p></div> : <div className={styles.readerEmpty}><h2>Выберите задачу слева</h2><p>Здесь появятся условие, рисунки и ответ.</p></div>}
       </section>
-    </>}</main>{bulk.dialog}{correction && <BankTaskCorrection task={correction.task} trigger={correction.trigger} onClose={() => setCorrection(null)} />}
+    </BankSplitView>}</main>{bulk.dialog}{correction && <BankTaskCorrection task={correction.task} trigger={correction.trigger} onClose={() => setCorrection(null)} />}
   </div>;
 }

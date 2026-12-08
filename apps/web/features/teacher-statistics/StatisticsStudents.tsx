@@ -13,6 +13,7 @@ const value = (points: number | null, max: number) => points === null ? '—' : 
 type Props = { data: AssessmentStatistics; students: StatisticsStudent[]; summary: StatisticsSummary; filters: StatisticsFilters; onCondition: (taskId: string) => void; onAnswer: (task: string, recipient: string) => void };
 export default function StatisticsStudents({ data, students, summary, filters, onCondition, onAnswer }: Props) {
   const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const taskIndex = data.tasks.findIndex((task) => task.id === filters.taskId);
   const task = data.tasks[taskIndex];
   const bucket = filters.score >= 0 ? filters.score : filters.result === 'all' ? null : filters.result;
@@ -25,6 +26,7 @@ export default function StatisticsStudents({ data, students, summary, filters, o
     ...(summary.extended.maxPoints > 0 ? [{ label: 'Решения', title: 'Развёрнутые задачи', key: 'extendedPoints' as const, max: summary.extended.maxPoints }] : []),
     { label: 'Итог', title: 'Общий итог', key: 'totalPoints', max: summary.total.maxPoints },
   ];
+  const classNames = new Map(data.classes.map(group => [group.id, group.title]));
   const page = Math.min(filters.page, Math.max(1, Math.ceil(rows.length / 20)));
   const shown = rows.slice((page - 1) * 20, page * 20);
   function changeResult(next: string) { filters.update({ score: /^\d+$/.test(next) ? next : '', result: next === 'pending' || next === 'scored' ? next : '', page: '1' }); }
@@ -38,11 +40,19 @@ export default function StatisticsStudents({ data, students, summary, filters, o
     </div>
     {shown.length > 0 && <p className={styles.mobileHint}>Прокрутите таблицу вправо, чтобы увидеть остальные задания →</p>}
     {shown.length ? <div className={`${styles.tableScroll} ${styles.matrixScroll}`} tabIndex={0} role="region" aria-label="Баллы учеников по заданиям">
-      <table className={styles.matrix} style={{ width: `calc(var(--matrix-name-width) + ${80 + columns.length * 56 + totals.length * 84}px)` }}>
-        <colgroup><col className={styles.matrixNameColumn} /><col style={{ width: 80 }} />{columns.map(({ item }) => <col key={item.id} style={{ width: 56 }} />)}{totals.map(({ key }) => <col key={key} style={{ width: 84 }} />)}</colgroup>
-        <thead><tr><th scope="col">Ученик</th><th scope="col">Класс</th>{columns.map(({ item, index }) => <th key={item.id} scope="col" className={styles.matrixTaskCell}><button className={styles.matrixTaskButton} title={`${item.title} · Максимум: ${item.maxPoints}`} aria-label={`Условие задания ${index + 1}: ${item.title}`} onClick={() => onCondition(item.id)}>{index + 1}</button></th>)}{totals.map(({ key, label, title }, index) => <th scope="col" key={key} title={title} className={styles.matrixTotal} style={{ right: (totals.length - index - 1) * 84 }}>{label}</th>)}</tr></thead><tbody>{shown.map((student) => <tr key={student.id}>
-        <th scope="row"><span title={student.name}>{student.displayName ?? student.name}</span></th><td><span className={styles.matrixClass} title={data.classes.find((group) => group.id === student.assignmentId)?.title}>{data.classes.find((group) => group.id === student.assignmentId)?.title}</span></td>
-        {columns.map(({ item, index }) => <td key={item.id} className={styles.matrixTaskCell}><button className={styles.scoreButton} onClick={() => onAnswer(item.id, student.id)} aria-label={`${student.name}, задание ${index + 1}: ${student.scores[index].state === 'scored' ? `${student.scores[index].points} из ${item.maxPoints}` : statisticsStateLabels[student.scores[index].state]}`}><ScoreValue cell={student.scores[index]} max={item.maxPoints} compact /></button></td>)}
+      <table className={styles.matrix} style={{ width: `calc(var(--matrix-name-width) + var(--matrix-class-width) + var(--matrix-label-width) + ${columns.length * 56 + totals.length * 84}px)` }}>
+        <MatrixHeader columns={columns} totals={totals} onCondition={onCondition} />
+        <tbody>{shown.map((student) => <tr key={student.id} data-selected={selectedId === student.id || undefined}>
+        <th scope="row">
+          <button type="button" className={styles.studentName} title={student.name}
+            aria-label={`Выделить строку: ${student.name}`} aria-pressed={selectedId === student.id}
+            onClick={() => setSelectedId(current => current === student.id ? null : student.id)}>
+            <span>{student.displayName ?? student.name}</span>
+          </button>
+        </th>
+        <td className={styles.classCell}><span title={classNames.get(student.assignmentId)}>{classNames.get(student.assignmentId)}</span></td>
+        <td aria-hidden="true" className={styles.axisGutter} />
+        {columns.map(({ item, index }) => <td key={item.id} className={styles.matrixTaskCell}><button className={styles.scoreButton} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSelectedId(student.id); onAnswer(item.id, student.id); }} aria-label={`${student.name}, задание ${index + 1}: ${student.scores[index].state === 'scored' ? `${student.scores[index].points} из ${item.maxPoints}` : statisticsStateLabels[student.scores[index].state]}`}><ScoreValue cell={student.scores[index]} max={item.maxPoints} compact /></button></td>)}
         {totals.map(({ key, max }, index) => <td key={key} className={styles.matrixTotal} style={{ right: (totals.length - index - 1) * 84 }}>{value(student[key], max)}</td>)}
       </tr>)}</tbody></table>
     </div> : <div className={styles.empty}><p>По этим фильтрам учеников нет.</p><button className={styles.textAction} onClick={() => { setSearch(''); filters.update({ task: '', score: '', result: '', page: '1' }); }}>Сбросить поиск и баллы</button></div>}
@@ -50,5 +60,50 @@ export default function StatisticsStudents({ data, students, summary, filters, o
       <button className={styles.exportButton} disabled={rows.length === 0} title="Все ученики по выбранным фильтрам, включая другие страницы" onClick={() => downloadStatisticsCsv(data, rows, task?.id)}><Download size={16} aria-hidden="true" />Скачать CSV<span className={styles.exportCount}>· {rows.length}</span></button>
     </div>
     <div className={styles.pagination}><span>{rows.length ? `${(page - 1) * 20 + 1}–${Math.min(page * 20, rows.length)} из ${rows.length}` : '0 учеников'}</span><div><button disabled={page === 1} onClick={() => filters.update({ page: String(page - 1) })}>Назад</button><button disabled={page * 20 >= rows.length} onClick={() => filters.update({ page: String(page + 1) })}>Далее</button></div></div>
+  </>;
+}
+
+type MatrixHeaderProps = {
+  columns: { item: AssessmentStatistics['tasks'][number]; index: number }[];
+  totals: { key: string; label: string; title: string }[];
+  onCondition: Props['onCondition'];
+};
+
+function MatrixHeader({ columns, totals, onCondition }: MatrixHeaderProps) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const active = hovered ?? focused;
+  return <>
+    <colgroup>
+      <col className={styles.matrixNameColumn} />
+      <col style={{ width: 'var(--matrix-class-width)' }} />
+      <col style={{ width: 'var(--matrix-label-width)' }} />
+      {columns.map(({ item }) => <col key={item.id} className={styles.taskColumn} data-active={active === item.id || undefined} />)}
+      {totals.map(({ key }) => <col key={key} style={{ width: 84 }} />)}
+    </colgroup>
+    <thead><tr>
+      <th scope="col" rowSpan={2} className={styles.nameHeading}>Ученик</th>
+      <th scope="col" rowSpan={2} className={styles.classHeading}>Класс</th>
+      <th scope="row" className={styles.axisLabel} aria-label="№ задания">
+        <span className={styles.fullAxisLabel}>№ задания</span><span className={styles.shortAxisLabel} aria-hidden="true">№</span>
+      </th>
+      {columns.map(({ item, index }) => <th key={item.id} scope="col" className={styles.matrixTaskCell} data-active={active === item.id || undefined}>
+        <button type="button" className={styles.matrixTaskButton} title={`${item.title} · Максимум: ${item.maxPoints}`}
+          aria-label={`Условие задания ${index + 1}: ${item.title}`} aria-description={`Максимум: ${item.maxPoints}`}
+          onPointerEnter={event => { if (event.pointerType !== 'touch') setHovered(item.id); }}
+          onPointerLeave={() => setHovered(null)}
+          onFocus={() => setFocused(item.id)}
+          onBlur={() => setFocused(null)}
+          onClick={event => { event.currentTarget.focus({ preventScroll: true }); onCondition(item.id); }}>
+          {index + 1}
+        </button>
+      </th>)}
+      {totals.map(({ key, title, label }, index) => <th key={key} scope="col" rowSpan={2} title={title}
+        className={styles.matrixTotal} style={{ right: (totals.length - index - 1) * 84 }}>{label}</th>)}
+    </tr>
+    <tr className={styles.maximumRow}>
+      <th scope="row" className={styles.axisLabel} title="Сколько баллов можно получить за задание">Баллов</th>
+      {columns.map(({ item }) => <td key={item.id} className={styles.matrixTaskCell} data-active={active === item.id || undefined}>{item.maxPoints}</td>)}
+    </tr></thead>
   </>;
 }

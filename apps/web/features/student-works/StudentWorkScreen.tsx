@@ -1,4 +1,5 @@
 "use client";
+import AutosaveLabel from '@/components/assessment/AutosaveLabel';
 import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
@@ -31,8 +32,9 @@ import styles from './student-works.module.css';
 import { useConfirmation } from '@/components/ui/useConfirmation';
 
 function SaveStatus({ attempt }: { attempt: ReturnType<typeof useStudentAttempt> }) {
-  const text = !attempt.online ? 'Нет сети' : attempt.error ? 'Не сохранено' : attempt.saving ? 'Сохраняем…' : attempt.dirty ? 'Есть изменения' : 'Сохранено';
-  return <span role="status" className={styles.muted}>{text}</span>;
+  return <span role="status" className={styles.autosaveStatus}>
+    {!attempt.online ? 'Нет сети' : attempt.error ? 'Не сохранено' : <AutosaveLabel saving={attempt.saving} dirty={attempt.dirty} />}
+  </span>;
 }
 
 function PlayerStatus({ attempt, photos, onPhotos }: { attempt: ReturnType<typeof useStudentAttempt>; photos: StudentSolutionPhotos; onPhotos: (id: string) => void }) {
