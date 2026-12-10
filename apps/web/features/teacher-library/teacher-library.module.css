@@ -700,3 +700,29 @@
 @media (max-width: 680px), (pointer: coarse) { .orderHandle { width: 44px; min-height: 44px; } }
 @media (pointer: coarse) and (min-width: 681px) { .sectionHeading { grid-template-columns: 44px 28px minmax(0, 1fr) auto auto 44px; } .lessons li { grid-template-columns: 44px minmax(0, 1fr); } }
 .orderHandle[aria-disabled="true"] { opacity: .45; cursor: default; }
+
+.lessonPane { min-width: 0; }
+@media (min-width: 901px) {
+  .lessonPane { display: grid; }
+}
+@media (max-width: 900px) {
+  .page:not([data-mobile-detail]) .lessonPane,
+  .page[data-mobile-detail] :is(.gradeNav, .catalogPane) { display: none; }
+  .lessonPane { position: relative; }
+  .lessonPane :is(.inspector, .inspectorEmpty) { border-top: 0; padding-top: 20px; }
+  .lessonPane .inspectorHeader { min-height: 44px; }
+  .lessonPane :is(.inspectorTitle, .inspectorTitleEdit, .inspectorEmpty) { padding-left: 48px; }
+  .lessonPane .inspectorTitle { min-height: 44px; }
+  .lessonPane .inspectorTitle h2 { white-space: normal; overflow-wrap: anywhere; }
+  .lessonPane .inspectorEmpty { margin-left: 34px; min-height: 70px; }
+  .mobileBack {
+    position: absolute; top: 20px; left: 34px; display: inline-grid; place-items: center;
+    width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--catalog-control-radius);
+    background: transparent; color: var(--catalog-accent); cursor: pointer;
+  }
+}
+@media (hover: hover) { .mobileBack:hover { background: var(--catalog-hover); } }
+@media (max-width: 680px) {
+  .mobileBack { left: 16px; }
+  .lessonPane .inspectorEmpty { margin-left: 20px; }
+}

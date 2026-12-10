@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChangeEvent, FormEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   GradeBand,
@@ -10,6 +10,7 @@ import type {
   LibrarySection,
 } from "@continuum/shared";
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   FileArchive,
@@ -33,6 +34,7 @@ import {
   useUploadLessonArtifact,
 } from "./use-teacher-library";
 import styles from "./teacher-library.module.css";
+import { useMaterialsNavigation } from "./use-materials-navigation";
 import LibraryDeleteAction from './LibraryDeleteAction';
 import LibraryOrderHandle from './LibraryOrderHandle';
 import { useLibraryDrag, useLibraryOrder } from './use-library-order';
@@ -204,7 +206,7 @@ function SectionBlock({ section, open, selectedLessonId, onToggle, onSelectLesso
                 onDragOver={(event) => drag.over(event, lessonScope, index)} onDrop={(event) => drag.drop(event, lessonScope, section.lessons.map((item) => item.id), index)}>
                 <LibraryOrderHandle label={`занятие «${lesson.title}»`} index={index} count={section.lessons.length} disabled={pending}
                   onMove={(to) => onMove(lessonScope, lesson.id, to)} onDragStart={(event) => drag.start(event, lessonScope, lesson.id)} onDragEnd={drag.end} />
-                <button className={styles.lessonSelect} onClick={() => onSelectLesson(lesson.id)} type="button">
+                <button data-lesson-id={lesson.id} className={styles.lessonSelect} onClick={() => onSelectLesson(lesson.id)} type="button">
                   <span className={styles.number}>{index + 1}</span>
                   <span className={styles.lessonTitle}>{lesson.title}</span>
                   <span className={styles.formatColumns}>
@@ -390,9 +392,8 @@ export default function TeacherMaterialsScreen() {
   const library = useTeacherLibrary();
   const order = useLibraryOrder(library.data);
   const createSection = useCreateSection();
-  const [selectedGrade, setSelectedGrade] = useState<GradeBand>("grade_10_11");
-  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
-  const [expandedSectionId, setExpandedSectionId] = useState<string | null | "none">(null);
+  const navigation = useMaterialsNavigation(Boolean(library.data));
+  const { grade: selectedGrade, lesson: selectedLessonId, section: expandedSectionId } = navigation.current;
   const [showSectionForm, setShowSectionForm] = useState(false);
   const [sectionTitle, setSectionTitle] = useState("");
 
@@ -410,10 +411,14 @@ export default function TeacherMaterialsScreen() {
   const resolvedExpandedSectionId = expandedSectionId === "none" ? null : expandedSectionId && activeGrade?.sections.some((section) => section.id === expandedSectionId)
     ? expandedSectionId
     : (selectedSection?.id ?? activeGrade?.sections[0]?.id ?? null);
+  const { detail, back } = navigation;
+  useEffect(() => {
+    if (detail && library.data && resolvedLessonId !== selectedLessonId) back();
+  }, [detail, library.data, resolvedLessonId, selectedLessonId, back]);
+
   const move = (scope: LibraryOrderScope, id: string, position: number) => {
     if (order.move(scope, id, position)) {
-      setSelectedLessonId(resolvedLessonId);
-      setExpandedSectionId(resolvedExpandedSectionId ?? 'none');
+      navigation.update({ lesson: resolvedLessonId, section: resolvedExpandedSectionId ?? 'none' });
     }
   };
   const drag = useLibraryDrag(move);
@@ -428,14 +433,14 @@ export default function TeacherMaterialsScreen() {
         onSuccess: (section) => {
           setSectionTitle("");
           setShowSectionForm(false);
-          setExpandedSectionId(section.id);
+          navigation.update({ section: section.id });
         },
       },
     );
   };
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-mobile-detail={detail || undefined}>
       <TeacherChrome active="materials" />
       <nav aria-label="Классы" className={styles.gradeNav}>
         {gradeTabs.map((grade) => (
@@ -443,9 +448,7 @@ export default function TeacherMaterialsScreen() {
             aria-current={selectedGrade === grade.code ? "page" : undefined}
             key={grade.code}
             onClick={() => {
-              setSelectedGrade(grade.code);
-              setSelectedLessonId(null);
-              setExpandedSectionId(null);
+              navigation.update({ grade: grade.code, lesson: null, section: null });
             }}
             type="button"
           >
@@ -455,10 +458,10 @@ export default function TeacherMaterialsScreen() {
       </nav>
 
       <main className={styles.workspace}>
-        <div className={styles.catalogPane} onKeyDown={(event) => { if (event.key === 'Escape') drag.end(); }}>
+        <div ref={navigation.catalog} className={styles.catalogPane} onKeyDown={(event) => { if (event.key === 'Escape') drag.end(); }}>
           <div className={styles.intro}>
             <div>
-              <h1>Материалы</h1>
+              <h1 tabIndex={-1}>Материалы</h1>
               <p>Создавайте и редактируйте учебные материалы для своих классов</p>
             </div>
             <button className={styles.primaryButton} onClick={() => setShowSectionForm(true)} type="button">
@@ -515,13 +518,8 @@ export default function TeacherMaterialsScreen() {
                     pending={order.pending}
                     drag={drag}
                     onMove={move}
-                    onSelectLesson={(lessonId) => {
-                      setSelectedLessonId(lessonId);
-                      setExpandedSectionId(section.id);
-                    }}
-                    onToggle={() => setExpandedSectionId(
-                      resolvedExpandedSectionId === section.id ? "none" : section.id,
-                    )}
+                    onSelectLesson={(lessonId) => navigation.select(section.id, lessonId)}
+                    onToggle={() => navigation.update({ section: resolvedExpandedSectionId === section.id ? "none" : section.id })}
                     open={resolvedExpandedSectionId === section.id}
                     section={section}
                     selectedLessonId={resolvedLessonId}
@@ -531,7 +529,13 @@ export default function TeacherMaterialsScreen() {
             )
           ) : null}
         </div>
-        <LessonInspector lessonId={resolvedLessonId} sectionStatus={selectedSection?.status ?? null} />
+        <div className={styles.lessonPane} onKeyDown={event => {
+          if (detail && event.key === 'Escape' && !event.defaultPrevented && event.target instanceof Element && !event.target.closest('[role="dialog"], [role="menu"], form')) back();
+        }}>
+          {detail && <button ref={navigation.backButton} type="button" className={styles.mobileBack}
+            aria-label="К списку занятий" title="К списку занятий" onClick={back}><ArrowLeft size={18} aria-hidden="true" /></button>}
+          {(!navigation.mobile || detail) && <LessonInspector key={resolvedLessonId} lessonId={detail ? selectedLessonId : resolvedLessonId} sectionStatus={selectedSection?.status ?? null} />}
+        </div>
       </main>
     </div>
   );

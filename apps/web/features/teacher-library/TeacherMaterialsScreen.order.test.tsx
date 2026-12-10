@@ -108,3 +108,30 @@ it('keeps a colleague’s new section after failed saving and allows a fresh ret
   fireEvent.keyDown(grip, { key: 'End' }); await screen.findByText(/Порядок сохранён/);
   expect(teacherLibraryApi.reorderSections).toHaveBeenLastCalledWith({ gradeBand: 'grade_10_11', expectedIds: ['a', 'b', 'new'], orderedIds: ['b', 'new', 'a'] });
 });
+
+it('restores the mobile catalog and its selected row on Back and reopens the lesson on Forward', async () => {
+  const standard = window.matchMedia('(max-width: 900px)');
+  const mobile = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ ...standard, media: query, matches: query === '(max-width: 900px)' }));
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  window.history.replaceState(null, '');
+  try {
+    view();
+    const row = (await screen.findByText('Скорость')).closest('button')!;
+    expect(teacherLibraryApi.getLesson).not.toHaveBeenCalled();
+    fireEvent.click(row);
+    const back = await screen.findByRole('button', { name: 'К списку занятий' });
+    expect(back).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Скорость' })).toBeInTheDocument();
+    fireEvent.click(back);
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'К списку занятий' })).not.toBeInTheDocument();
+    act(() => window.history.forward());
+    expect(await screen.findByRole('button', { name: 'К списку занятий' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'К списку занятий' }), { key: 'Escape' });
+    await waitFor(() => expect(row).toHaveFocus());
+  } finally {
+    window.history.replaceState(null, '');
+    scroll.mockRestore();
+    mobile.mockRestore();
+  }
+});
