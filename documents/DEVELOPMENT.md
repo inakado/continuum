@@ -5,7 +5,7 @@
 ## Prerequisites / Env
 
 - Node.js `24.x`.
-- pnpm `10.11.1` через Corepack.
+- pnpm `10.11.1` через Corepack. Для всех пакетов используется корневой `pnpm-lock.yaml`. Не создавайте второй lockfile через npm.
 - `API_PORT` — default `3000`.
 - `NEXT_PUBLIC_API_BASE_URL` — default `http://localhost:3000`.
 - Для PDF библиотеки `BETTER_AUTH_URL` задаёт доступный браузеру origin без пути. Локально он совпадает с адресом API, по умолчанию `http://localhost:${API_PORT:-3000}`. В production к origin добавляется `/api` по схеме Nginx. Для smoke переменная `API_URL` должна указывать на этот же API.
