@@ -1,7 +1,7 @@
 .tabs {
   display: flex;
   align-items: stretch;
-  gap: 24px;
+  gap: 8px;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -13,10 +13,10 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0;
+  padding: 0 18px;
   border: 0;
   background: transparent;
-  color: var(--catalog-muted);
+  color: #505b6e;
   font: inherit;
   font-size: 14px;
   font-weight: 550;
@@ -31,13 +31,17 @@ nav.tabs > :is(a, button):focus-visible { outline: 2px solid var(--catalog-accen
 .tabs > :is(a, button) > span[aria-hidden] {
   visibility: hidden;
   position: absolute;
-  inset: auto 20% 0;
-  border-bottom: 2px solid;
+  inset: 4px;
+  pointer-events: none;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  box-shadow: 0 2px 4px -3px rgb(32 38 51 / 32%);
   transform-origin: left;
 }
 
 .tabs > [aria-current] > span[aria-hidden] { visibility: visible; }
 
-@media (max-width: 760px) {
-  .tabs { gap: 18px; }
+@media (max-width: 600px) {
+  .tabs { gap: 4px; }
+  .tabs > a { padding-inline: 14px; min-height: 48px; }
 }

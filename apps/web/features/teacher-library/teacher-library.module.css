@@ -4,90 +4,59 @@
   color: var(--catalog-ink);
 }
 
-.gradeNav {
-  composes: surface from "../../components/ui/scrollbar.module.css";
+.catalogTools {
   display: flex;
   align-items: center;
-  padding: 0 48px;
-  border-bottom: 1px solid var(--catalog-border);
-  background: var(--catalog-paper);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 10px 48px;
+  box-shadow: 0 4px 9px -7px rgb(32 38 51 / 20%);
+  position: relative;
+}
+
+.gradeNav {
+  composes: tabs from "../teacher-shell/teacher-subnav.module.css";
+  gap: 12px;
 }
 
 .gradeNav button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  border: 0;
-  background: transparent;
-  color: #353b49;
-  font: inherit;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   font-size: 16px;
+}
+
+.gradeNav button:last-child { width: 72px; }
+
+.catalogTools .primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 14px;
   font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.gradeNav button:hover,
-.gradeNav button:focus-visible,
-.gradeNav button[aria-current="page"] {
-  color: var(--catalog-accent);
-}
-
-.gradeNav button[aria-current="page"] {
-  font-weight: 650;
-}
-
-.gradeNav button[aria-current="page"]::after {
-  position: absolute;
-  right: 0;
-  bottom: -1px;
-  left: 0;
-  height: 3px;
-  background: var(--catalog-accent);
-  content: "";
-}
-
-.gradeNav {
-  height: 65px;
-  gap: 45px;
 }
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 440px;
-  min-height: calc(100vh - 199px);
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 31vw, 480px);
+  min-height: calc(100vh - 178px);
 }
 
 .catalogPane {
   min-width: 0;
-  padding: 34px 28px 72px 48px;
+  padding: 6px 28px 56px 48px;
 }
 
-.intro {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 32px;
-  padding-bottom: 31px;
-  border-bottom: 1px solid var(--catalog-border-strong);
-}
-
-.intro h1 {
-  margin: 0;
-  color: var(--catalog-heading);
-  font-family: var(--font-ui), system-ui, sans-serif;
-  font-size: 40px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.18;
-}
-
-.intro p {
-  margin: 2px 0 0;
-  color: var(--catalog-muted);
-  font-size: 17px;
-  line-height: 1.45;
+.catalogTitle:focus {
+  margin: 8px 0;
+  font-size: 18px;
+  outline: 2px solid var(--catalog-accent);
+  outline-offset: 2px;
 }
 
 .primaryButton,
@@ -124,7 +93,7 @@
 
 .sectionForm {
   display: grid;
-  grid-template-columns: 130px minmax(220px, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 10px;
   align-items: center;
   padding: 14px 0;
@@ -141,6 +110,7 @@
 .inlineEdit input,
 .inspectorTitleEdit input {
   min-height: 38px;
+  min-width: 0;
   padding: 0 11px;
   border: 1px solid var(--catalog-border-strong);
   border-radius: var(--catalog-control-radius);
@@ -169,6 +139,7 @@
 }
 
 .sections {
+  container-type: inline-size;
   border-bottom: 1px solid var(--catalog-border-strong);
 }
 
@@ -185,7 +156,8 @@
   grid-template-columns: 28px 28px minmax(0, 1fr) auto auto 44px;
   gap: 9px;
   align-items: center;
-  min-height: 65px;
+  min-height: 56px;
+  padding-block: 6px;
 }
 
 .sectionHeading > button[data-library-delete] { grid-column: -2 / -1; grid-row: 1; }
@@ -220,15 +192,26 @@
 }
 
 .sectionTitleLine h2 {
-  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
   margin: 0;
   color: var(--catalog-heading);
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
 }
+
+.sectionMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sectionMeta > span:last-child::before { content: "·"; margin-right: 6px; }
+.published svg { display: none; }
 
 .sectionMeta,
 .lessonStatus {
@@ -275,13 +258,12 @@
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
-  min-height: 51px;
-  border-bottom: 1px solid #e1e3e6;
+  min-height: 46px;
 }
 
 .lessons li.selectedLesson {
-  box-shadow: inset 0 0 0 1px var(--catalog-selected-border);
-  background: var(--catalog-selected);
+  box-shadow: inset 3px 0 var(--catalog-accent);
+  background: var(--catalog-hover);
 }
 
 .lessonSelect {
@@ -290,8 +272,8 @@
   gap: 9px;
   align-items: center;
   min-width: 0;
-  min-height: 50px;
-  padding: 0 0 0 12px;
+  min-height: 46px;
+  padding: 6px 0 6px 12px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -306,11 +288,10 @@
 }
 
 .lessonTitle {
-  overflow: hidden;
-  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
   font-weight: 530;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.4;
 }
 
 .formatColumns {
@@ -386,7 +367,7 @@
 }
 
 .inspector {
-  padding: 35px 45px 72px 34px;
+  padding: 18px 35px 56px 26px;
 }
 
 .inspectorEmpty {
@@ -396,7 +377,7 @@
 }
 
 .inspectorHeader {
-  padding-bottom: 26px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--catalog-border-strong);
 }
 
@@ -407,14 +388,15 @@
 }
 
 .inspectorTitle h2 {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--catalog-heading);
-  font-size: 27px;
-  letter-spacing: -0.03em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 23px;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
 }
+
+.inspectorTitle .iconButton, .sectionTitleLine .iconButton { flex: 0 0 28px; }
 
 .inspectorTitleEdit {
   display: grid;
@@ -442,12 +424,12 @@
 }
 
 .artifactSlot {
-  padding: 25px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--catalog-border-strong);
 }
 
 .artifactSlot h3 {
-  margin: 0 0 17px;
+  margin: 0 0 12px;
   color: var(--catalog-heading);
   font-size: 18px;
   letter-spacing: -0.02em;
@@ -536,7 +518,8 @@
   font-size: 12px;
 }
 
-.visuallyHidden {
+.visuallyHidden,
+.catalogTitle:not(:focus) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -548,30 +531,23 @@
   border: 0;
 }
 
-@media (max-width: 1120px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-
+@container (max-width: 725px) {
   .lessonSelect {
-    grid-template-columns: 30px minmax(0, 1fr) 178px 82px;
+    grid-template-columns: 30px minmax(0, 1fr) 178px 88px;
   }
 
   .formatColumns {
     grid-template-columns: 38px 78px 48px;
   }
+}
 
-  .formatSlot {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .inspector {
-    padding-right: 28px;
-  }
+@media (max-width: 1120px) {
+  .inspector { padding-inline: 20px; }
+  .inspectorTitle h2 { font-size: 20px; }
 }
 
 @media (max-width: 900px) {
+  .catalogTools, .catalogPane { padding-inline: 20px; }
   .workspace {
     display: block;
   }
@@ -583,80 +559,21 @@
   }
 }
 
+@media (max-width: 600px) {
+  .catalogTools { padding-block: 12px 16px; gap: 12px; }
+  nav.gradeNav { width: 100%; max-width: 360px; justify-content: space-between; gap: 8px; margin-inline: auto; }
+  .catalogTools .primaryButton { width: 100%; }
+}
+
 @media (max-width: 680px) {
-  .gradeNav {
-    padding: 0 20px;
-    overflow-x: auto;
-  }
-
-  .gradeNav {
-    height: 56px;
-    gap: 28px;
-  }
-
-  .gradeNav button {
-    flex: 0 0 auto;
-    font-size: 14px;
-  }
-
-  .catalogPane,
-  .inspector {
-    padding: 27px 20px 54px;
-  }
-
-  .intro {
-    display: grid;
-  }
-
-  .intro h1 {
-    font-size: 31px;
-  }
-
-  .primaryButton {
-    justify-self: start;
-  }
+  .inspector { padding: 20px 20px 54px; }
+  .catalogPane { padding-bottom: 54px; }
 
   .sectionForm {
     grid-template-columns: 1fr;
   }
 
-  .sectionHeading {
-    grid-template-columns: 44px 24px minmax(0, 1fr) 32px;
-    padding: 9px 0;
-  }
-
-  .sectionTitleLine { align-items: flex-start; }
-  .sectionTitleLine h2 { white-space: normal; overflow-wrap: anywhere; font-size: 18px; }
-  .sectionTitleLine .iconButton { flex: 0 0 28px; }
-
-  .sectionMeta,
-  .textAction {
-    grid-column: 3 / -1;
-    justify-self: start;
-    white-space: normal;
-  }
-
-  .lessonSelect {
-    grid-template-columns: 22px minmax(0, 1fr);
-    padding: 7px 0 7px 9px;
-    gap: 4px 8px;
-  }
-
   .lessons li { grid-template-columns: 44px minmax(0, 1fr); }
-  .lessonTitle { white-space: normal; overflow-wrap: anywhere; }
-
-  .formatColumns {
-    grid-column: 2 / -1;
-    grid-row: 2;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
-
-  .lessonStatus {
-    grid-column: 2;
-    grid-row: 3;
-  }
 
   .lessonForm {
     padding-right: 0;
@@ -707,13 +624,12 @@
 }
 @media (max-width: 900px) {
   .page:not([data-mobile-detail]) .lessonPane,
-  .page[data-mobile-detail] :is(.gradeNav, .catalogPane) { display: none; }
+  .page[data-mobile-detail] :is(.catalogTools, .catalogPane) { display: none; }
   .lessonPane { position: relative; }
   .lessonPane :is(.inspector, .inspectorEmpty) { border-top: 0; padding-top: 20px; }
   .lessonPane .inspectorHeader { min-height: 44px; }
   .lessonPane :is(.inspectorTitle, .inspectorTitleEdit, .inspectorEmpty) { padding-left: 48px; }
   .lessonPane .inspectorTitle { min-height: 44px; }
-  .lessonPane .inspectorTitle h2 { white-space: normal; overflow-wrap: anywhere; }
   .lessonPane .inspectorEmpty { margin-left: 34px; min-height: 70px; }
   .mobileBack {
     position: absolute; top: 20px; left: 34px; display: inline-grid; place-items: center;
@@ -725,4 +641,59 @@
 @media (max-width: 680px) {
   .mobileBack { left: 16px; }
   .lessonPane .inspectorEmpty { margin-left: 20px; }
+}
+
+@container (max-width: 725px) {
+  .sectionHeading { column-gap: 5px; }
+  .sectionTitleLine h2 { font-size: 17px; }
+}
+
+@container (min-width: 581px) and (max-width: 665px) {
+  .published { display: inline-flex; }
+  .published svg { display: block; }
+  .published span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .published + span::before { display: none; }
+}
+
+@container (max-width: 620px) {
+  .lessonSelect {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    padding: 10px 6px 10px 9px;
+    gap: 5px 8px;
+  }
+  .lessonTitle { grid-column: 2 / -1; }
+  .formatColumns {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .formatSlot:empty { display: none; }
+  .lessonStatus { grid-column: 3; }
+}
+
+@container (max-width: 580px) {
+  .section .sectionHeading {
+    grid-template-columns: 44px 40px minmax(0, 1fr) 44px 44px;
+    gap: 4px;
+    padding-block: 10px 6px;
+  }
+  .sectionTitleLine { display: contents; }
+  .sectionTitleLine h2, .sectionHeading > form { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+  .sectionTitleLine h2 { line-height: 1.55; }
+  .sectionHeading .orderHandle { grid-column: 1; grid-row: 2; }
+  .sectionHeading .sectionToggle { grid-column: 2; grid-row: 2; width: 40px; height: 44px; }
+  .sectionMeta { grid-column: 3; grid-row: 2; flex-wrap: wrap; gap: 0 5px; line-height: 1.45; }
+  .sectionTitleLine .iconButton { grid-column: 4; grid-row: 2; width: 44px; height: 44px; }
+  .sectionHeading > button[data-library-delete] { grid-column: 5; grid-row: 2; }
+  .textAction { grid-column: 3 / -1; justify-self: start; min-height: 44px; }
+  .inlineEdit { flex-wrap: wrap; }
+}
+
+@container (max-width: 350px) {
+  .sectionTitleLine h2 { font-size: clamp(14px, 4.85cqw, 17px); letter-spacing: -.035em; }
+}
+
+@container (max-width: 334px) {
+  .sectionMeta > span:last-child::before { display: none; }
 }

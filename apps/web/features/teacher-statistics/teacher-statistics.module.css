@@ -252,8 +252,8 @@
   .heading p { font-size: 12px; }
   .heading p span { display: block; }
   .controls { align-items: stretch; gap: 14px; }
-  nav.views { width: 100%; justify-content: space-between; gap: 8px; }
-  .views button { flex: 1; font-size: 13px; white-space: normal; line-height: 1.35; }
+  nav.views { width: 100%; justify-content: space-between; gap: 4px; }
+  .views button { flex: 1; min-width: 0; min-height: 52px; padding-inline: 10px; font-size: 13px; white-space: normal; line-height: 1.35; }
   .classFilter { width: 100%; }
   .report .classFilter > span { flex: 1; }
   .report .classFilter select { width: 100%; max-width: none; font-size: 16px; }

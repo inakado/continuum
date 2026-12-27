@@ -31,6 +31,7 @@ function file(type: LessonArtifactType, version: number, status: LessonArtifact[
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, '');
   vi.resetAllMocks();
   vi.mocked(teacherLibraryApi.getLibrary).mockResolvedValue({ gradeBands: [{ code: section.gradeBand, sections: [section] }] });
 });

@@ -19,22 +19,27 @@ const locationSchema = z.object({
 type CatalogLocation = z.infer<typeof locationSchema>;
 const initial: CatalogLocation = { grade: 'grade_10_11', section: null, lesson: null, detail: false, scrollY: 0 };
 
+function readLocation(): CatalogLocation {
+  if (typeof window === 'undefined') return initial;
+  const saved = locationSchema.safeParse(window.history.state?.libraryLocation);
+  return saved.success ? saved.data : initial;
+}
+
 export function useMaterialsNavigation(catalogReady: boolean) {
   const mobile = useSyncExternalStore(subscribeWidth, isMobile, () => false);
-  const [current, setCurrent] = useState(initial);
+  const [current, setCurrent] = useState(readLocation);
   const catalog = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
-  const restoreRow = useRef(false);
+  const restoreRow = useRef(!current.detail && Boolean(current.lesson));
   const goingBack = useRef(false);
 
   useLayoutEffect(() => {
     function restore() {
-      const saved = locationSchema.safeParse(window.history.state?.libraryLocation);
+      const saved = readLocation();
       goingBack.current = false;
-      restoreRow.current = saved.success && !saved.data.detail;
-      setCurrent(saved.success ? saved.data : initial);
+      restoreRow.current = !saved.detail && Boolean(saved.lesson);
+      setCurrent(saved);
     }
-    restore();
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, []);
@@ -53,14 +58,17 @@ export function useMaterialsNavigation(catalogReady: boolean) {
       target?.focus({ preventScroll: true });
       if (target) {
         const box = target.getBoundingClientRect();
-        if (box.bottom <= 0 || box.top >= window.innerHeight) target.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        const top = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+        if (box.top < top || box.bottom > window.innerHeight) {
+          target.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        }
       }
     }
   }, [detail, current, mobile, catalogReady]);
 
   function update(patch: Partial<Pick<CatalogLocation, 'grade' | 'section' | 'lesson'>>) {
-    const next = { ...current, ...patch, detail: false };
-    if (window.history.state?.libraryLocation) window.history.replaceState({ libraryLocation: next }, '');
+    const next = { ...current, ...patch, detail: false, scrollY: window.scrollY };
+    window.history.replaceState({ libraryLocation: next }, '');
     setCurrent(next);
   }
 

@@ -12,6 +12,7 @@ import type {
 } from "@continuum/shared";
 import {
   ArrowLeft,
+  CircleCheck,
   ChevronDown,
   ChevronRight,
   FileArchive,
@@ -21,6 +22,7 @@ import {
   Upload,
 } from "lucide-react";
 import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
+import { useTeacherNavigation } from '@/features/teacher-shell/TeacherNavigation';
 import { ApiError } from '@/lib/api/client';
 import { teacherLibraryApi } from "./teacher-library.api";
 import {
@@ -41,11 +43,11 @@ import LibraryOrderHandle from './LibraryOrderHandle';
 import { useLibraryDrag, useLibraryOrder } from './use-library-order';
 import type { LibraryOrderScope } from './library-order';
 
-const gradeTabs: Array<{ code: GradeBand; label: string }> = [
-  { code: "grade_7", label: "7 класс" },
-  { code: "grade_8", label: "8 класс" },
-  { code: "grade_9", label: "9 класс" },
-  { code: "grade_10_11", label: "10–11 классы" },
+const gradeTabs: Array<{ code: GradeBand; label: string; number: string }> = [
+  { code: "grade_7", number: "7", label: "7 класс" },
+  { code: "grade_8", number: "8", label: "8 класс" },
+  { code: "grade_9", number: "9", label: "9 класс" },
+  { code: "grade_10_11", number: "10–11", label: "10–11 классы" },
 ];
 
 const formatLabels: Array<{ key: keyof LibrarySection["lessons"][number]["formats"]; label: string }> = [
@@ -143,7 +145,7 @@ function SectionTitle({ section }: { section: LibrarySection }) {
 
   return (
     <div className={styles.sectionTitleLine}>
-      <h2>{section.title}</h2>
+      <h2 title={section.title}>{section.title}</h2>
       <button
         aria-label={`Переименовать раздел «${section.title}»`}
         className={styles.iconButton}
@@ -197,7 +199,13 @@ function SectionBlock({ section, open, catalogError, selectedLessonId, onToggle,
         </button>
         <SectionTitle section={section} />
         <span className={styles.sectionMeta}>
-          {section.status === "published" ? "Опубликован" : "Черновик"} · {lessonCount(section.lessons.length)}
+          {section.status === "published" ? (
+            <span className={styles.published} title="Опубликован">
+              <CircleCheck size={16} aria-hidden="true" />
+              <span>Опубликован</span>
+            </span>
+          ) : "Черновик"}
+          <span>{lessonCount(section.lessons.length)}</span>
         </span>
         {section.status === "draft" ? (
           <button
@@ -498,6 +506,7 @@ export default function TeacherMaterialsScreen() {
   const order = useLibraryOrder(library.data);
   const navigation = useMaterialsNavigation(Boolean(library.data));
   const { grade: selectedGrade, lesson: selectedLessonId } = navigation.current;
+  const gradeNav = useTeacherNavigation(selectedGrade, 'local');
   const sectionForm = useTitleForm();
 
   const { activeGrade, resolvedLessonId, selectedSection, resolvedExpandedSectionId, inspectorId } =
@@ -514,37 +523,33 @@ export default function TeacherMaterialsScreen() {
   };
   const drag = useLibraryDrag(move);
 
-
   return (
     <div className={styles.page} data-mobile-detail={detail || undefined}>
       <TeacherChrome active="materials" />
-      <nav aria-label="Классы" className={styles.gradeNav}>
-        {gradeTabs.map((grade) => (
-          <button
-            aria-current={selectedGrade === grade.code ? "page" : undefined}
-            key={grade.code}
-            onClick={() => {
-              navigation.update({ grade: grade.code, lesson: null, section: null });
-            }}
-            type="button"
-          >
-            {grade.label}
-          </button>
-        ))}
-      </nav>
+      <div className={styles.catalogTools}>
+        <nav ref={gradeNav} aria-label="Классы" className={styles.gradeNav}>
+          {gradeTabs.map((grade) => (
+            <button
+              aria-current={selectedGrade === grade.code ? "page" : undefined}
+              aria-label={grade.label}
+              key={grade.code}
+              onClick={() => {
+                if (selectedGrade !== grade.code) navigation.update({ grade: grade.code, lesson: null, section: null });
+              }}
+              type="button"
+            >
+              {grade.number}<span aria-hidden="true" />
+            </button>
+          ))}
+        </nav>
+        <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
+          <Plus size={16} aria-hidden="true" />Добавить раздел
+        </button>
+      </div>
 
       <main className={styles.workspace}>
         <div ref={navigation.catalog} className={styles.catalogPane} onKeyDown={(event) => { if (event.key === 'Escape') drag.end(); }}>
-          <div className={styles.intro}>
-            <div>
-              <h1 tabIndex={-1}>Материалы</h1>
-              <p>Создавайте и редактируйте учебные материалы для своих классов</p>
-            </div>
-            <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
-              Добавить раздел
-            </button>
-          </div>
-
+          <h1 className={styles.catalogTitle} tabIndex={-1}>Материалы</h1>
           <p className={styles.visuallyHidden} id="library-order-help">Перетащите раздел или занятие за ручку слева. Нажмите на ручку для меню; с клавиатуры — стрелки ↑ ↓.</p>
           <div className={styles.orderInfo}>
             <span role="status" aria-live="polite">{order.message}</span>
