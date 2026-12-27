@@ -4,11 +4,11 @@
 
 ## ENG-01. Complexity budget
 
-В десяти функциях превышен лимит сложности 20.
+В девяти функциях превышен лимит сложности 20.
 
 - Shared — `assessment-markdown` (27).
 - API — `parseAssessmentArchive` (29) и обработчик в `assessment-bank-write.service.ts` (33).
-- Web — `typeset` (28), `BankImportPanel` (24), `BankTaskCorrection` (63), `BankTaskPreview` (36), `SchoolClassWizard` (33), `WorkBankPicker` (21), `WorkEditor` (24).
+- Web — `typeset` (28), `BankTaskCorrection` (63), `BankTaskPreview` (36), `SchoolClassWizard` (33), `WorkBankPicker` (21), `WorkEditor` (24).
 
 Сложные участки труднее проверять. При следующем изменении соответствующей функции разделять её по смыслу, сохранять контракты и проверять регрессии. Цель — соблюсти лимит без отключения правила и переноса ветвления в непрозрачную общую функцию.
 

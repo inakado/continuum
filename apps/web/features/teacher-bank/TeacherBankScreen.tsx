@@ -67,6 +67,15 @@ function BankControls({ listing, exporting, upload, onImport, onExport }: {
   </TeacherGradeBar>;
 }
 
+function BankListHeader({ listing, error }: { listing: BankListing; error: string }) {
+  const { query, bank, change } = listing;
+  return <>
+    <h1 className={styles.collectionHeading} tabIndex={-1}>Банк заданий</h1>
+    <BankWorkspaceFilters query={query} paths={bank.data?.topicPaths ?? []} sources={bank.data?.sources ?? []} onChange={change} />
+    {error && <p className={styles.error} role="alert">{error}</p>}
+  </>;
+}
+
 function EmptyBank({ query, reset }: { query: AssessmentBankQuery; reset: () => void }) {
   const { search, topic, topicPath, type, exam, source, uploadedFrom, uploadedBefore } = query;
   const changed = Boolean(search || topic || topicPath?.length || type || exam || source || uploadedFrom || uploadedBefore);
@@ -171,9 +180,7 @@ export default function TeacherBankScreen() {
       if (result) change({ ...clearedFilters, gradeBand: result.grade ?? gradeBand });
     }} /> : <BankSplitView scope="bank" expanded={focused} list={
       <aside ref={navigation.sidebar} className={styles.sidebar} aria-label="Банк и фильтры" aria-hidden={focused || undefined} inert={focused}>
-        <h1 className={styles.collectionHeading} tabIndex={-1}>Банк заданий</h1>
-        <BankWorkspaceFilters query={query} paths={listing.bank.data?.topicPaths ?? []} sources={listing.bank.data?.sources ?? []} onChange={change} />
-        {error && <p className={styles.error} role="alert">{error}</p>}
+        <BankListHeader listing={listing} error={error} />
         <div className={styles.notices}>{bulk.notices}{deletions.map(deletion => <BankDeletionNotice key={`${deletion.id}:${deletion.deletionRevision}`} deletion={deletion} onDismiss={() => dismissDeletion(deletion)} onRestored={() => { filters.update({ ...readBankFilters(new URLSearchParams(deletion.query)), taskId: deletion.id }); dismissDeletion(deletion); }} />)}</div>
         <BankResults listing={listing} bulk={bulk} />
       </aside>}>
