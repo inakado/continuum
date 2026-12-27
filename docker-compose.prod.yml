@@ -8,7 +8,7 @@ services:
       dockerfile: apps/api/Dockerfile
       target: runner
       args:
-        NODE_RUNTIME_IMAGE: ${NODE_RUNTIME_IMAGE:-node:24.18.0-bookworm-slim}
+        NODE_RUNTIME_IMAGE:
     env_file:
       - ./deploy/env/api.env
     restart: unless-stopped

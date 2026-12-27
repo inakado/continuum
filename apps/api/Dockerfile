@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-ARG NODE_RUNTIME_IMAGE=node:24.18.0-bookworm-slim
+ARG NODE_RUNTIME_IMAGE=node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd
 
 FROM ${NODE_RUNTIME_IMAGE} AS base
 
@@ -9,11 +9,9 @@ ENV BACKEND_BUILD_IN_DOCKER=1
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 
+# Pick up patches from the pinned Alpine branch before installing native modules.
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates openssl tzdata
 RUN corepack enable && corepack prepare pnpm@10.11.1 --activate
-
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 
 FROM base AS deps
 
@@ -28,6 +26,9 @@ COPY apps/api/prisma.config.ts ./apps/api/prisma.config.ts
 RUN --mount=type=cache,target=/pnpm/store,sharing=locked \
     pnpm config set store-dir /pnpm/store && pnpm install --filter @continuum/api... --frozen-lockfile
 
+# Both dev and builder need the engine for this libc and CPU.
+RUN pnpm --filter @continuum/api exec prisma generate
+
 FROM deps AS builder
 
 COPY scripts ./scripts
@@ -35,20 +36,11 @@ COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 
 RUN pnpm --filter @continuum/shared build
-RUN pnpm --filter @continuum/api exec prisma generate
 RUN pnpm --filter @continuum/api build
 
 FROM base AS runner
 
 ENV NODE_ENV=production
-
-# Limit Bookworm security updates to affected runtime libraries and bundled tools.
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
-      libc-bin libc6 liblzma5 libpcre2-8-0 libssl3 libzstd1 openssl perl-base tzdata zlib1g \
-      apt libapt-pkg6.0 libpam-modules libpam-modules-bin libpam-runtime libpam0g login passwd \
-      bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra
 
 # The runtime and migration command use local binaries only.
 RUN rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg && \
@@ -77,7 +69,7 @@ RUN test -x apps/api/node_modules/.bin/prisma && \
     test -r apps/api/scripts/bootstrap-teachers.mjs && \
     test -r apps/api/prisma.config.ts && test -r apps/api/prisma/schema.prisma && \
     test -r apps/api/prisma/migrations/migration_lock.toml && \
-    (cd apps/api && node -e "require('@continuum/shared')") && \
+    (cd apps/api && node -e "require('@continuum/shared'); require('argon2')") && \
     for file in apps/api/prisma/migrations/*/migration.sql; do \
       test -s "$file" && test -r "$file" || exit 1; \
     done

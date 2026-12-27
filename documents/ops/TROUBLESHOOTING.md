@@ -15,19 +15,25 @@
 ### Better Auth dependency отсутствует в dev API volume
 
 - **Симптом:** API падает с `Cannot find module '@thallesp/nestjs-better-auth'`.
-- **Причина:** named volume `api_node_modules` создан до появления Better Auth.
+- **Причина:** в томе зависимостей API нет пакета, указанного в текущем lockfile.
 - **Исправление:** `docker compose up -d --force-recreate api`.
 - **Проверка:** API log содержит `Nest application successfully started`, `/health` возвращает `200`.
 
 Startup guard в `docker-compose.yml` обязан проверять `@thallesp/nestjs-better-auth` и `better-auth` до решения пропустить установку зависимостей.
 
+### Чистый запуск API не видит marked или zod
+
+- **Симптом.** TypeScript выдаёт TS2307 при сборке `packages/shared`. Возможна также ошибка загрузки нативного модуля после смены системной библиотеки.
+- **Причина.** Монтирование проекта в `/app` скрывает зависимости из образа. Старые тома могут содержать бинарники для glibc.
+- **Проверка.** В `docker compose config --volumes` должны быть три тома зависимостей с суффиксом `_musl`. Включите обновлённые Dockerfile и Compose вместе, выполните `docker compose up -d --build api` и проверьте `/health` и `/ready`. Не удаляйте тома PostgreSQL и MinIO.
+
 ### Версия зависимости в dev API volume отстаёт от lockfile
 
 - **Симптом:** integration-тест HTTP 429 ожидает JSON, но получает `text/plain`; на хосте и в Docker разный Better Auth.
 - **Причина:** named volumes переживают пересборку image. Наличие модуля в startup guard не подтверждает совпадение его версии с package.json/lockfile.
-- **Диагностика:** сравнить `apps/api/package.json` с версией `/app/apps/api/node_modules/better-auth/package.json` внутри тестового контейнера. Better Auth 1.6.23 не задаёт JSON Content-Type у лимитера; закреплённая 1.7.14 задаёт.
+- **Диагностика:** сравнить `apps/api/package.json` с версией `/app/apps/api/node_modules/better-auth/package.json` внутри тестового контейнера. Для ответа 429 проверить `Content-Type` и разбор JSON.
 - **Исправление:** собрать API builder по текущему frozen lockfile и проверять в новом контейнере без старых dependency volumes. Не переносить macOS node_modules в Linux и не удалять postgres/S3 volumes. Для integration в builder подключить read-only examples и демонстрационные ZIP из output.
-- **Проверка:** реальный лимит пяти входов, Content-Type, Origin и полный integration-проход. Внешний HTTP API для проверки Origin запускается в обычном development-режиме: Better Auth 1.7.14 автоматически отключает Origin check при NODE_ENV=test.
+- **Проверка:** реальный лимит пяти входов, Content-Type, Origin и полный набор интеграционных тестов. HTTP-сервер запускайте в режиме `development`. При `NODE_ENV=test` Better Auth 1.7.16 по умолчанию пропускает проверку Origin. В этом случае запрос с чужого источника может вернуть 200 вместо ожидаемого 403.
 
 ### macOS блокирует нативные Node binaries
 
