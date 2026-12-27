@@ -534,6 +534,18 @@
   }
 }
 
+@media (max-width: 900px), (pointer: coarse) {
+  .page :is(.sectionForm, .lessonForm, .inlineEdit, .inspectorTitleEdit) input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .page :is(.sectionForm, .lessonForm, .inlineEdit, .inspectorTitleEdit) button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 680px) {
   .inspector { padding: 20px 20px 54px; }
   .catalogPane { padding-bottom: 54px; }
@@ -657,6 +669,14 @@
   .sectionHeading > button[data-library-delete] { grid-column: 5; grid-row: 2; }
   .textAction { grid-column: 3 / -1; justify-self: start; min-height: 44px; }
   .inlineEdit { flex-wrap: wrap; }
+}
+
+@container (max-width: 380px) {
+  .lessonForm {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: 0;
+  }
+  .lessonForm > svg { display: none; }
 }
 
 @container (max-width: 350px) {
