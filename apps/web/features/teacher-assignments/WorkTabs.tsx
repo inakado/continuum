@@ -1,9 +1,20 @@
+"use client";
+
 import Link from 'next/link';
+import { useTeacherNavigation } from '@/features/teacher-shell/TeacherNavigation';
 import styles from './teacher-assignments.module.css';
 
+const tabs = [
+  { id: 'works', href: '/teacher/works', label: 'Библиотека работ' },
+  { id: 'assignments', href: '/teacher/works/assignments', label: 'Назначения' },
+] as const;
+
 export default function WorkTabs({ active }: { active: 'works' | 'assignments' }) {
-  return <nav className={styles.tabs} aria-label="Работы и назначения">
-    <Link href="/teacher/works" aria-current={active === 'works' ? 'page' : undefined}>Библиотека работ</Link>
-    <Link href="/teacher/works/assignments" aria-current={active === 'assignments' ? 'page' : undefined}>Назначения</Link>
+  const navigation = useTeacherNavigation(active, 'works');
+  return <nav ref={navigation} className={styles.tabs} aria-label="Работы и назначения">
+    {tabs.map(tab => <Link key={tab.id} href={tab.href} aria-current={active === tab.id ? 'page' : undefined}>
+      {tab.label}
+      {active === tab.id && <span aria-hidden="true" />}
+    </Link>)}
   </nav>;
 }

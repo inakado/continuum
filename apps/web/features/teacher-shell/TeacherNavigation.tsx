@@ -3,11 +3,13 @@
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 type Origin = { href: string; left: number; width: number; scroll: number };
-const NavigationContext = createContext<RefObject<Origin | null> | null>(null);
+type Group = 'sections' | 'works';
+type Origins = Partial<Record<Group, Origin>>;
+const NavigationContext = createContext<RefObject<Origins> | null>(null);
 
 // Шапка монтируется заново на каждом маршруте. Между ними живёт только геометрия линии.
 export function TeacherNavigationProvider({ children }: { children: ReactNode }) {
-  const origin = useRef<Origin | null>(null);
+  const origin = useRef<Origins>({});
   return <NavigationContext.Provider value={origin}>{children}</NavigationContext.Provider>;
 }
 
@@ -18,15 +20,15 @@ function reveal(nav: HTMLElement, link: HTMLElement) {
   else if (item.right > edge.right - 16) nav.scrollLeft += item.right - edge.right + 20;
 }
 
-export function useTeacherNavigation(active?: string) {
+export function useTeacherNavigation(active?: string, group: Group = 'sections') {
   const navigation = useRef<HTMLElement>(null);
   const origin = useContext(NavigationContext);
   useLayoutEffect(() => {
     const nav = navigation.current;
     const link = nav?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
     const line = link?.querySelector('span');
-    const from = origin?.current;
-    if (origin) origin.current = null;
+    const from = origin?.current[group];
+    if (origin) delete origin.current[group];
     if (!active || !nav || !link || !line) return;
 
     if (from) nav.scrollLeft = from.scroll;
@@ -47,8 +49,13 @@ export function useTeacherNavigation(active?: string) {
       observer?.disconnect();
       if (!origin) return;
       const { left, width } = line.getBoundingClientRect();
-      origin.current = { href: link.href, left, width, scroll: nav.scrollLeft };
+      const snapshot = { href: link.href, left, width, scroll: nav.scrollLeft };
+      origin.current[group] = snapshot;
+      // Если на следующей странице группы нет, не переносим её позицию дальше.
+      queueMicrotask(() => {
+        if (origin.current[group] === snapshot) delete origin.current[group];
+      });
     };
-  }, [active, origin]);
+  }, [active, group, origin]);
   return navigation;
 }

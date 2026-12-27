@@ -191,3 +191,14 @@ it('does not reuse a pending initial list read after confirming creation', async
   expect(await screen.findByRole('link', { name: /Термодинамика — копия/ })).toHaveAttribute('href', `/teacher/works/${copied.id}`);
   expect(screen.getByRole('link', { name: 'Открыть созданную работу' })).toHaveAttribute('href', `/teacher/works/${copied.id}`);
 });
+
+it('names the library and keeps creation outside the section links', async () => {
+  setup();
+  await screen.findByRole('link', { name: /Термодинамика/ });
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Библиотека работ');
+  const tabs = within(screen.getByRole('navigation', { name: 'Работы и назначения' }));
+  expect(tabs.getByRole('link', { current: 'page' })).toHaveTextContent('Библиотека работ');
+  expect(tabs.getByRole('link', { name: 'Назначения' })).toHaveAttribute('href', '/teacher/works/assignments');
+  expect(tabs.queryByRole('button')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Создать работу' })).toBeEnabled();
+});
