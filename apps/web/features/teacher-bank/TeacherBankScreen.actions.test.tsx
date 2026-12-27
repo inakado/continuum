@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import TeacherBankScreen from './TeacherBankScreen';
+import type * as TeacherBank from './use-teacher-bank';
 
 const task = vi.hoisted(() => ({ id: '00000000-0000-4000-8000-000000000001', stableId: 'sample', title: 'Давление газа', lifecycleRevision: 1, version: 1, source: { provider: 'Школково' }, gradeBand: 'grade_10_11', topicPath: ['МКТ'], type: 'short_number', maxPoints: 1 }));
 vi.mock('next/navigation', async () => {
@@ -13,7 +14,7 @@ vi.mock('@/components/ContinuumHeader', () => ({ default: () => null }));
 vi.mock('@/components/assessment/AssessmentMarkdown', () => ({ default: ({ text }: { text: string }) => <p>{text}</p> }));
 vi.mock('./BankTaskCorrection', () => ({ default: ({ onClose }: { onClose: () => void }) => <div role="dialog" aria-label="Исправить задачу"><button onClick={onClose}>Закрыть исправление</button></div> }));
 vi.mock('./use-teacher-bank', async importOriginal => ({
-  ...await importOriginal<typeof import('./use-teacher-bank')>(),
+  ...await importOriginal<typeof TeacherBank>(),
   useTeacherBank: () => ({ data: { tasks: [task], total: 1, pageSize: 50, topicPaths: [['МКТ']], sources: ['Школково'] }, isPending: false }),
   useTeacherBankTask: () => ({ data: { id: task.id, version: 1, lifecycleRevision: 1, createdAt: '2026-11-13T12:00:00.000Z', task: { ...task, id: task.stableId, grading: { answer: '1', absoluteTolerance: 0 } }, statement: 'Найдите давление.', solution: null, images: {} } }),
 }));
