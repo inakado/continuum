@@ -88,6 +88,21 @@ Production deploy выполняется только по явной коман
 
 В шаблоне для прямого подключения клиентов все `proxy_set_header` находятся вместе на уровне HTTPS-сервера. API и web наследуют `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto` и заголовки для Upgrade. По [правилам наследования Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header) даже одна директива `proxy_set_header` внутри `location` отменяет наследование всего набора. Better Auth использует `X-Real-IP` от доверенного Nginx для ограничения частоты запросов. При наличии ещё одного балансировщика необходимо отдельно определить доверенные адреса.
 
+### Заголовки ответа
+
+На действующем VPS есть дополнительная защита собственных ответов Nginx. При переносе проверьте её отдельно от базового шаблона. В контексте `http` три независимых [map](https://nginx.org/en/docs/http/ngx_http_map_module.html) проверяют [поля ответа приложения](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#var_upstream_http_). Для уже заполненного поля результат пустой. Для отсутствующего поля Nginx добавляет резервное значение через `add_header ... always`. Безусловное добавление поверх ответа приложения создаст конфликтующие политики.
+
+Проверьте GET без сессии через публичный HTTPS. Подставьте домен сайта вместо `app.example.com` в команду `curl -sS -D - -o /dev/null https://app.example.com/login`. В каждом ответе ожидается ровно по одному полю из таблицы и один `X-Content-Type-Options: nosniff`.
+
+| Путь | HTTP | X-Frame-Options | Referrer-Policy |
+|---|---|---|---|
+| `/login` | 200 | DENY | strict-origin-when-cross-origin |
+| `/api/health`, `/api/ready` | 200 | SAMEORIGIN | no-referrer |
+| `/api/me` | 401 | SAMEORIGIN | no-referrer |
+| `/api/internal/` | 404 | SAMEORIGIN | strict-origin-when-cross-origin |
+
+При расхождении сравните ответ приложения напрямую на сервере и через Nginx. Сохраните политику каждого приложения и проверьте собственную ошибку прокси отдельно. Изменение правил защиты требует проверки версии конфига администратором. Команда для числовых параметров не расширяет этот доступ.
+
 ### Сжатие JSON
 
 Шаблон `deploy/nginx/continuum.conf` разрешает gzip `application/json` только для GET `/api/teacher/assessment-bank`, `/api/teacher/assessment-works`, `/api/teacher/assessment-assignments`, `/api/teacher/assessment-statistics` и `/api/student/assessment-works`, включая вложенные пути, а также для точного GET `/api/{teacher|student}/library/artifacts/:id/interactive`. Документ лекции содержит manifest/HTML без пользовательских session tokens и ответов ученика; другие library routes не разрешены. Порог `gzip_min_length 1024` применяется при известном `Content-Length`; маленькие ответы без него Nginx может сжимать. `Vary: Accept-Encoding` включён, `Cache-Control: no-store` и авторизация не изменяются.
