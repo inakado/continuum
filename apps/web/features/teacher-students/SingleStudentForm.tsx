@@ -8,7 +8,7 @@ export default function SingleStudentForm({ onClose }: { onClose: () => void }) 
   const create = useCreateStudent();
   const [error, setError] = useState("");
   return <div className={styles.wizard}>
-    <button className={styles.back} disabled={create.isPending} onClick={onClose}><ArrowLeft size={17} aria-hidden="true" />Ученики и доступы</button><h1>Добавить ученика</h1>
+    <button className={styles.back} disabled={create.isPending} onClick={onClose}><ArrowLeft size={17} aria-hidden="true" />Ученики и доступы</button><h1 tabIndex={-1}>Добавить ученика</h1>
     <form onSubmit={async (event) => {
       event.preventDefault(); const form = new FormData(event.currentTarget); setError("");
       try {

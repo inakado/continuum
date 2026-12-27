@@ -1,0 +1,54 @@
+"use client";
+
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+
+type Origin = { href: string; left: number; width: number; scroll: number };
+const NavigationContext = createContext<RefObject<Origin | null> | null>(null);
+
+// Шапка монтируется заново на каждом маршруте. Между ними живёт только геометрия линии.
+export function TeacherNavigationProvider({ children }: { children: ReactNode }) {
+  const origin = useRef<Origin | null>(null);
+  return <NavigationContext.Provider value={origin}>{children}</NavigationContext.Provider>;
+}
+
+function reveal(nav: HTMLElement, link: HTMLElement) {
+  const edge = nav.getBoundingClientRect();
+  const item = link.getBoundingClientRect();
+  if (item.left < edge.left + 16) nav.scrollLeft += item.left - edge.left - 20;
+  else if (item.right > edge.right - 16) nav.scrollLeft += item.right - edge.right + 20;
+}
+
+export function useTeacherNavigation(active?: string) {
+  const navigation = useRef<HTMLElement>(null);
+  const origin = useContext(NavigationContext);
+  useLayoutEffect(() => {
+    const nav = navigation.current;
+    const link = nav?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
+    const line = link?.querySelector('span');
+    const from = origin?.current;
+    if (origin) origin.current = null;
+    if (!active || !nav || !link || !line) return;
+
+    if (from) nav.scrollLeft = from.scroll;
+    const showActive = () => reveal(nav, link);
+    showActive();
+    const target = line.getBoundingClientRect();
+    if (from && from.href !== link.href && from.width && target.width &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      line.animate([
+        { transform: `translateX(${from.left - target.left}px) scaleX(${from.width / target.width})` },
+        { transform: 'none' },
+      ], { duration: 180, easing: 'cubic-bezier(.22,.68,.28,1)' });
+    }
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(showActive) : null;
+    observer?.observe(nav);
+    observer?.observe(link);
+    return () => {
+      observer?.disconnect();
+      if (!origin) return;
+      const { left, width } = line.getBoundingClientRect();
+      origin.current = { href: link.href, left, width, scroll: nav.scrollLeft };
+    };
+  }, [active, origin]);
+  return navigation;
+}

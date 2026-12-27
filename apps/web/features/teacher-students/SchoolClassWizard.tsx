@@ -82,7 +82,7 @@ export function SchoolClassWizard({ classes, initialClassId = "new", onClose, on
 
   return <div className={styles.wizard}>
     <button className={styles.back} disabled={submitting} onClick={close}><ArrowLeft size={17} aria-hidden="true" />Ученики и доступы</button>
-    <h1>Добавить учеников</h1>
+    <h1 tabIndex={-1}>Добавить учеников</h1>
     {submitting && <p role="status" className={styles.hint}>Дождитесь ответа. Пароли появятся только один раз.</p>}
     <ol className={styles.steps} aria-label="Этапы добавления">{["Класс и список", "Проверка списка", "Доступы"].map((label, index) => <li key={label} aria-current={step === index ? "step" : undefined} className={step > index ? styles.completed : undefined}>
       <span className={styles.stepNumber}>{step > index ? <Check size={17} aria-label="Завершено" /> : index + 1}</span><span>{label}</span>

@@ -15,7 +15,7 @@ vi.mock("./use-teacher-students", () => {
     useSchoolClasses: () => ({ data: { classes: data.classes } }),
     useSetStudentActive: mutation, useSetStudentAccess: mutation, useSetStudentClass: mutation,
     useUpdateSchoolClass: mutation, useResetStudentPassword: mutation,
-    useDeleteSchoolClass: mutation,
+    useDeleteSchoolClass: mutation, useCreateStudent: mutation, useBulkCreateStudents: mutation,
   };
 });
 afterEach(() => { cleanup(); data.classes = []; data.students = []; });
@@ -57,3 +57,19 @@ it("omits empty class groups and keeps all-pupils and no-class filters", () => {
 });
 
 function render(ui: Parameters<typeof baseRender>[0]) { return baseRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>); }
+
+it.each([
+  ['Добавить ученика', 'Добавить ученика'],
+  ['Добавить списком', 'Добавить учеников'],
+])('restores focus to %s and preserves the search after cancelling', (button, title) => {
+  render(<TeacherStudentsScreen />);
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'Иван' } });
+  fireEvent.click(screen.getByRole('button', { name: button }));
+  expect(screen.getByRole('heading', { name: title, level: 1 })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+  expect(screen.getByRole('button', { name: button })).toHaveFocus();
+  expect(screen.getByRole('searchbox')).toHaveValue('Иван');
+  expect(screen.getByRole('heading', { name: 'Ученики и доступы', level: 1 })).toBeInTheDocument();
+  expect(screen.getByText('Всего: 0')).toBeInTheDocument();
+});

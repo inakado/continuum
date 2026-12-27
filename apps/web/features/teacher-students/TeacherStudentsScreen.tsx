@@ -1,5 +1,6 @@
 "use client";
 
+import { useStudentFormFocus } from './use-student-form-focus';
 import { useWriteAction } from '@/lib/api/write-owner';
 import { useRef, useState } from "react";
 import { useBulkDelete } from '@/features/teacher-bulk-actions/use-bulk-delete';
@@ -174,6 +175,7 @@ export default function TeacherStudentsScreen() {
   const [classFilter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<"list" | "single" | "bulk">("list");
+  const focus = useStudentFormFocus(mode);
   const [editingClass, setEditingClass] = useState(false);
   const [deletingClass, setDeletingClass] = useState(false);
   const rosterHeading = useRef<HTMLHeadingElement>(null);
@@ -196,18 +198,19 @@ export default function TeacherStudentsScreen() {
 
   return <div className={styles.page} onClickCapture={navigation.onClickCapture}>
     <TeacherChrome active="students" beforeLogout={navigation.beforeLogout} />
-    <main className={styles.main}>
+    <main ref={focus.main} className={styles.main}>
       {mode === "bulk" ? <SchoolClassWizard classes={schoolClasses} initialClassId={initialClassId} onPhaseChange={setWizardPhase}
         onClose={(id) => { setWizardPhase('idle'); setMode("list"); if (id) changeFilter(id); }} /> : reset.credential ?
         <StudentCredentials credentials={[reset.credential]} classTitle={selected?.title ?? "Ученик"} onDone={() => confirmation.ask(leavePrompts.password, reset.clear)} /> : mode === "single" ?
         <SingleStudentForm onClose={() => setMode("list")} /> : <div className={ui.workspace}>
-        <div className={ui.sectionHeading}><div className={styles.intro}><h1>Ученики и доступы</h1><p>Классы, учётные записи и доступ к материалам</p></div><div className={ui.actions}>
-          <button className={ui.secondary} onClick={() => setMode("single")}>Добавить ученика</button>
-          <button className={ui.primary} disabled={!catalog.classes} onClick={() => setMode("bulk")}>Добавить списком</button>
-        </div></div>
-        <div className={ui.toolbar}>
+        <h1 className={styles.title}>Ученики и доступы</h1>
+        <div className={ui.filters}>
           <ClassFilter schoolClasses={schoolClasses} value={filter} onChange={changeFilter} />
           <label>Поиск<SearchField label="Поиск" placeholder="ФИО или логин" value={search} onValueChange={setSearch} /></label>
+          <div className={ui.actions}>
+            <button ref={focus.single} className={ui.secondary} onClick={() => setMode("single")}>Добавить ученика</button>
+            <button ref={focus.bulk} className={ui.primary} disabled={!catalog.classes} onClick={() => setMode("bulk")}>Добавить списком</button>
+          </div>
         </div>
         {selected && <div className={ui.classHeading}><div><h2>{selected.title}{selected.isArchived ? " · Архив" : ""}</h2><p>{selected.grade} класс · {selected.academicYear}–{selected.academicYear + 1} · Учеников: {selected.studentCount}</p></div><div className={ui.actions}>
           <button className={ui.back} onClick={() => setEditingClass(!editingClass)}>{editingClass ? "Отменить" : "Изменить класс"}</button>
@@ -231,7 +234,8 @@ export default function TeacherStudentsScreen() {
         {bulk.notices}
         {error && <p className={ui.error} role="alert">{error.message}</p>}{reset.error && <p className={ui.error} role="alert">{reset.error}</p>}
         {catalog.pending ? <p className={styles.empty}>Загружаем учеников и классы…</p> : catalog.failed ? <div className={ui.notice} role="alert">Не удалось загрузить данные. <button className={ui.back} onClick={catalog.retry}>Повторить</button></div> : <section className={styles.roster}>
-          <div className={styles.rosterHeading}><h2 ref={rosterHeading} tabIndex={-1}>Ученики</h2><span>Всего: {roster.length}</span></div>{bulk.bar}
+          <h2 className={styles.title} ref={rosterHeading} tabIndex={-1}>Ученики</h2>
+          <div className={styles.rosterHeading}>{bulk.bar}<span>Всего: {roster.length}</span></div>
           <StudentRows selection={bulk} students={roster} classes={schoolClasses} busy={busy} onDelete={(student, returnFocus) => bulk.ask([student], returnFocus)} onSetClass={(student, classId) => setClass.mutate({ studentId: student.id, classId })} onResetPassword={(student, returnFocus) => confirmation.ask({ title: 'Сбросить пароль?', description: `${student.name} выйдет из аккаунта на всех устройствах. Передайте ученику новый пароль.`, confirmText: 'Сбросить пароль', destructive: true, returnFocus }, () => reset.run(student))} onSetActive={(student) => setActive.mutate({ studentId: student.id, input: { isActive: !student.isActive } })} onSetAccess={(student, gradeBand, enabled) => setAccess.mutate({ studentId: student.id, gradeBand, enabled })} />
         </section>}
       </div>}
