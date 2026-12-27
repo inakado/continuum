@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 
-type Origin = { href: string; left: number; width: number; scroll: number };
-type Group = 'sections' | 'works';
+type Origin = { id: string; left: number; width: number; scroll: number };
+type Group = 'sections' | 'works' | 'local';
 type Origins = Partial<Record<Group, Origin>>;
 const NavigationContext = createContext<RefObject<Origins> | null>(null);
 
@@ -22,21 +22,23 @@ function reveal(nav: HTMLElement, link: HTMLElement) {
 
 export function useTeacherNavigation(active?: string, group: Group = 'sections') {
   const navigation = useRef<HTMLElement>(null);
-  const origin = useContext(NavigationContext);
+  const local = useRef<Origins>({});
+  const shared = useContext(NavigationContext);
+  const origin = group === 'local' ? local : shared ?? local;
   useLayoutEffect(() => {
     const nav = navigation.current;
-    const link = nav?.querySelector<HTMLAnchorElement>('a[aria-current="page"]');
-    const line = link?.querySelector('span');
-    const from = origin?.current[group];
-    if (origin) delete origin.current[group];
+    const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    const line = link?.querySelector('span[aria-hidden]');
+    const from = origin.current[group];
+    delete origin.current[group];
     if (!active || !nav || !link || !line) return;
 
     if (from) nav.scrollLeft = from.scroll;
     const showActive = () => reveal(nav, link);
     showActive();
     const target = line.getBoundingClientRect();
-    if (from && from.href !== link.href && from.width && target.width &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (from && from.id !== active && from.width && target.width &&
+        typeof line.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
       line.animate([
         { transform: `translateX(${from.left - target.left}px) scaleX(${from.width / target.width})` },
         { transform: 'none' },
@@ -47,9 +49,8 @@ export function useTeacherNavigation(active?: string, group: Group = 'sections')
     observer?.observe(link);
     return () => {
       observer?.disconnect();
-      if (!origin) return;
       const { left, width } = line.getBoundingClientRect();
-      const snapshot = { href: link.href, left, width, scroll: nav.scrollLeft };
+      const snapshot = { id: active, left, width, scroll: nav.scrollLeft };
       origin.current[group] = snapshot;
       // Если на следующей странице группы нет, не переносим её позицию дальше.
       queueMicrotask(() => {

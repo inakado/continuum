@@ -3,11 +3,6 @@
 .heading p, .muted { color: var(--catalog-muted); font-size: 14px; line-height: 1.5; }
 .reportIdentity { min-width: 0; max-width: 100%; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
-.tabs { display: flex; gap: 26px; max-width: 100%; overflow-x: auto; }
-.tabs a { display: inline-flex; position: relative; align-items: center; min-height: 44px; color: var(--catalog-muted); font-size: 15px; font-weight: 550; text-decoration: none; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
-.tabs a:hover, .tabs a[aria-current] { color: var(--catalog-accent); }
-.tabs a > span { position: absolute; inset: auto 0 0; border-bottom: 2px solid; transform-origin: left; }
-nav.tabs a:focus-visible { outline-offset: -2px; }
 .workInfo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--catalog-border); padding: 10px 0 28px; }
 .workInfo h2 { margin: 0 0 10px; font-size: 23px; overflow-wrap: anywhere; }
 .workInfo p { margin: 0; color: var(--catalog-muted); font-size: 14px; }
@@ -75,8 +70,6 @@ label.assignmentSearch { margin-bottom: 16px; }
   .heading h1 { font-size: 28px; }
   .workInfo { align-items: flex-start; }
   .workActions, .workActions label { width: 100%; }
-  .tabs { gap: 18px; }
-  .tabs a { font-size: 14px; }
   .classTable th:nth-child(3), .classTable td:nth-child(3) { display: none; }
   .classTable td, .classTable th { padding: 12px 6px; }
   .classTable th:first-child, .classTable td:first-child { width: 32px; padding-left: 0; }

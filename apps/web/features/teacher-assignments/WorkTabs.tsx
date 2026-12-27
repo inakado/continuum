@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTeacherNavigation } from '@/features/teacher-shell/TeacherNavigation';
-import styles from './teacher-assignments.module.css';
+import styles from '@/features/teacher-shell/teacher-subnav.module.css';
 
 const tabs = [
   { id: 'works', href: '/teacher/works', label: 'Библиотека работ' },

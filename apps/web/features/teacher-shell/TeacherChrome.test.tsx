@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import TeacherChrome from './TeacherChrome';
-import { TeacherNavigationProvider } from './TeacherNavigation';
+import { TeacherNavigationProvider, useTeacherNavigation } from './TeacherNavigation';
 
 vi.mock('@/components/ContinuumHeader', () => ({ default: () => <header /> }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -43,4 +43,32 @@ it('keeps hidden navigation inert while the task occupies the bank', () => {
     expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   }
   expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Банк заданий');
+});
+
+it('moves a local indicator from the previous button and respects different widths', () => {
+  function Grades({ active }: { active: string }) {
+    const ref = useTeacherNavigation(active, 'local');
+    return <nav ref={ref}>{['7', '10–11'].map((grade) =>
+      <button key={grade} aria-current={active === grade ? 'page' : undefined}>
+        {grade}<span aria-hidden="true" />
+      </button>)}</nav>;
+  }
+  const animate = vi.fn();
+  const original = HTMLElement.prototype.animate;
+  HTMLElement.prototype.animate = animate;
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.parentElement?.textContent === '7' ? new DOMRect(20, 0, 36, 2) : new DOMRect(220, 0, 60, 2);
+  });
+  try {
+    const view = render(<Grades active="7" />);
+    expect(animate).not.toHaveBeenCalled();
+    view.rerender(<Grades active="10–11" />);
+    expect(animate).toHaveBeenCalledOnce();
+    expect(animate.mock.calls[0][0][0].transform).toBe('translateX(-200px) scaleX(0.6)');
+    view.rerender(<Grades active="10–11" />);
+    expect(animate).toHaveBeenCalledOnce();
+  } finally {
+    HTMLElement.prototype.animate = original;
+  }
 });
