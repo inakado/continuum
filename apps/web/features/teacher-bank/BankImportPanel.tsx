@@ -10,7 +10,7 @@ import BankImportReview from './BankImportReview';
 import BankImportResult from './BankImportResult';
 import styles from './teacher-bank.module.css';
 
-export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBand) => void }) {
+export default function BankImportPanel({ onClose }: { onClose: (result?: { grade?: GradeBand }) => void }) {
   const discardRequest = useWriteAction(teacherBankApi.discard);
   const [preview, setPreview] = useState<AssessmentImportPreview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -38,7 +38,11 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
   async function close() {
     if (busy) return;
     setClosing(true); setError('');
-    try { if (preview?.id) await discardRequest(preview.id); onClose(confirm.data?.gradeBands?.length === 1 ? confirm.data.gradeBands[0] : undefined); }
+    try {
+      if (preview?.id) await discardRequest(preview.id);
+      const bands = confirm.data?.gradeBands;
+      onClose(confirm.data ? { grade: bands?.length === 1 ? bands[0] : undefined } : undefined);
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось закрыть проверку.'); setClosing(false); }
   }
   async function commit() {
@@ -48,7 +52,7 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Результат не подтверждён. Повторите запрос: дубликатов не будет.'); }
   }
   return <section>
-    {!confirm.data && <button className={styles.textButton} disabled={busy} onClick={() => void close()}><ArrowLeft size={17} />Банк заданий</button>}
+    {!confirm.data && <button autoFocus className={styles.textButton} disabled={busy} onClick={() => void close()}><ArrowLeft size={17} />Банк заданий</button>}
     <div className={styles.heading}><div><h1>Загрузить пакет</h1><p>Готовые задания, формулы и рисунки</p></div></div>
     <ol className={styles.steps} aria-label="Этапы импорта">{['Пакет', 'Проверка', 'Результат'].map((step, index) => <li key={step} aria-current={index === (confirm.data ? 2 : preview ? 1 : 0) ? 'step' : undefined}>{index + 1}. {step}</li>)}</ol>
     {confirm.data && preview?.id ? <BankImportResult importId={preview.id} title={preview.title} result={confirm.data} busy={busy} onClose={() => void close()} /> : <>

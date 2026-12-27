@@ -9,6 +9,9 @@
 .trigger svg, .panel button svg { flex: 0 0 auto; }
 .trigger[data-state="open"] { border-color: var(--catalog-accent); }
 .value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container bank-topic (max-width: 196px) {
+  .topicQualifier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .extra { align-self: end; }
 .extra .trigger { justify-content: center; white-space: nowrap; }
 .chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 12px; }

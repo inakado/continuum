@@ -22,7 +22,7 @@ import {
   Upload,
 } from "lucide-react";
 import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
-import { useTeacherNavigation } from '@/features/teacher-shell/TeacherNavigation';
+import TeacherGradeBar from '@/features/teacher-shell/TeacherGradeBar';
 import { ApiError } from '@/lib/api/client';
 import { teacherLibraryApi } from "./teacher-library.api";
 import {
@@ -42,13 +42,6 @@ import LibraryDeleteAction from './LibraryDeleteAction';
 import LibraryOrderHandle from './LibraryOrderHandle';
 import { useLibraryDrag, useLibraryOrder } from './use-library-order';
 import type { LibraryOrderScope } from './library-order';
-
-const gradeTabs: Array<{ code: GradeBand; label: string; number: string }> = [
-  { code: "grade_7", number: "7", label: "7 класс" },
-  { code: "grade_8", number: "8", label: "8 класс" },
-  { code: "grade_9", number: "9", label: "9 класс" },
-  { code: "grade_10_11", number: "10–11", label: "10–11 классы" },
-];
 
 const formatLabels: Array<{ key: keyof LibrarySection["lessons"][number]["formats"]; label: string }> = [
   { key: "pdf", label: "PDF" },
@@ -506,7 +499,6 @@ export default function TeacherMaterialsScreen() {
   const order = useLibraryOrder(library.data);
   const navigation = useMaterialsNavigation(Boolean(library.data));
   const { grade: selectedGrade, lesson: selectedLessonId } = navigation.current;
-  const gradeNav = useTeacherNavigation(selectedGrade, 'local');
   const sectionForm = useTitleForm();
 
   const { activeGrade, resolvedLessonId, selectedSection, resolvedExpandedSectionId, inspectorId } =
@@ -526,26 +518,14 @@ export default function TeacherMaterialsScreen() {
   return (
     <div className={styles.page} data-mobile-detail={detail || undefined}>
       <TeacherChrome active="materials" />
-      <div className={styles.catalogTools}>
-        <nav ref={gradeNav} aria-label="Классы" className={styles.gradeNav}>
-          {gradeTabs.map((grade) => (
-            <button
-              aria-current={selectedGrade === grade.code ? "page" : undefined}
-              aria-label={grade.label}
-              key={grade.code}
-              onClick={() => {
-                if (selectedGrade !== grade.code) navigation.update({ grade: grade.code, lesson: null, section: null });
-              }}
-              type="button"
-            >
-              {grade.number}<span aria-hidden="true" />
-            </button>
-          ))}
-        </nav>
-        <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
-          <Plus size={16} aria-hidden="true" />Добавить раздел
-        </button>
-      </div>
+      {!detail && (
+        <TeacherGradeBar active={selectedGrade} label="Классы"
+          onChange={grade => navigation.update({ grade, lesson: null, section: null })}>
+          <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
+            <Plus size={16} aria-hidden="true" />Добавить раздел
+          </button>
+        </TeacherGradeBar>
+      )}
 
       <main className={styles.workspace}>
         <div ref={navigation.catalog} className={styles.catalogPane} onKeyDown={(event) => { if (event.key === 'Escape') drag.end(); }}>

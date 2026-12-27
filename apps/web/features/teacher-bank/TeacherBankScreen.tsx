@@ -2,9 +2,10 @@
 import { useWriteAction } from '@/lib/api/write-owner';
 import AssessmentHeading from '@/components/assessment/AssessmentHeading';
 
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, Minimize2, Upload } from 'lucide-react';
-import type { AssessmentBankQuery, AssessmentTaskView, GradeBand } from '@continuum/shared';
+import type { AssessmentBankQuery, AssessmentTaskView } from '@continuum/shared';
+import TeacherGradeBar from '@/features/teacher-shell/TeacherGradeBar';
 import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
 import { SelectionCheckbox } from '@/features/teacher-bulk-actions/BulkActionBar';
 import { useBulkDelete } from '@/features/teacher-bulk-actions/use-bulk-delete';
@@ -26,11 +27,6 @@ import { useBankReadingTransition } from './use-bank-reading-transition';
 import { useBankMobileNavigation } from './use-bank-mobile-navigation';
 import styles from './bank-workspace.module.css';
 
-const grades: { id: GradeBand; label: string; full: string }[] = [
-  { id: 'grade_7', label: '7', full: '7 класс' }, { id: 'grade_8', label: '8', full: '8 класс' },
-  { id: 'grade_9', label: '9', full: '9 класс' }, { id: 'grade_10_11', label: '10–11', full: '10–11 классы' },
-];
-
 function useBankListing() {
   const filters = useBankFilters();
   const { gradeBand, search, topic, topicPath, type, exam, source, uploadedFrom, uploadedBefore, page, taskId } = filters;
@@ -50,20 +46,25 @@ function useBankListing() {
 }
 type BankListing = ReturnType<typeof useBankListing>;
 
-function BankControls({ listing, exporting, onImport, onExport }: {
-  listing: BankListing; exporting: boolean; onImport: () => void; onExport: () => void;
+function BankControls({ listing, exporting, upload, onImport, onExport }: {
+  listing: BankListing; exporting: boolean; upload: RefObject<HTMLButtonElement | null>;
+  onImport: () => void; onExport: () => void;
 }) {
-  const { bank, query, change } = listing;
-  const { gradeBand } = query;
-  return <>
-    <div className={styles.collectionHeading}><h1 tabIndex={-1}>Банк заданий</h1></div>
-    <div className={styles.collectionActions}><button className={styles.uploadButton} onClick={onImport}><Upload size={15} aria-hidden="true" />Загрузить пакет</button><button className={styles.exportButton} title="Экспортировать задания по текущим фильтрам" disabled={!bank.data?.total && !exporting} aria-disabled={exporting || undefined} aria-busy={exporting || undefined} onClick={onExport}>
-      <span aria-hidden="true" className={styles.exportMeasure}>Готовим…</span>
-      <span aria-live="polite">{exporting ? 'Готовим…' : 'Экспорт'}</span>
-    </button></div>
-    <nav className={styles.grades} aria-label="Параллели">{grades.map(grade => <button key={grade.id} aria-label={grade.full} aria-current={gradeBand === grade.id ? 'page' : undefined} onClick={() => change({ gradeBand: grade.id, topic: '', topicPath: undefined, source: undefined })}>{grade.label}<span> класс{grade.id === 'grade_10_11' ? 'ы' : ''}</span></button>)}</nav>
-    <BankWorkspaceFilters query={query} paths={bank.data?.topicPaths ?? []} sources={bank.data?.sources ?? []} onChange={change} />
-  </>;
+  const { bank, filters, change } = listing;
+  return <TeacherGradeBar active={filters.gradeBand} label="Параллели"
+    onChange={gradeBand => change({ gradeBand, topic: '', topicPath: undefined, source: undefined })}>
+    <div className={styles.collectionActions}>
+      <button type="button" className={styles.uploadButton} ref={upload} onClick={onImport}>
+        <Upload size={16} aria-hidden="true" />Загрузить пакет
+      </button>
+      <button type="button" className={styles.exportButton} title="Экспортировать задания по текущим фильтрам"
+        disabled={!bank.data?.total && !exporting} aria-disabled={exporting || undefined}
+        aria-busy={exporting || undefined} onClick={onExport}>
+        <span aria-hidden="true" className={styles.exportMeasure}>Готовим…</span>
+        <span aria-live="polite">{exporting ? 'Готовим…' : 'Экспорт'}</span>
+      </button>
+    </div>
+  </TeacherGradeBar>;
 }
 
 function EmptyBank({ query, reset }: { query: AssessmentBankQuery; reset: () => void }) {
@@ -131,6 +132,12 @@ export default function TeacherBankScreen() {
   const { gradeBand, page, taskId } = filters;
   const [expanded, setExpanded] = useState(false);
   const [importing, setImporting] = useState(false);
+  const upload = useRef<HTMLButtonElement>(null);
+  const wasImporting = useRef(false);
+  useLayoutEffect(() => {
+    if (wasImporting.current && !importing) upload.current?.focus();
+    wasImporting.current = importing;
+  }, [importing]);
   const [correction, setCorrection] = useState<{ task: AssessmentTaskView; trigger: RefObject<HTMLButtonElement | null> } | null>(null);
   const [deletions, setDeletions] = useState<BankDeletion[]>([]);
   const [exporting, setExporting] = useState(false);
@@ -156,9 +163,16 @@ export default function TeacherBankScreen() {
   }
   return <div className={`${styles.page} ${importing ? styles.importing : ''} ${taskId && !importing ? styles.viewing : ''} ${focused ? styles.expanded : ''}`}>
     <TeacherChrome active="bank" hideSections={focused} />
-    <main className={importing ? styles.importPage : styles.workspace}>{importing ? <BankImportPanel onClose={grade => { setImporting(false); change({ ...clearedFilters, gradeBand: grade ?? gradeBand }); }} /> : <BankSplitView scope="bank" expanded={focused} list={
+    {!importing && !focused && !(navigation.isMobile && taskId) &&
+      <BankControls listing={listing} exporting={exporting} upload={upload}
+        onImport={() => { setExpanded(false); setImporting(true); }} onExport={() => void exportTasks()} />}
+    <main className={importing ? styles.importPage : styles.workspace}>{importing ? <BankImportPanel onClose={result => {
+      setImporting(false);
+      if (result) change({ ...clearedFilters, gradeBand: result.grade ?? gradeBand });
+    }} /> : <BankSplitView scope="bank" expanded={focused} list={
       <aside ref={navigation.sidebar} className={styles.sidebar} aria-label="Банк и фильтры" aria-hidden={focused || undefined} inert={focused}>
-        <BankControls listing={listing} exporting={exporting} onImport={() => { setExpanded(false); setImporting(true); }} onExport={() => void exportTasks()} />
+        <h1 className={styles.collectionHeading} tabIndex={-1}>Банк заданий</h1>
+        <BankWorkspaceFilters query={query} paths={listing.bank.data?.topicPaths ?? []} sources={listing.bank.data?.sources ?? []} onChange={change} />
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.notices}>{bulk.notices}{deletions.map(deletion => <BankDeletionNotice key={`${deletion.id}:${deletion.deletionRevision}`} deletion={deletion} onDismiss={() => dismissDeletion(deletion)} onRestored={() => { filters.update({ ...readBankFilters(new URLSearchParams(deletion.query)), taskId: deletion.id }); dismissDeletion(deletion); }} />)}</div>
         <BankResults listing={listing} bulk={bulk} />
