@@ -25,6 +25,9 @@
   .nav { height: 48px; padding: 0 20px; }
   .chrome ~ main { --teacher-chrome-height: 106px; }
 }
+@media (max-width: 340px) {
+  .chrome > header { padding-inline-end: 8px; }
+}
 @media (forced-colors: active) {
   .indicator { background: LinkText; forced-color-adjust: none; }
 }

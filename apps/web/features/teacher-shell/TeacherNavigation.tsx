@@ -7,7 +7,7 @@ type Group = 'sections' | 'works' | 'local';
 type Origins = Partial<Record<Group, Origin>>;
 const NavigationContext = createContext<RefObject<Origins> | null>(null);
 
-// Шапка монтируется заново на каждом маршруте. Между ними живёт только геометрия линии.
+// Шапка монтируется заново на каждом маршруте. Между ними сохраняется только положение индикатора.
 export function TeacherNavigationProvider({ children }: { children: ReactNode }) {
   const origin = useRef<Origins>({});
   return <NavigationContext.Provider value={origin}>{children}</NavigationContext.Provider>;
@@ -28,18 +28,19 @@ export function useTeacherNavigation(active?: string, group: Group = 'sections')
   useLayoutEffect(() => {
     const nav = navigation.current;
     const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    const line = link?.querySelector('span[aria-hidden]');
+    const indicator = link?.querySelector('span[aria-hidden]');
     const from = origin.current[group];
     delete origin.current[group];
-    if (!active || !nav || !link || !line) return;
+    if (!active || !nav || !link || !indicator) return;
 
     if (from) nav.scrollLeft = from.scroll;
     const showActive = () => reveal(nav, link);
     showActive();
-    const target = line.getBoundingClientRect();
+    const target = indicator.getBoundingClientRect();
+    let movement: Animation | undefined;
     if (from && from.id !== active && from.width && target.width &&
-        typeof line.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-      line.animate([
+        typeof indicator.animate === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+      movement = indicator.animate([
         { transform: `translateX(${from.left - target.left}px) scaleX(${from.width / target.width})` },
         { transform: 'none' },
       ], { duration: 180, easing: 'cubic-bezier(.22,.68,.28,1)' });
@@ -49,7 +50,9 @@ export function useTeacherNavigation(active?: string, group: Group = 'sections')
     observer?.observe(link);
     return () => {
       observer?.disconnect();
-      const { left, width } = line.getBoundingClientRect();
+      // При быстром возврате нужна видимая позиция, а у следующей цели — исходная геометрия.
+      const { left, width } = indicator.getBoundingClientRect();
+      movement?.cancel();
       const snapshot = { id: active, left, width, scroll: nav.scrollLeft };
       origin.current[group] = snapshot;
       // Если на следующей странице группы нет, не переносим её позицию дальше.

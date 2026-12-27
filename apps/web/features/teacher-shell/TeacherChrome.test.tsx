@@ -50,7 +50,8 @@ it('moves a local indicator from the previous button and respects different widt
   const change = vi.fn();
   const grades = (active: 'grade_7' | 'grade_10_11') =>
     <TeacherGradeBar active={active} label="Классы" onChange={change}><button>Добавить раздел</button></TeacherGradeBar>;
-  const animate = vi.fn();
+  const cancel = vi.fn();
+  const animate = vi.fn().mockReturnValue({ cancel });
   const original = HTMLElement.prototype.animate;
   HTMLElement.prototype.animate = animate;
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -71,6 +72,11 @@ it('moves a local indicator from the previous button and respects different widt
     expect(animate.mock.calls[0][0][0].transform).toBe('translateX(-200px) scaleX(0.6)');
     view.rerender(grades('grade_10_11'));
     expect(animate).toHaveBeenCalledOnce();
+    expect(cancel).not.toHaveBeenCalled();
+    view.rerender(grades('grade_7'));
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(animate.mock.invocationCallOrder[1]);
   } finally {
     HTMLElement.prototype.animate = original;
   }
