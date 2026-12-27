@@ -36,5 +36,11 @@ it('keeps hidden navigation inert while the task occupies the bank', () => {
   expect(screen.getByRole('navigation', { hidden: true })).toHaveAttribute('inert');
   rerender(<TeacherChrome active="bank" />);
   const nav = screen.getByRole('navigation', { name: 'Разделы учителя' });
+  const links = within(nav).getAllByRole('link');
+  expect(links).toHaveLength(5);
+  for (const link of links) {
+    expect(link).toHaveAccessibleName(link.textContent ?? '');
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  }
   expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Банк заданий');
 });
