@@ -35,6 +35,12 @@ Startup guard в `docker-compose.yml` обязан проверять `@thallesp
 - **Исправление:** собрать API builder по текущему frozen lockfile и проверять в новом контейнере без старых dependency volumes. Не переносить macOS node_modules в Linux и не удалять postgres/S3 volumes. Для integration в builder подключить read-only examples и демонстрационные ZIP из output.
 - **Проверка:** реальный лимит пяти входов, Content-Type, Origin и полный набор интеграционных тестов. HTTP-сервер запускайте в режиме `development`. При `NODE_ENV=test` Better Auth 1.7.16 по умолчанию пропускает проверку Origin. В этом случае запрос с чужого источника может вернуть 200 вместо ожидаемого 403.
 
+### В CI падает сохранение кэша pnpm
+
+- **Симптом.** У `quality` успешно завершены проверки документов, установка пропущена, а в `Post Run actions/setup-node` появляется `Path Validation Error`.
+- **Причина.** На чистом runner нет каталога pnpm store, когда используется уже проверенная сборка или проверяется только документация. При промахе кэша `setup-node` пытается сохранить отсутствующий каталог.
+- **Проверка.** Сверьте состояние шага установки и журнал `setup-node`. Кэш pnpm нужен только в `security`, где установка выполняется всегда. Если это старый запуск, повторите упавший `quality` после того, как `security` успешно сохранил тот же ключ. Ошибка в самом тесте или аудите зависимостей требует отдельной диагностики.
+
 ### macOS блокирует нативные Node binaries
 
 - **Симптом:** Vitest или Next.js сообщает `ERR_DLOPEN_FAILED` и `library load disallowed by system policy` для Rollup/SWC.
