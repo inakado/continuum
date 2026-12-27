@@ -1,3 +1,4 @@
+import type { WriteOwner } from '@/lib/api/write-owner';
 import { AssessmentBankBulkDeleteSchema, AssessmentBankBulkRestoreSchema, AssessmentBankBulkDeletionSchema, AssessmentBankBulkRestoredSchema, type AssessmentBankBulkDelete, type AssessmentBankBulkRestore } from '@continuum/shared';
 import { AssessmentBankDeleteResultSchema, AssessmentBankRestoreResultSchema, AssessmentBankListSchema, AssessmentImportPreviewSchema, AssessmentImportResultSchema, AssessmentTaskViewSchema, AssessmentDuplicateHintsSchema, type AssessmentBankDelete, type AssessmentBankRestore, type AssessmentBankQuery } from '@continuum/shared';
 import { apiRequest, apiRequestParsed, ApiError } from '@/lib/api/client';
@@ -19,18 +20,18 @@ async function download(path: string, name: string) {
 
 export const teacherBankApi = {
   exportTask: (id: string) => download(`${root}/tasks/${id}/export`, 'continuum-task.zip'),
-  correctionPreview: (id: string, input: Pick<AssessmentBankCorrection, 'importId' | 'expectedVersion'>) => apiRequestParsed(`${root}/tasks/${id}/correction-preview`, AssessmentCorrectionImpactSchema, { method: 'POST', body: AssessmentBankCorrectionPreviewSchema.parse(input) }),
-  correct: (id: string, input: AssessmentBankCorrection) => apiRequestParsed(`${root}/tasks/${id}/correct`, AssessmentImportResultSchema, { method: 'POST', body: AssessmentBankCorrectionSchema.parse(input) }),
-  removeMany: (input: AssessmentBankBulkDelete) => apiRequestParsed(`${root}/tasks/bulk-delete`, AssessmentBankBulkDeletionSchema, { method: 'POST', body: AssessmentBankBulkDeleteSchema.parse(input) }),
-  restoreMany: (input: AssessmentBankBulkRestore) => apiRequestParsed(`${root}/tasks/bulk-restore`, AssessmentBankBulkRestoredSchema, { method: 'POST', body: AssessmentBankBulkRestoreSchema.parse(input) }),
+  correctionPreview: (owner: WriteOwner, id: string, input: Pick<AssessmentBankCorrection, 'importId' | 'expectedVersion'>) => apiRequestParsed(`${root}/tasks/${id}/correction-preview`, AssessmentCorrectionImpactSchema, { owner, method: 'POST', body: AssessmentBankCorrectionPreviewSchema.parse(input) }),
+  correct: (owner: WriteOwner, id: string, input: AssessmentBankCorrection) => apiRequestParsed(`${root}/tasks/${id}/correct`, AssessmentImportResultSchema, { owner, method: 'POST', body: AssessmentBankCorrectionSchema.parse(input) }),
+  removeMany: (owner: WriteOwner, input: AssessmentBankBulkDelete) => apiRequestParsed(`${root}/tasks/bulk-delete`, AssessmentBankBulkDeletionSchema, { owner, method: 'POST', body: AssessmentBankBulkDeleteSchema.parse(input) }),
+  restoreMany: (owner: WriteOwner, input: AssessmentBankBulkRestore) => apiRequestParsed(`${root}/tasks/bulk-restore`, AssessmentBankBulkRestoredSchema, { owner, method: 'POST', body: AssessmentBankBulkRestoreSchema.parse(input) }),
   duplicates: (id: string) => apiRequestParsed(`${root}/imports/${id}/duplicates`, AssessmentDuplicateHintsSchema),
-  remove: (id: string, input: AssessmentBankDelete) => apiRequestParsed(`${root}/tasks/${id}`, AssessmentBankDeleteResultSchema, { method: 'DELETE', body: input }),
-  restore: (id: string, input: AssessmentBankRestore) => apiRequestParsed(`${root}/tasks/${id}/restore`, AssessmentBankRestoreResultSchema, { method: 'POST', body: input }),
+  remove: (owner: WriteOwner, id: string, input: AssessmentBankDelete) => apiRequestParsed(`${root}/tasks/${id}`, AssessmentBankDeleteResultSchema, { owner, method: 'DELETE', body: input }),
+  restore: (owner: WriteOwner, id: string, input: AssessmentBankRestore) => apiRequestParsed(`${root}/tasks/${id}/restore`, AssessmentBankRestoreResultSchema, { owner, method: 'POST', body: input }),
   list: (query: AssessmentBankQuery, signal?: AbortSignal) => apiRequestParsed(`${root}?${queryString(query)}`, AssessmentBankListSchema, { signal }),
   view: (id: string, version?: number) => apiRequestParsed(`${root}/tasks/${id}${version ? `?version=${version}` : ''}`, AssessmentTaskViewSchema),
-  preview: (file: File) => apiRequestParsed(`${root}/imports/preview`, AssessmentImportPreviewSchema, { method: 'POST', body: file, contentType: 'application/zip' }),
+  preview: (owner: WriteOwner, file: File) => apiRequestParsed(`${root}/imports/preview`, AssessmentImportPreviewSchema, { owner, method: 'POST', body: file, contentType: 'application/zip' }),
   previewTask: (id: string, stableId: string) => apiRequestParsed(`${root}/imports/${id}/tasks/${encodeURIComponent(stableId)}`, AssessmentTaskViewSchema),
-  confirm: (id: string) => apiRequestParsed(`${root}/imports/${id}/confirm`, AssessmentImportResultSchema, { method: 'POST' }),
-  discard: (id: string) => apiRequest(`${root}/imports/${id}`, { method: 'DELETE' }),
+  confirm: (owner: WriteOwner, id: string) => apiRequestParsed(`${root}/imports/${id}/confirm`, AssessmentImportResultSchema, { owner, method: 'POST' }),
+  discard: (owner: WriteOwner, id: string) => apiRequest(`${root}/imports/${id}`, { owner, method: 'DELETE' }),
   export: (query: AssessmentBankQuery) => download(`${root}/export?${queryString(query)}`, 'continuum-assessments.zip'),
 };

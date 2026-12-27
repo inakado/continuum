@@ -75,7 +75,10 @@ export function useMotionDemonstration(travel: readonly [number, number], axis: 
       cancelAnimationFrame(frame);
       last = 0;
       if (visible && !document.hidden && lessonHostVisible() && !still.matches) frame = requestAnimationFrame(tick);
-      if (still.matches) setPlaying(false);
+      if (still.matches) {
+        paint(time.current, true);
+        setPlaying(false);
+      }
     };
     const observer = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;

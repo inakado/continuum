@@ -62,7 +62,7 @@ it('checks only on request, hides stale feedback after edits and checks the sele
   fireEvent.click(screen.getByRole('button', { name: 'Проверить ответ' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Баллы: 1 из 1');
   expect(screen.getByRole('status')).toHaveAttribute('data-score', 'correct');
-  expect(teacherWorksApi.checkAnswer).toHaveBeenCalledWith('work', { taskId: items[0].id, source: { kind: 'version', number: 3 }, answer: { type: 'short_number', value: '314159' } });
+  expect(teacherWorksApi.checkAnswer).toHaveBeenCalledWith(null, 'work', { taskId: items[0].id, source: { kind: 'version', number: 3 }, answer: { type: 'short_number', value: '314159' } });
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '12' } });
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   vi.mocked(teacherWorksApi.checkAnswer).mockRejectedValueOnce(new Error('offline'));

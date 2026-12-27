@@ -15,10 +15,37 @@ it('never exposes task scores before completion or in list projections', () => {
 });
 it('returns only points from pinned grading after completion, including missing and partial answers', () => {
   for (const [matches, points] of [[{}, 0], [{ a: '1' }, 1], [{ a: '1', b: '2' }, 2]] as const) {
-    const state = attemptState({ ...row, completedAt: new Date(), answers: { [id]: { type: 'matching', matches } } }, snapshot);
+    const state = attemptState({
+      ...row, completedAt: new Date(), points, correctCount: Number(points === 2), incorrectCount: Number(points === 0),
+      answers: { [id]: { type: 'matching', matches } },
+    }, snapshot);
     expect(state.taskResults).toEqual({ [id]: { points, maxPoints: 2 } });
     expect(JSON.stringify(state)).not.toContain('Секрет');
     expect(state.taskResults).not.toHaveProperty(extended);
   }
-  expect(attemptState({ ...row, completedAt: new Date(), answers: {} }, snapshot).taskResults?.[id].points).toBe(0);
+  expect(attemptState({ ...row, completedAt: new Date(), answers: {}, points: 0, incorrectCount: 1 }, snapshot).taskResults?.[id].points).toBe(0);
+});
+
+it('preserves the saved total and answer key but omits inconsistent automatic scores', () => {
+  const state = attemptState({
+    ...row, completedAt: new Date(), answers: {}, points: 2, correctCount: 1,
+  }, snapshot);
+  expect(state.result).toMatchObject({ points: 2, maxPoints: 2, correctCount: 1 });
+  expect(state.answerKeys?.[id]).toBeDefined();
+  expect(state).not.toHaveProperty('taskResults');
+  expect(JSON.stringify(state)).not.toContain('Секрет');
+});
+
+it('does not show two partial results for a saved full and zero with the same total', () => {
+  const other = '00000000-0000-4000-8000-000000000003';
+  const pair = { ...snapshot, items: [...snapshot.items, { ...snapshot.items[0], taskId: other }] };
+  const saved = { ...row, answers: { ...row.answers, [other]: row.answers[id] }, completedAt: new Date(),
+    answeredCount: 2, points: 2, correctCount: 1, incorrectCount: 1 };
+  const state = attemptState(saved, pair);
+  expect(state.result).toMatchObject({ points: 2, correctCount: 1, incorrectCount: 1, partialCount: 0 });
+  expect(state).not.toHaveProperty('taskResults');
+  expect(Object.keys(state.answerKeys ?? {})).toEqual([id, other]);
+  expect(attemptState({ ...saved, correctCount: 0, incorrectCount: 0 }, pair).taskResults).toEqual({
+    [id]: { points: 1, maxPoints: 2 }, [other]: { points: 1, maxPoints: 2 },
+  });
 });

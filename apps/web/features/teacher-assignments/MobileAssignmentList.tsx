@@ -14,10 +14,22 @@ export function MobileAssignmentSummary({ item, data }: ProgressProps) {
 }
 
 export default function MobileAssignmentList({ items, data, showClass, onOpen }: { items: Recipient[]; data: AssignmentReport; showClass: boolean; onOpen: (item: Recipient) => void }) {
-  return <ul className={styles.mobileReport} aria-label="Выполнение учениками">{items.map(item => <li key={item.id}><button className={styles.mobileRecipient} type="button" aria-label={`Открыть выполнение: ${item.name}`} aria-describedby={`assignment-progress-${item.id}`} onClick={event => { event.currentTarget.focus({ preventScroll: true }); onOpen(item); }}>
-    <span className={styles.mobileName}><strong>{item.name}</strong><ChevronRight size={18} aria-hidden="true" /></span>
-    {showClass && <span className={styles.mobileClass}>{data.classes.find(group => group.id === item.assignmentId)?.title}</span>}
-    {item.deleted ? <span className={styles.mobileClass}>Учётная запись удалена</span> : !item.isActive ? <span className={styles.mobileClass}>Учётная запись отключена</span> : null}
-    <span id={`assignment-progress-${item.id}`} className={styles.mobileProgress}><MobileAssignmentSummary item={item} data={data} /></span>
-  </button></li>)}</ul>;
+  return <ul className={styles.mobileReport} aria-label="Выполнение учениками">
+    {items.map(item => <li key={item.id}>
+      <button
+        className={styles.mobileRecipient}
+        type="button"
+        aria-label={`Открыть выполнение: ${item.name}`}
+        aria-describedby={`assignment-progress-${item.id}`}
+        onClick={event => { event.currentTarget.focus({ preventScroll: true }); onOpen(item); }}
+      >
+        <strong>{item.name}</strong><ChevronRight size={18} aria-hidden="true" />
+      </button>
+      <span id={`assignment-progress-${item.id}`} className={styles.mobileProgress}>
+        {showClass && <span className={styles.mobileClass}>{data.classes.find(group => group.id === item.assignmentId)?.title}</span>}{' '}
+        {item.deleted ? <span className={styles.mobileClass}>Учётная запись удалена</span> : !item.isActive ? <span className={styles.mobileClass}>Учётная запись отключена</span> : null}{' '}
+        <MobileAssignmentSummary item={item} data={data} />
+      </span>
+    </li>)}
+  </ul>;
 }

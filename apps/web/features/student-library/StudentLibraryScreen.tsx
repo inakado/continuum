@@ -111,7 +111,7 @@ export default function StudentLibraryScreen() {
     <div className={styles.page}>
       <StudentChrome active="materials" />
       {query.isPending ? <div className={styles.state}>Загружаем материалы…</div> : null}
-      {query.isError ? (
+      {query.isError || query.data === null ? (
         <div className={styles.state} role="alert">
           <span>Не удалось загрузить материалы.</span>
           <button onClick={() => void query.refetch()} type="button">Повторить</button>

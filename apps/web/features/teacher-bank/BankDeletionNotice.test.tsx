@@ -29,7 +29,7 @@ it('restores the exact deletion, refreshes the bank before returning and blocks 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Возвращаем…' })).toBeDisabled());
   expect(screen.getByRole('button', { name: /Закрыть уведомление/ })).toBeDisabled();
   expect(onRestored).not.toHaveBeenCalled();
-  expect(teacherBankApi.restore).toHaveBeenCalledWith('task-id', { expectedVersion: 3, expectedDeletionRevision: 8 });
+  expect(teacherBankApi.restore).toHaveBeenCalledWith(null, 'task-id', { expectedVersion: 3, expectedDeletionRevision: 8 });
   pending.resolve({ id: deletion.id });
   await waitFor(() => expect(onRestored).toHaveBeenCalledOnce());
   expect(invalidate).toHaveBeenCalledOnce();

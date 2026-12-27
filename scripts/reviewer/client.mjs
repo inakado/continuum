@@ -119,9 +119,9 @@ export async function readJson(path) {
   if (bytes.length > 2 * 1024 * 1024) throw new Error('JSON слишком большой.');
   return JSON.parse(bytes.toString('utf8'));
 }
-export async function saveOperation(path, input) {
+export async function saveOperation(path, input, evaluationHash = null) {
   await privateDirectory(dirname(path));
-  const operation = { version: 1, requestId: randomUUID(), reportId: randomUUID(), input };
+  const operation = { version: 1, requestId: randomUUID(), reportId: randomUUID(), input, evaluationHash };
   try {
     const file = await open(path, 'wx', 0o600);
     try { await file.writeFile(`${JSON.stringify(operation, null, 2)}\n`); await file.sync(); } finally { await file.close(); }
@@ -151,6 +151,11 @@ function validateSource(value, id) {
   return source;
 }
 
+function photoPath(photo) {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[photo.contentType];
+  return `photos/${photo.id}.${extension}`;
+}
+
 export async function downloadSolution(api, id, directory, origin, apiPrefix = '/api') {
   uuid(id);
   await privateWorkspace(directory);
@@ -162,8 +167,7 @@ export async function downloadSolution(api, id, directory, origin, apiPrefix = '
   for (const photo of source.photos) {
     const bytes = await readBounded(await api(photo.downloadPath, { raw: true }), 10 * 1024 * 1024);
     if (bytes.length !== photo.sizeBytes || sha256(bytes) !== photo.sha256) throw new Error('SHA-256 фото не совпадает. Получите решение заново.');
-    const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[photo.contentType];
-    const path = `photos/${photo.id}.${extension}`;
+    const path = photoPath(photo);
     await privateDirectory(join(directory, 'photos'));
     await writeFile(join(directory, path), bytes, { mode: 0o600 });
     manifest.photos.push({ id: photo.id, path, sha256: photo.sha256 });
@@ -178,14 +182,34 @@ export async function downloadSolution(api, id, directory, origin, apiPrefix = '
   await writeJson(join(directory, 'managed.json'), { owner: 'continuum-reviewer-pilot-v1', solutionId: source.id, sourceRevision: source.sourceRevision });
   return join(directory, 'source.json');
 }
+export function validateManifest(manifest) {
+  if (manifest?.version !== 1 || !Array.isArray(manifest.photos) || !Array.isArray(manifest.images)) throw new Error('Некорректный manifest.');
+  const source = validateSource(manifest.source, uuid(manifest.source?.id));
+  if (manifest.photos.length !== source.photos.length || manifest.images.length !== source.images.length) throw new Error('Неполный manifest.');
+  const photos = source.photos.map((photo, index) => {
+    const file = manifest.photos[index];
+    if (file?.id !== photo.id || file.path !== photoPath(photo) || file.sha256 !== photo.sha256) throw new Error('Список фотографий в manifest не совпадает с решением.');
+    return { path: file.path, hash: photo.sha256, sizeBytes: photo.sizeBytes };
+  });
+  const images = source.images.map((image, index) => {
+    const file = manifest.images[index];
+    if (file?.name !== image.name || file.path !== image.name || !/^[a-f0-9]{64}$/.test(file.sha256)) throw new Error('Список рисунков в manifest не совпадает с условием.');
+    return { path: image.name, hash: file.sha256 };
+  });
+  return { source, files: [...photos, ...images] };
+}
+
+export async function verifyLocalFile(path, { hash, sizeBytes }) {
+  const info = await lstat(path);
+  if (!info.isFile() || await realpath(path) !== path) throw new Error('Небезопасный путь файла manifest.');
+  if ((sizeBytes !== undefined && info.size !== sizeBytes) || sha256(await readFile(path)) !== hash) throw new Error('Локальный файл не совпадает с manifest. Файлы сохранены.');
+}
+
 export async function loadManifest(path, origin, apiPrefix = '/api') {
   const manifest = await readJson(path);
-  if (manifest.version !== 1 || manifest.origin !== origin || manifest.apiPrefix !== apiPrefix) throw new Error('Manifest другого сайта, API prefix или формата.');
-  const source = validateSource(manifest.source, uuid(manifest.source?.id));
-  if (manifest.photos?.length !== source.photos.length || manifest.images?.length !== source.images.length) throw new Error('Неполный manifest.');
-  for (const file of [...manifest.photos, ...manifest.images]) {
-    if (typeof file.path !== 'string' || !/^(photos|images)\/[a-zA-Z0-9_./-]+$/.test(file.path) || file.path.split('/').some((part) => !part || part === '..' || part === '.')) throw new Error('Небезопасный локальный путь.');
-    if (sha256(await readFile(join(dirname(path), file.path))) !== file.sha256) throw new Error('Локальные файлы изменились после скачивания.');
-  }
+  if (manifest.origin !== origin || manifest.apiPrefix !== apiPrefix) throw new Error('Manifest другого сайта или API prefix.');
+  const { source, files } = validateManifest(manifest);
+  const directory = await realpath(dirname(path));
+  for (const file of files) await verifyLocalFile(join(directory, file.path), file);
   return source;
 }

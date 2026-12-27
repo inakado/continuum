@@ -23,7 +23,7 @@ export default function StudentInteractiveLessonScreen({ lessonId }: { lessonId:
     return <InteractiveLessonPlayer key={document.data.artifactId} artifact={document.data} homeHref={homeHref} storageScope={`${actorId}:${lessonId}`} />;
   }
 
-  const unavailable = lesson.isError || document.isError || session.isError || (lesson.isSuccess && !artifactId);
+  const unavailable = lesson.isError || document.isError || document.data === null || session.isError || (lesson.isSuccess && !artifactId);
   return <div className={styles.page}>
     <StudentChrome active="materials" />
     <main className={styles.lessonMain}>

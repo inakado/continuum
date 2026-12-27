@@ -9,9 +9,9 @@ const snapshot: WorkSnapshot = { title: 'Статистика', instructions: ''
   { taskId: id(2), version: 1, data: { task: { ...base, id: 'extended', type: 'extended', maxPoints: 3 }, statement: 'Развёрнутая', solution: null, hash: 'hash2', images: [] } },
 ] };
 const groups = [{ id: id(10), classId: id(11), title: '11А', academicYear: 2026 }, { id: id(20), classId: id(21), title: '11Б', academicYear: 2026 }];
-const student = (n: number, patch: Partial<StatisticsRecipient> = {}): StatisticsRecipient => ({ id: id(100 + n), assignmentId: groups[0].id, studentName: `Ученик ${n}`, studentLogin: `student${n}`, startedAt: new Date(), completedAt: new Date(), points: 0, answers: {}, ...patch });
+const student = (n: number, patch: Partial<StatisticsRecipient> = {}): StatisticsRecipient => ({ id: id(100 + n), assignmentId: groups[0].id, studentName: `Ученик ${n}`, studentLogin: `student${n}`, startedAt: new Date(), completedAt: new Date(), points: 0, correctCount: 0, incorrectCount: 1, answers: {}, ...patch });
 it('uses exact score buckets and finalized denominators, not the percentage of points earned', () => {
-  const rows = [student(1, { points: 2, answers: { [id(1)]: { type: 'matching', matches: { a: '1', b: '2' } } } }), student(2, { points: 1, answers: { [id(1)]: { type: 'matching', matches: { a: '1' } } } }), student(3), student(4, { completedAt: null }), student(5, { completedAt: null, startedAt: null, assignmentId: groups[1].id })];
+  const rows = [student(1, { points: 2, correctCount: 1, incorrectCount: 0, answers: { [id(1)]: { type: 'matching', matches: { a: '1', b: '2' } } } }), student(2, { points: 1, incorrectCount: 0, answers: { [id(1)]: { type: 'matching', matches: { a: '1' } } } }), student(3), student(4, { completedAt: null }), student(5, { completedAt: null, startedAt: null, assignmentId: groups[1].id })];
   const stats = buildStatistics(snapshot, rows, [{ recipientId: rows[0].id, taskId: id(2), hasPhotos: true, points: 0 }, { recipientId: rows[1].id, taskId: id(2), hasPhotos: true, points: null }], groups);
   expect(stats.distributions[0]).toEqual({ scoredCount: 3, pendingCount: 2, buckets: [0, 1, 2].map((points) => ({ points, count: 1, percentage: 33.3 })) });
   expect(stats.distributions[1].buckets).toEqual([0, 1, 2, 3].map((points) => ({ points, count: points === 0 ? 1 : 0, percentage: points === 0 ? 100 : 0 })));
@@ -40,4 +40,15 @@ it('handles absent parts, empty classes and known zero without inventing zero re
   const automatic = buildStatistics({ ...snapshot, items: [snapshot.items[0]] }, [student(1)], [], groups);
   expect(automatic.students[0].totalPoints).toBe(0);
   expect(automatic.summary.extended.averagePoints).toBeNull();
+});
+
+it('excludes contradictory detail from the distributions but retains the saved sum and published score', () => {
+  const pair = { ...snapshot, items: [...snapshot.items, { ...snapshot.items[0], taskId: id(3) }] };
+  const answer = { type: 'matching', matches: { a: '1' } };
+  const row = student(1, { points: 2, correctCount: 1, incorrectCount: 1, answers: { [id(1)]: answer, [id(3)]: answer } });
+  const stats = buildStatistics(pair, [row], [{ recipientId: row.id, taskId: id(2), hasPhotos: true, points: 2 }], groups);
+  expect(stats.students[0]).toMatchObject({ automaticPoints: 2, extendedPoints: 2, totalPoints: 4, scores: [
+    { state: 'unavailable' }, { state: 'scored', points: 2 }, { state: 'unavailable' },
+  ] });
+  expect(stats.distributions.map(cell => cell.scoredCount)).toEqual([0, 1, 0]);
 });

@@ -76,7 +76,11 @@ export default function AssignmentReportScreen({ id }: { id: string }) {
   const session = useAuthSession();
   const router = useRouter();
   return <WorksShell>{query.isPending ? <p role="status">Загружаем выполнение…</p> : null}
-    {query.error && <div role="alert" className={ui.error}><p>{apiErrorMessage(query.error)}</p><button className={ui.secondary} onClick={() => void query.refetch()}>Повторить</button></div>}
+    {(query.error || query.data === null) && <div role="alert" className={ui.error}>
+      <p>{query.error ? apiErrorMessage(query.error) : 'Назначение недоступно.'}</p>
+      {query.data ? <p>Показаны последние полученные данные.</p> : <Link href="/teacher/works/assignments" className={ui.textButton}><ArrowLeft size={17} />К назначениям</Link>}
+      <button className={ui.secondary} onClick={() => void query.refetch()}>Повторить</button>
+    </div>}
     {query.data && <AssignmentReportView key={`${session.data?.user.id}:${id}`} data={query.data} userId={session.data?.user.id} onRemovedLast={() => router.replace('/teacher/works/assignments')} />}
   </WorksShell>;
 }

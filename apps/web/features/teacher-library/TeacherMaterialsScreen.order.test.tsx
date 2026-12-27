@@ -1,6 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { TeacherLibrary } from '@continuum/shared';
 import { ApiError } from '@/lib/api/client';
 import TeacherMaterialsScreen from './TeacherMaterialsScreen';
@@ -26,12 +26,12 @@ beforeEach(() => {
     const section = server.gradeBands[0].sections.find((item) => item.lessons.some((row) => row.id === id))!;
     return { ...section.lessons.find((row) => row.id === id)!, section: { id: section.id, title: section.title, gradeBand: section.gradeBand }, artifacts: [] };
   });
-  vi.mocked(teacherLibraryApi.reorderSections).mockImplementation(async (input) => {
+  vi.mocked(teacherLibraryApi.reorderSections).mockImplementation(async (_owner, input) => {
     const sections = server.gradeBands[0].sections;
     server.gradeBands[0].sections = input.orderedIds.map((id, sortOrder) => ({ ...sections.find((item) => item.id === id)!, sortOrder }));
     return { orderedIds: input.orderedIds };
   });
-  vi.mocked(teacherLibraryApi.reorderLessons).mockImplementation(async (id, input) => {
+  vi.mocked(teacherLibraryApi.reorderLessons).mockImplementation(async (_owner, id, input) => {
     const section = server.gradeBands[0].sections.find((item) => item.id === id)!;
     const lessons = section.lessons;
     section.lessons = input.orderedIds.map((key, sortOrder) => ({ ...lessons.find((item) => item.id === key)!, sortOrder }));
@@ -45,11 +45,23 @@ const handle = (label: string) => screen.getByRole('button', { name: `Перем
 const sectionHeadings = () => screen.getAllByRole('heading', { level: 2 }).slice(0, 2).map((node) => node.textContent);
 const lessonTitles = () => within(screen.getByRole('list', { name: 'Занятия раздела «Механика»' })).getAllByRole('button', { name: /^(?!Переместить)/ }).map((node) => node.textContent);
 
+afterEach(() => onlineManager.setOnline(true));
+it('does not replay a rejected offline reorder after network recovery', async () => {
+  view();
+  const grip = await screen.findByRole('button', { name: 'Переместить раздел «Механика»' });
+  onlineManager.setOnline(false);
+  fireEvent.keyDown(grip, { key: 'ArrowDown' });
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось сохранить порядок');
+  await act(async () => onlineManager.setOnline(true));
+  expect(sectionHeadings()).toEqual(['Механика', 'Оптика']);
+  expect(teacherLibraryApi.reorderSections).not.toHaveBeenCalled();
+});
+
 it('saves keyboard order, keeps the selected lesson, and reads saved order after remount', async () => {
   const first = view();
   const grip = await screen.findByRole('button', { name: 'Переместить занятие «Движение»' });
   grip.focus(); fireEvent.keyDown(grip, { key: 'ArrowDown' });
-  await waitFor(() => expect(teacherLibraryApi.reorderLessons).toHaveBeenCalledWith('a', { expectedIds: ['one', 'two', 'three'], orderedIds: ['two', 'one', 'three'] }));
+  await waitFor(() => expect(teacherLibraryApi.reorderLessons).toHaveBeenCalledWith(null, 'a', { expectedIds: ['one', 'two', 'three'], orderedIds: ['two', 'one', 'three'] }));
   await screen.findByText(/Порядок сохранён/);
   expect(lessonTitles()[0]).toContain('Скорость');
   expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'Движение' })).toBeInTheDocument();
@@ -106,7 +118,7 @@ it('keeps a colleague’s new section after failed saving and allows a fresh ret
   expect(screen.getByRole('heading', { name: 'Новый раздел' })).toBeInTheDocument();
   expect(sectionHeadings()).toEqual(['Механика', 'Оптика']); expect(grip).toHaveAttribute('aria-disabled', 'false');
   fireEvent.keyDown(grip, { key: 'End' }); await screen.findByText(/Порядок сохранён/);
-  expect(teacherLibraryApi.reorderSections).toHaveBeenLastCalledWith({ gradeBand: 'grade_10_11', expectedIds: ['a', 'b', 'new'], orderedIds: ['b', 'new', 'a'] });
+  expect(teacherLibraryApi.reorderSections).toHaveBeenLastCalledWith(null, { gradeBand: 'grade_10_11', expectedIds: ['a', 'b', 'new'], orderedIds: ['b', 'new', 'a'] });
 });
 
 it('restores the mobile catalog and its selected row on Back and reopens the lesson on Forward', async () => {

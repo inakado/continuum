@@ -7,56 +7,72 @@ const teacherPassword = process.env.TEACHER_PASSWORD || 'Pass123!';
 const studentLogin = process.env.STUDENT_LOGIN || 'student1';
 const studentPassword = process.env.STUDENT_PASSWORD || 'Pass123!';
 
-const request = async (path, { cookie, method = 'GET', body } = {}) => {
-  const response = await fetch(`${apiUrl}${path}`, {
+const send = async (step, url, options) => {
+  let response;
+  try {
+    response = await fetch(url, { ...options, redirect: 'manual' });
+  } catch {
+    throw new Error(`${step}: request failed`);
+  }
+  if (!response.ok) throw new Error(`${step}: HTTP ${response.status}`);
+  return response;
+};
+
+const readJson = async (step, response, allowEmpty = false) => {
+  try {
+    const text = await response.text();
+    return allowEmpty && !text ? null : JSON.parse(text);
+  } catch {
+    throw new Error(`${step}: invalid JSON response`);
+  }
+};
+
+const request = async (step, path, { session, method = 'GET', body } = {}) => {
+  const response = await send(step, `${apiUrl}${path}`, {
     method,
     headers: {
-      ...(cookie ? { cookie } : null),
+      cookie: session.cookie,
       ...(body ? { 'content-type': 'application/json' } : null),
-      ...(method === 'GET' ? null : { origin }),
+      ...(method === 'GET' ? null : { origin, 'x-continuum-user-id': session.userId }),
     },
     ...(body ? { body: JSON.stringify(body) } : null),
   });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!response.ok) {
-    throw new Error(`${method} ${path}: ${response.status}; ${text.slice(0, 300)}`);
-  }
-  return data;
+  return readJson(step, response, true);
 };
 
-const signIn = async (username, password) => {
-  const response = await fetch(`${apiUrl}/auth/sign-in/username`, {
+const signIn = async (role, username, password) => {
+  const response = await send(`${role} sign-in`, `${apiUrl}/auth/sign-in/username`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin },
     body: JSON.stringify({ username, password }),
   });
-  if (!response.ok) throw new Error(`Sign-in ${username}: ${response.status}`);
   const cookie = response.headers
     .getSetCookie()
     .map((value) => value.split(';', 1)[0])
     .join('; ');
-  if (!cookie) throw new Error(`Sign-in ${username}: session cookie is missing`);
-  return cookie;
+  if (!cookie) throw new Error(`${role} sign-in: session cookie is missing`);
+  const userId = (await readJson('sign-in', response))?.user?.id;
+  if (!userId) throw new Error('sign-in: user id is missing');
+  return { cookie, userId };
 };
 
-const teacherCookie = await signIn(teacherLogin, teacherPassword);
-const studentCookie = await signIn(studentLogin, studentPassword);
-const studentIdentity = await request('/me', { cookie: studentCookie });
+const teacher = await signIn('teacher', teacherLogin, teacherPassword);
+const student = await signIn('student', studentLogin, studentPassword);
+const studentIdentity = await request('student identity', '/me', { session: student });
 
 const suffix = new Date().toISOString();
-const section = await request('/teacher/library/sections', {
-  cookie: teacherCookie,
+const section = await request('create section', '/teacher/library/sections', {
+  session: teacher,
   method: 'POST',
   body: { gradeBand: 'grade_10_11', title: `Smoke section ${suffix}` },
 });
-await request(`/teacher/library/sections/${section.id}/publish`, {
-  cookie: teacherCookie,
+await request('publish section', `/teacher/library/sections/${section.id}/publish`, {
+  session: teacher,
   method: 'PATCH',
 });
 
-const lesson = await request('/teacher/library/lessons', {
-  cookie: teacherCookie,
+const lesson = await request('create lesson', '/teacher/library/lessons', {
+  session: teacher,
   method: 'POST',
   body: { sectionId: section.id, title: `Smoke lesson ${suffix}` },
 });
@@ -86,27 +102,24 @@ const uploadPdf = async (type, filename) => {
     filename,
     sizeBytes: String(pdf.length),
   });
-  const upload = await fetch(`${apiUrl}/teacher/library/lessons/${lesson.id}/artifacts/upload?${query}`, {
+  const step = `${type} upload`;
+  const upload = await send(step, `${apiUrl}/teacher/library/lessons/${lesson.id}/artifacts/upload?${query}`, {
     method: 'PUT',
-    headers: { cookie: teacherCookie, origin, 'content-type': 'application/pdf' },
+    headers: { cookie: teacher.cookie, origin, 'x-continuum-user-id': teacher.userId, 'content-type': 'application/pdf' },
     body: pdf,
   });
-  const text = await upload.text();
-  if (!upload.ok) {
-    throw new Error(`${type} upload failed: ${upload.status} ${text.slice(0, 300)}`);
-  }
-  return JSON.parse(text);
+  return readJson(step, upload);
 };
 
 const handout = await uploadPdf('pdf', 'smoke-handout.pdf');
 const tasks = await uploadPdf('tasks_pdf', 'smoke-tasks.pdf');
-await request(`/teacher/library/lessons/${lesson.id}/publish`, {
-  cookie: teacherCookie,
+await request('publish lesson', `/teacher/library/lessons/${lesson.id}/publish`, {
+  session: teacher,
   method: 'PATCH',
 });
 
-await request('/teacher/library/access-grants', {
-  cookie: teacherCookie,
+await request('grant access', '/teacher/library/access-grants', {
+  session: teacher,
   method: 'PUT',
   body: {
     studentId: studentIdentity.user.id,
@@ -115,27 +128,31 @@ await request('/teacher/library/access-grants', {
   },
 });
 
-const catalog = await request('/student/library', { cookie: studentCookie });
+const catalog = await request('student catalog', '/student/library', { session: student });
 const visibleLesson = catalog.gradeBands
   .flatMap((gradeBand) => gradeBand.sections)
   .flatMap((catalogSection) => catalogSection.lessons)
   .find((catalogLesson) => catalogLesson.id === lesson.id);
-assert.equal(visibleLesson?.title, lesson.title);
+assert.ok(visibleLesson && visibleLesson.title === lesson.title, 'Student catalog does not match the published lesson');
 
-const detail = await request(`/student/library/lessons/${lesson.id}`, {
-  cookie: studentCookie,
+const detail = await request('student lesson', `/student/library/lessons/${lesson.id}`, {
+  session: student,
 });
-assert.equal(detail.id, lesson.id);
-assert.equal(detail.section.id, section.id);
-assert.deepEqual(new Set(detail.artifacts.map((artifact) => artifact.id)), new Set([handout.id, tasks.id]));
+assert.ok(detail.id === lesson.id, 'Unexpected lesson');
+assert.ok(detail.section.id === section.id, 'Unexpected section');
+const ids = new Set(detail.artifacts.map((artifact) => artifact.id));
+assert.ok(ids.size === 2 && handout.id !== tasks.id && ids.has(handout.id) && ids.has(tasks.id), 'Unexpected lesson files');
 
 for (const artifact of detail.artifacts) {
-  const view = await request(`/student/library/artifacts/${artifact.id}/view`, {
-    cookie: studentCookie,
+  const view = await request('student file link', `/student/library/artifacts/${artifact.id}/view`, {
+    session: student,
   });
-  const file = await fetch(view.url);
-  assert.equal(file.status, 200, `${artifact.type} view failed`);
-  assert.equal(Buffer.compare(Buffer.from(await file.arrayBuffer()), pdf), 0);
+  const expectedUrl = `${apiUrl}/student/library/artifacts/${artifact.id}/content`;
+  assert.ok(view.url === expectedUrl, 'Unexpected PDF endpoint');
+  const file = await send('student PDF view', expectedUrl, { headers: { cookie: student.cookie } });
+  assert.equal(file.status, 200, 'Unexpected PDF status');
+  const bytes = await file.arrayBuffer().catch(() => { throw new Error('Student PDF read failed'); });
+  assert.equal(Buffer.compare(Buffer.from(bytes), pdf), 0, 'Unexpected PDF content');
 }
 
 console.log('Library smoke passed: catalog, both PDF uploads, publish, grant and student views.');

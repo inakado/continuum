@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -11,10 +12,10 @@ const students: string[] = [], tasks: string[] = [];
 async function login(username: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username, password }, asResponse: true, headers: new Headers({ origin }) });
   expect(response.status).toBe(200);
-  return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function api(path: string, body?: object, session = cookie, method = body ? 'POST' : 'GET', requestOrigin = origin) {
-  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { origin: requestOrigin, cookie: session, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { origin: requestOrigin, ...sessionHeaders(session, method), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   return { status: response.status, data: await response.json() };
 }
 beforeAll(async () => {
@@ -22,7 +23,7 @@ beforeAll(async () => {
   const loginName = `bulk-${randomUUID()}`;
   const teacher = await identities.createTeacher({ login: loginName, password, firstName: 'Тест', lastName: 'Массовое удаление', middleName: null });
   teacherId = teacher.user.id; cookie = await login(loginName);
-  const schoolClass = await db.schoolClass.create({ data: { teacherId, title: loginName, grade: 8, academicYear: 2026 } }); classId = schoolClass.id;
+  const schoolClass = await db.schoolClass.create({ data: { teacherId, title: loginName.slice(0, 24), grade: 8, academicYear: 2026 } }); classId = schoolClass.id;
   for (let n = 0; n < 2; n++) {
     const student = await identities.createStudent({ login: `bulk-student-${randomUUID()}`, password, leadTeacherId: teacherId, firstName: 'Тест', lastName: String(n), middleName: null, classId });
     students.push(student.user.id);

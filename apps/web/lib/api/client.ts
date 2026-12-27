@@ -1,4 +1,6 @@
 import type { ZodTypeAny } from "zod";
+import { EXPECTED_USER_HEADER, SESSION_USER_CHANGED } from "@continuum/shared";
+import type { WriteOwner } from "./write-owner";
 
 export class ApiError extends Error {
   status: number;
@@ -11,12 +13,10 @@ export class ApiError extends Error {
   }
 }
 
-type RequestOptions = {
-  signal?: AbortSignal;
-  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  body?: unknown;
-  contentType?: string;
-};
+type RequestOptions = { signal?: AbortSignal } & (
+  | { method?: "GET"; owner?: WriteOwner; body?: never; contentType?: never }
+  | { method: "POST" | "PUT" | "PATCH" | "DELETE"; owner: WriteOwner; body?: unknown; contentType?: string }
+);
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3000";
 
@@ -66,6 +66,11 @@ const requestRaw = async (path: string, options: RequestOptions = {}) => {
     Accept: "application/json",
   };
 
+  if (options.method && options.method !== "GET" && !options.owner) {
+    throw new ApiError(401, "Проверьте вход и повторите действие.", "REQUEST_NOT_SENT");
+  }
+  if (options.owner) headers[EXPECTED_USER_HEADER] = options.owner.userId;
+
   const init: RequestInit = {
     signal: options.signal,
     method: options.method ?? "GET",
@@ -93,7 +98,12 @@ const requestRaw = async (path: string, options: RequestOptions = {}) => {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { res, data } = await requestRaw(path, options);
   if (!res.ok) {
-    throw buildApiError(res, data);
+    const error = buildApiError(res, data);
+    if (error.status === 412 && error.code === SESSION_USER_CHANGED && options.owner) {
+      options.owner.onMismatch();
+      throw new ApiError(412, "Аккаунт изменился. Повторите действие.", error.code);
+    }
+    throw error;
   }
 
   return data as T;

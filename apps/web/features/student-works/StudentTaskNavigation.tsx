@@ -8,6 +8,7 @@ import question from '@/components/assessment/assessment-questions.module.css';
 import styles from './student-works.module.css';
 
 type Props = { taskResults?: StudentWorkDetail['taskResults']; mobile: boolean; instructions?: string | null; items: PublicAssessmentItem[]; answers: Record<string, AssessmentAnswer>; index: number; photoTaskIds: string[]; disabled: boolean; select: (id: string) => void; heading: RefObject<HTMLHeadingElement | null> };
+const scoreDescriptions = { incorrect: 'Ноль баллов', partial: 'Частичный балл', correct: 'Полный балл' };
 const labels = { empty: 'без ответа', partial: 'частично', filled: 'есть ответ' };
 export default function StudentTaskNavigation({ items, answers, index, photoTaskIds, disabled, select, heading, mobile, instructions, taskResults }: Props) {
   const [open, setOpen] = useState(false);
@@ -38,8 +39,8 @@ export default function StudentTaskNavigation({ items, answers, index, photoTask
     const label = item.type === 'extended' ? state === 'filled' ? 'есть фото' : 'без фото' : labels[state];
     const score = taskResults?.[item.id];
     const tone = score ? score.points === 0 ? 'incorrect' : score.points === score.maxPoints ? 'correct' : 'partial' : undefined;
-    const resultLabel = score ? `${score.points} из ${score.maxPoints} баллов` : label;
-    return <button type="button" key={item.id} disabled={disabled} data-state={state} data-score={tone} aria-label={`Задание ${number + 1}: ${resultLabel}`} aria-current={number === index ? 'step' : undefined} onClick={() => choose(item.id)}><span>{number + 1}</span>{score && <small aria-hidden="true">{score.points}/{score.maxPoints}</small>}</button>;
+    const resultLabel = score ? `${score.points}/${score.maxPoints}` : label;
+    return <button type="button" key={item.id} disabled={disabled} data-state={state} data-score={tone} aria-label={`Задание ${number + 1}: ${resultLabel}`} aria-description={tone ? scoreDescriptions[tone] : undefined} aria-current={number === index ? 'step' : undefined} onClick={() => choose(item.id)}><span>{number + 1}</span> {score && <small aria-hidden="true">{score.points}/{score.maxPoints}</small>}</button>;
   })}</nav>;
   if (!mobile) return <aside className={question.taskNavigator} aria-label="Навигация по заданиям"><h2 className={question.navigatorTitle}>Задания</h2>{numbers}</aside>;
   return <>

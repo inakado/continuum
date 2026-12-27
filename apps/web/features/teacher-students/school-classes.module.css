@@ -59,7 +59,7 @@
 .classHeading p { margin: 5px 0; font-size: 14px; color: var(--catalog-muted); }
 .printArea { display: none; }
 .dangerLink { border: 0; background: none; color: var(--catalog-danger); font: inherit; font-size: 14px; cursor: pointer; }
-.danger { composes: primary; border-color: var(--catalog-danger); background: var(--catalog-danger); }
+.danger { composes: primary; --catalog-button-text: var(--catalog-on-accent); border-color: var(--catalog-danger); background: var(--catalog-danger); }
 .danger:not(:disabled):hover { background: var(--catalog-danger); filter: brightness(.9); }
 .deletion { margin: 22px 0; padding: 20px; border: 1px solid var(--catalog-border-strong); }
 .deletion p { margin: 12px 0; max-width: 75ch; font-size: 14px; line-height: 1.55; }

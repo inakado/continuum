@@ -1,9 +1,10 @@
 "use client";
+import { useWriteVisit } from '@/features/auth/useWriteVisit';
 import { pupilCount, classCountLabel } from './assignment-labels';
 import { useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { AssignmentCreate, AssignmentPrepare } from '@continuum/shared';
-import { ApiError } from '@/lib/api/client';
+import { requiresNewWorkRequest } from '@/features/teacher-works/work-request';
 import WorkSelect from '@/features/teacher-works/WorkSelect';
 import { workGrades, taskCountLabel } from '@/features/teacher-works/work-labels';
 import { pointsLabel } from '@/features/teacher-bank/task-source';
@@ -20,20 +21,27 @@ export default function AssignmentForm({ data, addOnly = false, onAssigned, onRe
   const [opened, setOpened] = useState<string | null>(null);
   const pending = useRef<AssignmentCreate | null>(null);
   const mutation = useAssignWork(data.work.id);
+  const visit = useWriteVisit(data.work.id);
   const locked = mutation.isPending || pending.current !== null;
   const classes = data.classes.filter((item) => !addOnly || item.assignmentId);
   const available = classes.filter((item) => eligible(item).length > 0 && (addOnly || !item.assignmentId));
   const recipients = new Set(available.filter((item) => selected.has(item.id)).flatMap((item) => eligible(item).map((student) => student.id)));
   const classCount = selected.size;
-  const definiteError = mutation.error instanceof ApiError && mutation.error.status < 500;
+  const definiteError = requiresNewWorkRequest(mutation.error);
   function toggle(id: string) {
     setSelected((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   }
   async function assign() {
+    const signal = visit();
     pending.current ??= { requestId: crypto.randomUUID(), selection: data.selection, classes: available.filter((item) => selected.has(item.id)).map((item) => ({ id: item.id, rosterHash: item.rosterHash })) };
     const result = await mutation.mutateAsync(pending.current).catch(() => null);
-    if (result) onAssigned(result.versionId);
+    if (result && signal && !signal.aborted) onAssigned(result.versionId);
   }
+  const receipt = mutation.data;
+  if (receipt) return <div className={styles.confirmBar}>
+    <span role="status">Назначена версия {receipt.versionNumber}. Новых получателей — {receipt.addedCount}.</span>
+    <button type="button" className={ui.primary} onClick={() => onAssigned(receipt.versionId)}>Открыть отчёт</button>
+  </div>;
   return <>
     <div className={styles.workInfo}>
       <div><h2>{data.work.title}</h2><p>{workGrades[data.work.gradeBand]} · {taskCountLabel(data.work.taskCount)} · {pointsLabel(data.work.maxPoints)}</p></div>

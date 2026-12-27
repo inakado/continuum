@@ -26,7 +26,7 @@ it('saves trimmed names and the previous values, without credentials or class ch
   await user.clear(screen.getByLabelText('Фамилия')); await user.type(screen.getByLabelText('Фамилия'), ' Петров ');
   await user.clear(screen.getByLabelText('Отчество')); await user.click(screen.getByRole('button', { name: 'Сохранить' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(teacherStudentsApi.updateNames).toHaveBeenCalledWith({ studentId: student.id, input: { firstName: 'Иван', lastName: 'Петров', middleName: null, expected: { firstName: 'Иван', lastName: 'Иванов', middleName: 'Иванович' } } }, expect.anything());
+  expect(teacherStudentsApi.updateNames).toHaveBeenCalledWith(null, { studentId: student.id, input: { firstName: 'Иван', lastName: 'Петров', middleName: null, expected: { firstName: 'Иван', lastName: 'Иванов', middleName: 'Иванович' } } }, expect.anything());
 });
 it('keeps input and the dialog on a conflict and blocks empty names', async () => {
   vi.mocked(teacherStudentsApi.updateNames).mockRejectedValue(new ApiError(409, 'Данные изменились'));
@@ -53,5 +53,5 @@ it('keeps the opening baseline when the roster refreshes during editing', async 
   view.rerender(<QueryClientProvider client={client}><StudentNamesForm student={{ ...student, lastName: 'Сидоров' }} onClose={close} /></QueryClientProvider>);
   await user.click(screen.getByRole('button', { name: 'Сохранить' }));
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(teacherStudentsApi.updateNames).toHaveBeenCalledWith(expect.objectContaining({ input: expect.objectContaining({ lastName: 'Петров', expected: { firstName: 'Иван', lastName: 'Иванов', middleName: 'Иванович' } }) }), expect.anything());
+  expect(teacherStudentsApi.updateNames).toHaveBeenCalledWith(null, expect.objectContaining({ input: expect.objectContaining({ lastName: 'Петров', expected: { firstName: 'Иван', lastName: 'Иванов', middleName: 'Иванович' } }) }), expect.anything());
 });

@@ -1,5 +1,6 @@
 import { isolatedArchive, fixturePrefix } from './assessment-archive.fixture';
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -22,7 +23,7 @@ let cookie = '', other = '', studentCookie = '', studentId = '';
 let refs: { taskId: string; version: number }[] = [];
 const id = randomUUID();
 const api = async (path: string, method = 'GET', body?: object | Buffer, session = cookie, requestOrigin = origin) => {
-  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { cookie: session, origin: requestOrigin, ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/zip' : 'application/json' } : {}) }, body: body ? Buffer.isBuffer(body) ? body : JSON.stringify(body) : undefined });
+  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { ...sessionHeaders(session, method), origin: requestOrigin, ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/zip' : 'application/json' } : {}) }, body: body ? Buffer.isBuffer(body) ? body : JSON.stringify(body) : undefined });
   return { status: response.status, data: await response.json() };
 };
 beforeAll(async () => {
@@ -32,14 +33,14 @@ beforeAll(async () => {
     const teacher = await identities.createTeacher({ login, password: 'Local-works-123', firstName: 'Тест', lastName: 'Работы', middleName: null });
     teachers.push(teacher.user.id);
     const response = await createBetterAuth(db).api.signInUsername({ body: { username: login, password: 'Local-works-123' }, asResponse: true, headers: new Headers({ origin }) });
-    const session = response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+    const session = await signedCookie(response);
     if (i) other = session; else cookie = session;
   }
   const studentLogin = `works-student-${randomUUID()}`;
   const student = await identities.createStudent({ login: studentLogin, password: 'Local-works-123', leadTeacherId: teachers[0], firstName: 'Тест', lastName: 'Ученик' });
   studentId = student.user.id;
   const studentSession = await createBetterAuth(db).api.signInUsername({ body: { username: studentLogin, password: 'Local-works-123' }, asResponse: true, headers: new Headers({ origin }) });
-  studentCookie = studentSession.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  studentCookie = await signedCookie(studentSession);
   const pilot = await isolatedArchive(await readFile(resolve(__dirname, '../../../../output/assessment-package-pilot-v1.zip')));
   const preview = await api('/teacher/assessment-bank/imports/preview', 'POST', pilot);
   const imported = await api(`/teacher/assessment-bank/imports/${preview.data.id}/confirm`, 'POST');

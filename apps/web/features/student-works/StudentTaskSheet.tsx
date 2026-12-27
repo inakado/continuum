@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from '@radix-ui/react-dialog';
+import { SessionDialogPortal } from '@/components/ui/SessionDialogPortal';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import dialog from '@/components/ui/dialog.module.css';
@@ -58,9 +59,9 @@ function SheetContent({ onOpenChange, onCloseAutoFocus, children }: Omit<Props, 
 
 export default function StudentTaskSheet({ open, ...props }: Props) {
   return <Dialog.Root open={open} onOpenChange={props.onOpenChange}>
-    <Dialog.Portal>
+    <SessionDialogPortal>
       <Dialog.Overlay className={`${dialog.overlay} ${styles.taskSheetOverlay}`} />
       <SheetContent {...props} />
-    </Dialog.Portal>
+    </SessionDialogPortal>
   </Dialog.Root>;
 }

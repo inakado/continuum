@@ -1,3 +1,4 @@
+import { resolvePublicOrigin } from '../src/runtime/environment';
 import { NotFoundException } from '@nestjs/common';
 import { PublicationStatus } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -115,7 +116,7 @@ describe('LibraryReadService', () => {
     const storage = makeStorage();
     prisma.accessGrant.findMany.mockResolvedValue([{ gradeBand: 'grade_8', grantedById: teacherId }]);
     prisma.lessonArtifact.findFirst.mockResolvedValue({
-      asset: { objectKey: 'pdf/task-file', contentType: 'application/pdf' },
+      type: 'tasks_pdf', asset: { objectKey: 'pdf/task-file', contentType: 'application/pdf', sizeBytes: 42n },
     });
     const service = new LibraryReadService(
       prisma as unknown as PrismaService,
@@ -123,8 +124,9 @@ describe('LibraryReadService', () => {
     );
 
     await expect(service.getStudentArtifactView(studentId, lessonId)).resolves.toEqual({
-      url: 'https://example.test/file.pdf',
+      url: `${resolvePublicOrigin()}/student/library/artifacts/${lessonId}/content`,
     });
+    expect(storage.getPresignedGetUrl).not.toHaveBeenCalled();
     expect(prisma.lessonArtifact.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         type: { in: ['pdf', 'tasks_pdf'] },

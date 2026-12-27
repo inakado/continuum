@@ -23,7 +23,12 @@
 .receipt { gap: 4px; }
 .picker.picker { position: fixed; inset: 0; width: 100%; height: 100%; max-height: none; padding: 0; display: block; transform: none; overflow: hidden; border: 0; border-radius: 0; background: #fff; }
 .picker h2, .picker > p, .srOnly { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-.plane { position: absolute; inset: 0; cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+.plane { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: white; cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+.plane:focus-visible { outline: 3px solid var(--catalog-accent); outline-offset: -3px; }
+.cursor, .corner { position: absolute; z-index: 1; width: 12px; height: 12px; border: 2px solid white; outline: 2px solid #202633; background: var(--catalog-accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.cursor, .keys { display: none; }
+.keys { font-size: 13px; font-weight: 400; }
+.plane:focus-visible .cursor, .plane:focus-visible + .instructions .keys { display: block; }
 .plane img { width: 100%; height: 100%; display: block; pointer-events: none; }
 .plane:not(:has(.rect))::after { content: ''; position: absolute; inset: 0; background: #18223020; pointer-events: none; }
 .rect { position: absolute; outline: 2px solid var(--catalog-accent); box-shadow: 0 0 0 200vmax #17223766; pointer-events: none; }

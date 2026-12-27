@@ -1,11 +1,14 @@
 import argon2 from 'argon2';
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { EXPECTED_USER_HEADER } from '@continuum/shared';
+import { protectedAuthWrites, writeOwnerError } from './write-owner';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { username } from 'better-auth/plugins/username';
 import { apiKey } from '@better-auth/api-key';
 import type { PrismaService } from '../prisma/prisma.service';
-import { isProductionEnvironment } from '../runtime/environment';
+import { isProductionEnvironment, resolvePublicOrigin } from '../runtime/environment';
+import { publicSessionResponse } from './session-response';
 import { normalizeLogin } from './identity-policy';
 
 const SESSION_TTL_SECONDS = 14 * 24 * 60 * 60;
@@ -20,17 +23,7 @@ const resolveSecret = () => {
   return 'continuum-development-secret-change-me';
 };
 
-export const resolveBetterAuthBaseUrl = () => {
-  const configured = process.env.BETTER_AUTH_URL?.trim();
-  if (configured) {
-    const url = new URL(configured);
-    if (url.pathname !== '/' || url.search || url.hash) {
-      throw new Error('BETTER_AUTH_URL must contain only the public origin without a path.');
-    }
-    return url.origin;
-  }
-  return `http://localhost:${Number(process.env.API_PORT || 3000)}`;
-};
+export const resolveBetterAuthBaseUrl = resolvePublicOrigin;
 
 const resolveTrustedOrigins = () => {
   const fallback = `http://localhost:${Number(process.env.WEB_PORT || 3001)}`;
@@ -65,7 +58,17 @@ export const createBetterAuth = (prisma: PrismaService) =>
       cookieCache: { enabled: false },
     },
     hooks: {
+      after: publicSessionResponse,
       before: createAuthMiddleware(async (context) => {
+        if (context.request && protectedAuthWrites.has(context.path)) {
+          const session = await getSessionFromCtx(context, { disableRefresh: true, disableCookieCache: true });
+          if (!session) throw new APIError('UNAUTHORIZED', { code: 'AUTH_REQUIRED', message: 'Требуется вход.' });
+          const error = writeOwnerError(context.request.headers.get(EXPECTED_USER_HEADER), session.user.id);
+          if (error) throw new APIError(error.status, error.body);
+        }
+        if (context.path === '/change-password') {
+          return { context: { body: { ...context.body, revokeOtherSessions: true } } };
+        }
         if (context.path !== '/sign-in/username') return;
         const username = context.body?.username;
         const password = context.body?.password;

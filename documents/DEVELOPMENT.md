@@ -8,6 +8,7 @@
 - pnpm `10.11.1` через Corepack.
 - `API_PORT` — default `3000`.
 - `NEXT_PUBLIC_API_BASE_URL` — default `http://localhost:3000`.
+- Для PDF библиотеки `BETTER_AUTH_URL` задаёт доступный браузеру origin без пути. Локально он совпадает с адресом API, по умолчанию `http://localhost:${API_PORT:-3000}`. В production к origin добавляется `/api` по схеме Nginx. Для smoke переменная `API_URL` должна указывать на этот же API.
 - Backend использует `DATABASE_URL` или `POSTGRES_*`.
 - Storage использует `S3_*`; локально это MinIO.
 - В агентской sandbox-сессии `CI=true pnpm install --frozen-lockfile` не запускается.
@@ -19,7 +20,7 @@
 1. `pnpm dev:infra` — PostgreSQL и MinIO.
 2. `pnpm dev:backend` — NestJS API в Docker.
 3. `pnpm dev:web` — Next.js на `http://localhost:3001`.
-4. `pnpm smoke` — `/health`, `/ready` и `/login`.
+4. `pnpm smoke` проверяет HTTP 200 для `/health`, `/ready` и `/login`, для входа также `text/html`. Проверка не следует перенаправлениям и не печатает тела ответов. По умолчанию используются `localhost` и порты 3000/3001. Для отдельного стенда укажите его `API_PORT`, `WEB_PORT` и `SMOKE_HOST` (`127.0.0.1` или `localhost`).
 
 Worker, Redis и TeX Live не входят в целевой runtime.
 
@@ -50,9 +51,11 @@ Turbo хранит архивы результатов в `.turbo/cache`. В `tu
 docker compose exec -T api sh -lc "cd /app/apps/api && pnpm smoke:auth"
 ```
 
+Оба API smoke-скрипта запрещают переход по редиректам. При ошибке запроса сообщают этап и, если получен ответ, HTTP-статус. Тела ответов, логины и подписанные ссылки в диагностику не включаются. Обработку ошибок можно проверить без сервера через `node --test apps/api/scripts/smoke.test.mjs`.
+
 ### API integration tests
 
-Запускать только с локальной PostgreSQL и поднятым локальным API на `localhost:3000` внутри контейнера. Для банка, конструктора и назначений также нужен MinIO, доступный API по `S3_ENDPOINT`. Наборы классов, банка, работ и назначений используют настоящие Better Auth и HTTP, создают собственных тестовых пользователей и удаляют только свои записи и S3-объекты. Не направлять тесты на production-БД или bucket.
+Запускать только с локальной PostgreSQL и поднятым локальным API на `localhost:3000` внутри контейнера. Для банка, конструктора и назначений также нужен MinIO, доступный API по `S3_ENDPOINT`. Для интеграционных тестов обязательны отдельная одноразовая БД и отдельный тестовый bucket. Наборы используют общий каталог и меняют данные через HTTP и Prisma. `test:integration` выполняет файлы по очереди. Не запускайте два набора одновременно на одной БД, поскольку изменение списка тем влияет даже на запросы с фильтром. Нельзя направлять их на рабочую локальную или production-среду. `stableId` в банке уникален глобально. Для архивов применять `fixtureId` или `isolatedArchive`, для изменяющих действий проверять принадлежность созданному набору и выбирать UUID из квитанции.
 
 ```bash
 docker compose exec -T api sh -lc "pnpm --filter @continuum/api test:integration"
@@ -81,6 +84,8 @@ pnpm --filter @continuum/api smoke:library
 Управление учениками проверяется через `/teacher/students`: отдельное создание, мастер массового создания с проверкой списка, CSV/печать, перевод, архивирование/удаление класса, сброс пароля и удаление ученика. Деактивация и сброс пароля отзывают student-сессии; зачисление в класс выдаёт доступ параллели. Повторные запросы, общая база преподавателей и изоляция ключей агентов проверяются integration-тестами. Печатную геометрию и мобильный layout проверять отдельно в браузере — component tests их не подтверждают.
 
 ## Prisma / Migrations
+
+Обновляйте `prisma`, `@prisma/client` и `@prisma/adapter-pg` согласованно. После обновления проверяйте версии в контейнере через `pnpm --filter @continuum/api exec prisma version` и `pnpm --filter @continuum/api list @prisma/adapter-pg`. Старые тома зависимостей могут сохранить прежний клиент. Для проверки обновления используйте новую сборку с отдельными томами и одноразовой БД.
 
 Создание локальной миграции:
 

@@ -63,11 +63,11 @@ Startup guard в `docker-compose.yml` обязан проверять `@thallesp
 - **Симптом:** Prisma находит десятки миграций и сообщает `Could not find the migration file at migration.sql`.
 - **Причина:** после удаления файлов на диске остались пустые каталоги legacy migrations, которые попали в Docker build context.
 - **Исправление:** удалить только пустые каталоги внутри `apps/api/prisma/migrations`, затем пересобрать API image.
-- **Проверка:** `prisma migrate deploy` на чистой БД находит и применяет только `20260923000000_library_baseline`.
+- **Проверка.** На пустой одноразовой БД сравните число завершённых миграций с количеством файлов `apps/api/prisma/migrations/*/migration.sql`. Повтор не добавляет записей.
 
-### Production runner пытается скачать pnpm при migration command
+### В локальной сборке runner не читается конфигурация Prisma
 
-- **Симптом:** вместо запуска Prisma появляется `Corepack is about to download pnpm`.
-- **Причина:** pnpm использовался в builder layer, но не был подготовлен в общем base layer для production runner.
-- **Исправление:** base image выполняет `corepack prepare pnpm@10.11.1 --activate`.
-- **Проверка:** `pnpm --filter @continuum/api exec prisma migrate deploy` работает внутри runner image без runtime download.
+- **Симптом.** Команда миграции сообщает `EACCES` для `prisma.config.ts` или чтение манифеста завершается отказом.
+- **Причина.** При распаковке исходников с `umask 077` файлы могут получить режим 0600. При копировании в образ их владельцем становится root, а приложение и миграции работают от `node`.
+- **Проверка.** Соберите `runner` из архива с такими правами. Под штатным пользователем проверьте чтение конфигурации, манифестов, скриптов и SQL, затем миграции на одноразовой БД. В `/app/apps/api` вызывайте `./node_modules/.bin/prisma migrate deploy`. Утилита pnpm есть на этапе сборки, в runner она отсутствует.
+- **Исправление.** Права на чтение задаются для файлов приложения в [Dockerfile](../../apps/api/Dockerfile). При ошибке сверяйте состав образа с [инструкцией выпуска](../../deploy/README.md). Не меняйте права на каталоги с секретами.

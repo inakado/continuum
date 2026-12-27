@@ -8,9 +8,30 @@ export const lessonSandboxPolicy = [
   "object-src 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 
+// A srcdoc frame resolves #links against the host URL. Keep fragment navigation
+// inside the opaque document, including packages created before this player.
+const fragmentNavigation = `<script>
+document.addEventListener('click', event => {
+  if (event.defaultPrevented) return;
+  const href = event.target.closest?.('a[href]')?.getAttribute('href');
+  if (!href?.startsWith('#')) return;
+  event.preventDefault();
+  let id;
+  try { id = decodeURIComponent(href.slice(1)); } catch { return; }
+  const target = id ? document.getElementById(id) : document.documentElement;
+  if (!target) return;
+  target.scrollIntoView({ block: 'start', behavior: 'instant' });
+  if (!target.hasAttribute('tabindex')) {
+    target.setAttribute('tabindex', '-1');
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  }
+  target.focus({ preventScroll: true });
+});
+</script>`;
+
 export function sandboxDocument(html: string) {
   // Let taps on blank space focus the lesson in WebKit without adding a Tab stop.
-  return `<!doctype html><html tabindex="-1"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${lessonSandboxPolicy}"><meta name="referrer" content="no-referrer">${html}`;
+  return `<!doctype html><html tabindex="-1"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${lessonSandboxPolicy}"><meta name="referrer" content="no-referrer">${fragmentNavigation}${html}`;
 }
 
 export function filterReaderState(state: LessonReaderState, manifest: InteractiveLessonManifest): LessonReaderState {

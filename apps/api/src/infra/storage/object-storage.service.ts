@@ -25,8 +25,11 @@ export type PutObjectParams = {
   cacheControl?: string;
 };
 
+export type ObjectStreamOptions = { range?: { start: number; end: number }; signal?: AbortSignal };
+
 export type ObjectStreamResult = {
   stream: NodeJS.ReadableStream;
+  contentRange?: string;
   contentType?: string;
   contentLength?: number;
   etag?: string;
@@ -121,17 +124,20 @@ export class ObjectStorageService {
     }
   }
 
-  async getObjectStream(key: string): Promise<ObjectStreamResult> {
+  async getObjectStream(key: string, options: ObjectStreamOptions = {}): Promise<ObjectStreamResult> {
     try {
       const output = await this.s3.send(
         new GetObjectCommand({
           Bucket: this.config.bucket,
           Key: key,
+          Range: options.range && `bytes=${options.range.start}-${options.range.end}`,
         }),
+        { abortSignal: options.signal },
       );
       const stream = this.asNodeStream(output.Body);
       return {
         stream,
+        contentRange: output.ContentRange,
         contentType: output.ContentType,
         contentLength: output.ContentLength,
         etag: output.ETag,
@@ -212,6 +218,7 @@ export class ObjectStorageService {
         new GetObjectCommand({
           Bucket: this.config.bucket,
           Key: assetKey,
+          ResponseCacheControl: 'private, no-store',
           ...(responseContentType
             ? {
                 ResponseContentType: responseContentType,

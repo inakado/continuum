@@ -1,9 +1,12 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import type { DeleteLibraryInput } from '@continuum/shared';
+import type { DeleteLibraryInput, DeleteLibrarySectionInput } from '@continuum/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { LibraryAssetCleanupService } from './library-asset-cleanup.service';
 import { lockSectionLessons, lockSectionOrder } from './library-order.service';
+import { readSectionForDeletion } from './section-deletion';
+
+const changed = () => new ConflictException({ code: 'LIBRARY_CONTENT_CHANGED', message: 'Содержимое изменилось. Проверьте материалы.' });
 
 @Injectable()
 export class LibraryDeleteService {
@@ -11,7 +14,7 @@ export class LibraryDeleteService {
   private matches(actual: string[], input: DeleteLibraryInput) {
     const expected = new Set(input.expectedIds);
     if (actual.length !== expected.size || actual.some((id) => !expected.has(id))) {
-      throw new ConflictException({ code: 'LIBRARY_CONTENT_CHANGED', message: 'Содержимое изменилось. Закройте окно и повторите удаление.' });
+      throw changed();
     }
   }
   private async lesson(tx: Prisma.TransactionClient, id: string) {
@@ -53,21 +56,19 @@ export class LibraryDeleteService {
     this.cleanup.kick();
     return { id };
   }
-  async section(_teacherId: string, id: string, input: DeleteLibraryInput) {
+  async section(_teacherId: string, id: string, input: DeleteLibrarySectionInput) {
     const parent = await this.db.section.findFirst({ where: { id }, select: { gradeBand: true } });
     if (!parent) throw new NotFoundException('Раздел не найден.');
     await this.db.$transaction(async (tx) => {
       await lockSectionOrder(tx, parent.gradeBand);
-      await tx.$queryRaw`SELECT id FROM sections WHERE id = ${id}::uuid FOR UPDATE`;
-      if (!await tx.section.findFirst({ where: { id } })) throw new NotFoundException('Раздел не найден.');
-      const lessons = await tx.lesson.findMany({ where: { sectionId: id }, orderBy: { id: 'asc' } });
+      await lockSectionLessons(tx, id);
+      // Upload, publication and removal share the lesson lock. Read only after all locks are acquired.
+      await tx.$queryRaw`SELECT id FROM lessons WHERE section_id = ${id}::uuid ORDER BY id FOR UPDATE`;
+      const { preview, lessons } = await readSectionForDeletion(tx, id);
       this.matches(lessons.map((row) => row.id), input);
-      const assets: string[] = [];
-      for (const item of lessons) {
-        const row = await this.lesson(tx, item.id);
-        assets.push(...this.lessonAssets(row));
-        await tx.lesson.delete({ where: { id: row.id } });
-      }
+      if (input.expectedRevision !== preview.revision) throw changed();
+      const assets = lessons.flatMap((lesson) => this.lessonAssets(lesson));
+      await tx.lesson.deleteMany({ where: { sectionId: id } });
       await tx.section.delete({ where: { id } });
       await this.assets(tx, assets);
     }, { timeout: 15000 });

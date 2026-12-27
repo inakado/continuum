@@ -1,5 +1,6 @@
 import { isolatedArchive, fixtureId } from './assessment-archive.fixture';
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -20,10 +21,10 @@ let teacher = '', otherTeacher = '', student = '', otherStudent = '', classId = 
 let extendedId = '', autoId = '', image: Buffer;
 async function login(username: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username, password: 'Local-photo-123' }, asResponse: true, headers: new Headers({ origin }) });
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function api(path: string, method = 'GET', body?: object | Buffer, cookie = teacher, contentType = 'application/json', requestOrigin = origin) {
-  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { cookie, origin: requestOrigin, 'Content-Type': contentType }, body: body ? Buffer.isBuffer(body) ? body : JSON.stringify(body) : undefined });
+  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { ...sessionHeaders(cookie, method), origin: requestOrigin, 'Content-Type': contentType }, body: body ? Buffer.isBuffer(body) ? body : JSON.stringify(body) : undefined });
   return { status: response.status, data: await response.json() };
 }
 beforeAll(async () => {
@@ -103,9 +104,12 @@ it('imports an extended task, receives several photos, isolates access and keeps
   expect(roundtrip.data.issues).toEqual([]);
   expect(roundtrip.data.items).toEqual([expect.objectContaining({ stableId: fixtureId('shkolkovo-14449'), status: 'unchanged' })]);
   const photoUrl = `http://localhost:3000${first.data[0].photos[0].url}`;
-  const picture = await fetch(photoUrl, { headers: { cookie: teacher, origin } });
-  expect(picture.status).toBe(200);
-  expect(Buffer.from(await picture.arrayBuffer())).toEqual(image);
+  for (const cookie of [teacher, otherTeacher, student]) {
+    const picture = await fetch(photoUrl, { headers: { cookie, origin } });
+    expect(picture.status).toBe(200);
+    expect(picture.headers.get('cache-control')).toContain('no-store');
+    expect(Buffer.from(await picture.arrayBuffer())).toEqual(image);
+  }
   expect((await fetch(photoUrl, { headers: { cookie: otherStudent, origin } })).status).toBe(404);
   expect((await fetch(photoUrl, { headers: { origin } })).status).toBe(401);
   const finish = await api(`/student/assessment-works/${work.id}/finish`, 'POST', { expectedRevision: 1 }, student);

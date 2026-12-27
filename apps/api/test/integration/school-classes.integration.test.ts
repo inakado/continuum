@@ -1,6 +1,8 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SchoolClassesSchema, TeacherStudentsSchema } from '@continuum/shared';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IdentityProvisioningService } from '../../src/auth/identity-provisioning.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { createBetterAuth } from '../../src/auth/better-auth.factory';
@@ -17,7 +19,7 @@ let cookie = '';
 let otherCookie = '';
 const names = [{ lastName: 'Иванов', firstName: 'Иван', middleName: 'Иванович' }, { lastName: 'Иванов', firstName: 'Иван', middleName: 'Иванович' }];
 const api = async (path: string, method = 'GET', body?: object, session = cookie) => {
-  const response = await fetch(`${base}${path}`, { method, headers: { origin, cookie: session, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const response = await fetch(`${base}${path}`, { method, headers: { origin, ...sessionHeaders(session, method), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   return { status: response.status, data: await response.json(), cache: response.headers.get('cache-control') };
 };
 async function login(username: string, password: string) {
@@ -25,7 +27,17 @@ async function login(username: string, password: string) {
   const auth = createBetterAuth(prisma);
   const response = await auth.api.signInUsername({ body: { username, password }, asResponse: true, headers: new Headers({ origin }) });
   expect(response.status).toBe(200);
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
+}
+
+async function confirmation(id: string) {
+  const school = SchoolClassesSchema.parse((await api('/teacher/classes')).data).classes.find((item) => item.id === id)!;
+  const students = TeacherStudentsSchema.parse((await api('/teacher/students')).data).students
+    .filter((student) => student.classId === id)
+    .map(({ id, isActive, lifecycleRevision }) => ({ id, isActive, lifecycleRevision }));
+  expect(students).toHaveLength(school.studentCount);
+  const { title, grade, academicYear, isArchived } = school;
+  return { deleteStudents: true, expected: { id, title, grade, academicYear, isArchived, students } };
 }
 
 describe('school classes: real PostgreSQL, HTTP and Better Auth', () => {
@@ -59,6 +71,8 @@ describe('school classes: real PostgreSQL, HTTP and Better Auth', () => {
     expect(first.login).toMatch(/^ivanov\d*$/);
     expect(second.login).toMatch(/^ivanov\d*$/);
     expect(first.login).not.toBe(second.login); expect(first.password).not.toBe(second.password);
+    const csvSafe = (value: string) => /^[a-z][A-Za-z0-9_-]{16}$/.test(value);
+    expect(csvSafe(first.password) && csvSafe(second.password)).toBe(true);
     const studentCookie = await login(first.login, first.password);
     expect((await api('/teacher/classes', 'GET', undefined, studentCookie)).status).toBe(403);
     expect((await api('/teacher/classes', 'GET', undefined, '')).status).toBe(401);
@@ -82,6 +96,7 @@ describe('school classes: real PostgreSQL, HTTP and Better Auth', () => {
     expect((await api('/me', 'GET', undefined, studentCookie)).status).toBe(401);
     expect(await identities.verifyPassword(first.id, first.password)).toBe(false);
     expect(await identities.verifyPassword(first.id, reset.data.credential.password)).toBe(true);
+    expect(csvSafe(reset.data.credential.password)).toBe(true);
     await login(first.login, reset.data.credential.password);
     expect((await api(`/teacher/students/${first.id}/password-reset`, 'POST', { requestId: resetId })).data).toEqual({ credential: null, replayed: true });
     expect((await api('/teacher/classes', 'GET', undefined, otherCookie)).data.classes).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.data.classId })]));
@@ -139,8 +154,83 @@ describe('school classes: real PostgreSQL, HTTP and Better Auth', () => {
     expect((await api('/me', 'GET', undefined, studentSession)).status).toBe(401);
     expect(await prisma.user.count({ where: { id: removedStudent.id } })).toBe(1);
     expect(await prisma.account.count({ where: { userId: removedStudent.id } })).toBe(1);
-    const deleted = await api(`/teacher/classes/${classAgain.data.classId}`, 'DELETE', { deleteStudents: true }, otherCookie);
+    const deleted = await api(`/teacher/classes/${classAgain.data.classId}`, 'DELETE', await confirmation(classAgain.data.classId), otherCookie);
     expect(deleted.status).toBe(200); expect(deleted.data.deletedStudentsCount).toBe(1);
+  }, 30000);
+
+  it('rejects missing or stale confirmations before touching users, resets, sessions or grants', async () => {
+    const created = await api('/teacher/classes/students', 'POST', {
+      requestId: randomUUID(), newClass: { title: title('8Р'), grade: 8, academicYear: 2026 }, students: names,
+    });
+    const { classId, studentIds: [first, second] } = created.data;
+    const path = `/teacher/classes/${classId}`;
+    const transfer = async (id: string, target: string | null) => {
+      expect((await api(`/teacher/students/${id}/class`, 'PATCH', { classId: target }, otherCookie)).status).toBe(200);
+    };
+    await transfer(second, null);
+    const original = await confirmation(classId);
+    const reset = await api(`/teacher/students/${first}/password-reset`, 'POST', { requestId: randomUUID() });
+    const studentCookie = await login(reset.data.credential.login, reset.data.credential.password);
+    expect((await api(path, 'DELETE', original, studentCookie)).status).toBe(403);
+    expect((await api(path, 'DELETE', { deleteStudents: true })).status).toBe(400);
+    const conflict = async () => {
+      expect(await api(path, 'DELETE', original)).toMatchObject({ status: 409, data: { code: 'CLASS_ROSTER_CHANGED' } });
+      expect(await prisma.schoolClass.count({ where: { id: classId } })).toBe(1);
+      expect(await prisma.user.count({ where: { id: { in: [first, second] } } })).toBe(2);
+      expect(await prisma.studentPasswordReset.count({ where: { studentId: first } })).toBe(1);
+      expect(await prisma.accessGrant.count({ where: { studentId: { in: [first, second] } } })).toBe(2);
+      expect((await api('/me', 'GET', undefined, studentCookie)).status).toBe(200);
+    };
+    for (const patch of [{ isActive: false }, { lifecycleRevision: 99 }]) {
+      const stale = { ...original.expected, students: [{ ...original.expected.students[0], ...patch }] };
+      expect(await api(path, 'DELETE', { deleteStudents: true, expected: stale }))
+        .toMatchObject({ status: 409, data: { code: 'CLASS_ROSTER_CHANGED' } });
+    }
+    await transfer(second, classId);
+    await conflict();
+    await transfer(first, null);
+    await conflict(); // same count, different student
+    await transfer(second, null);
+    await transfer(first, classId);
+    expect((await api(path, 'PATCH', { title: title('8Я') }, otherCookie)).status).toBe(200);
+    await conflict();
+    expect((await api(path, 'PATCH', { title: original.expected.title, isArchived: true }, otherCookie)).status).toBe(200);
+    await conflict();
+    expect((await api(path, 'PATCH', { isArchived: false }, otherCookie)).status).toBe(200);
+    expect((await api(`/teacher/students/${second}/active`, 'PATCH', { isActive: false }, otherCookie)).status).toBe(200);
+    await transfer(second, classId);
+    const fresh = await confirmation(classId);
+    fresh.expected.students.reverse();
+    const results = await Promise.all([api(path, 'DELETE', fresh), api(path, 'DELETE', fresh, otherCookie)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 404]);
+    expect(results.find(({ status }) => status === 200)?.data.deletedStudentsCount).toBe(2);
+    expect(await prisma.user.count({ where: { id: { in: [first, second] } } })).toBe(0);
+    expect((await api(path, 'DELETE', fresh)).status).toBe(404);
+  }, 30000);
+
+  it('rechecks the confirmation after waiting for a concurrent transfer to commit', async () => {
+    const created = await api('/teacher/classes/students', 'POST', {
+      requestId: randomUUID(), newClass: { title: title('8Т'), grade: 8, academicYear: 2026 }, students: names,
+    });
+    expect(created.status).toBe(201);
+    const { classId, studentIds } = created.data;
+    const userId = studentIds[1];
+    expect((await api(`/teacher/students/${userId}/class`, 'PATCH', { classId: null }, otherCookie)).status).toBe(200);
+    const original = await confirmation(classId);
+    const { deletion } = await prisma.$transaction(async (tx) => {
+      await tx.studentProfile.update({ where: { userId }, data: { classId } });
+      const deletion = api(`/teacher/classes/${classId}`, 'DELETE', original);
+      // Commit the transfer only once the DELETE is waiting for our foreign-key lock.
+      await vi.waitFor(async () => {
+        const [row] = await tx.$queryRaw<{ waiting: boolean }[]>`
+          SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                         WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`;
+        expect(row.waiting).toBe(true);
+      }, { timeout: 5000 });
+      return { deletion };
+    }, { timeout: 10000 });
+    expect(await deletion).toMatchObject({ status: 409, data: { code: 'CLASS_ROSTER_CHANGED' } });
+    expect(await prisma.studentProfile.count({ where: { classId, userId: { in: studentIds } } })).toBe(2);
   }, 30000);
 
   it('allocates surname logins safely for concurrent different batches', async () => {

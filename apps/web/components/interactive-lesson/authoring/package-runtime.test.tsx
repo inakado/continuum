@@ -37,6 +37,20 @@ it('keeps content mounted across repeated handshakes and ignores unknown section
   init();
   expect(document.getElementById('test-article')).toBe(article);
 });
+it('marks a short last section only when the reader has reached the bottom', () => {
+  mount(); init();
+  const last = document.getElementById('second')!;
+  vi.spyOn(last, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 420, 400, 32));
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(window.innerHeight + 1000);
+  const scroll = (offset: number) => {
+    vi.stubGlobal('scrollY', offset);
+    act(() => { window.dispatchEvent(new Event('scroll')); vi.advanceTimersByTime(30); });
+    return vi.mocked(window.postMessage).mock.calls.map(([data]) => data).filter(data => data.type === 'section').at(-1)?.sectionId;
+  };
+  expect(scroll(0)).toBe('test-title');
+  expect(scroll(1000)).toBe('second');
+  expect(scroll(900)).toBe('test-title');
+});
 it('uses saved answers before rendering and suppresses a completed question', () => {
   mount(); init({ 'test-question': 'incorrect', unknown: 'correct' });
   act(() => { window.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 })); vi.advanceTimersByTime(600); });

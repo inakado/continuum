@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu } from "bloom-menu";
+import { SessionPortal } from "./SessionPortal";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -165,7 +166,7 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
           event.preventDefault(); show(event.key === "ArrowUp");
         }
       }}>{children}</button>
-    {placement && createPortal(
+    {placement && <SessionPortal>{createPortal(
       <div ref={layer} className={styles.layer} data-open={open} data-closing-focus={closingFocus} data-expanded={expanded} data-hover-ready={hoverReady} data-direction={placement.direction} data-anchor={placement.anchor}
         onKeyDown={navigate} style={{ left: placement.left, top: placement.top,
           "--button-width": placement.buttonSize.width + "px", "--button-height": placement.buttonSize.height + "px",
@@ -194,6 +195,6 @@ export default function BloomActionMenu({ button, triggerRef, actions, caption, 
             </div>
           </Menu.Container>
         </Menu.Root>
-      </div>, document.body)}
+      </div>, document.body)}</SessionPortal>}
   </>;
 }

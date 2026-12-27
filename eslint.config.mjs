@@ -4,18 +4,20 @@ import boundaries from "eslint-plugin-boundaries";
 
 const tsGlobs = ["apps/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"];
 
+const webElements = ["web", "web-student-feature", "web-teacher-feature"];
 const boundariesSettings = {
+  "import/resolver": { node: { extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".node"] } },
   "boundaries/include": tsGlobs,
   "boundaries/elements": [
     { type: "api", pattern: "apps/api/src/**/*", mode: "full" },
     {
       type: "web-student-feature",
-      pattern: "apps/web/features/student-*/**/*",
+      pattern: "apps/web/{features/student-*,app/student}/**/*",
       mode: "full",
     },
     {
       type: "web-teacher-feature",
-      pattern: "apps/web/features/teacher-*/**/*",
+      pattern: "apps/web/{features/teacher-*,app/teacher}/**/*",
       mode: "full",
     },
     { type: "web", pattern: "apps/web/**/*", mode: "full" },
@@ -68,18 +70,18 @@ export default [
         {
           default: "allow",
           rules: [
-            { from: "api", allow: ["api", "shared"] },
+            { from: "api", disallow: webElements },
             { from: "web-student-feature", disallow: ["web-teacher-feature"] },
             { from: "web-teacher-feature", disallow: ["web-student-feature"] },
-            { from: "web", allow: ["web", "shared"] },
-            { from: "shared", allow: ["shared"] },
+            { from: webElements, disallow: ["api"] },
+            { from: "shared", disallow: ["api", ...webElements] },
           ],
         },
       ],
     },
   },
   {
-    files: ["apps/web/features/student-*/**/*.{ts,tsx}"],
+    files: ["apps/web/{features/student-*,app/student}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -112,7 +114,7 @@ export default [
     },
   },
   {
-    files: ["apps/web/features/teacher-*/**/*.{ts,tsx}"],
+    files: ["apps/web/{features/teacher-*,app/teacher}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",

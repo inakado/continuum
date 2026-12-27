@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   AccessGrant,
   CreateLessonInput,
@@ -24,6 +24,7 @@ import { lockSectionOrder } from './library-order.service';
 
 @Injectable()
 export class LibraryWriteService {
+  private readonly logger = new Logger(LibraryWriteService.name);
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ObjectStorageService) private readonly storage: ObjectStorageService,
@@ -218,11 +219,27 @@ export class LibraryWriteService {
     const filename = safeArtifactFilename(input.filename);
     const objectKey = `${this.artifactPrefix(teacherId, lessonId, input.type)}/${randomUUID()}-${filename}`;
     try {
-      await this.storage.putObject({ key: objectKey, contentType: input.contentType, body: uploadBody });
+      await this.storage.putObject({ key: objectKey, contentType: input.contentType, body: uploadBody, cacheControl: 'private, no-store' });
       return await this.completeArtifactUpload(teacherId, lessonId, { ...input, objectKey });
     } catch (error) {
-      await this.storage.deleteObject(objectKey).catch(() => undefined);
+      await this.cleanupFailedUpload(lessonId, objectKey).catch(() => {
+        this.logger.warn('Не удалось подтвердить очистку файла после ошибки загрузки.');
+      });
       throw error;
+    }
+  }
+
+  private async cleanupFailedUpload(lessonId: string, objectKey: string) {
+    // An acknowledgement can be lost after COMMIT. Wait for the original writer before checking ownership.
+    const asset = await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM lessons WHERE id = ${lessonId}::uuid FOR UPDATE`;
+      return tx.asset.findUnique({ where: { objectKey }, select: { id: true } });
+    });
+    if (asset) return;
+    try {
+      await this.storage.deleteObject(objectKey);
+    } catch {
+      await this.prisma.libraryAssetDeletion.createMany({ data: [{ objectKey }], skipDuplicates: true });
     }
   }
 

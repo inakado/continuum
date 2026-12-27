@@ -1,4 +1,6 @@
-import { Controller, Get, Header, Inject, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Inject, Param, Req, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
+import { sendLessonPdf } from './lesson-pdf';
 import { ResourceIdParamsSchema, type ResourceIdParams } from '@continuum/shared';
 import { Role } from '@prisma/client';
 import type { AuthRequest } from '../auth/auth.request';
@@ -26,7 +28,18 @@ export class StudentLibraryController {
     return this.reads.getStudentLesson(request.user.id, params.id);
   }
 
+  @Get('artifacts/:id/content')
+  async getPdfContent(
+    @Req() request: AuthRequest,
+    @Res() response: Response,
+    @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams,
+  ) {
+    const file = await this.reads.getStudentPdf(request.user.id, params.id);
+    return sendLessonPdf(request, response, file);
+  }
+
   @Get('artifacts/:id/view')
+  @Header('Cache-Control', 'private, no-store')
   getArtifactView(
     @Req() request: AuthRequest,
     @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams,

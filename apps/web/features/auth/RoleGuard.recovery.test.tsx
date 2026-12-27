@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithQueryClient } from '@/test/render-with-query-client';
 import { useState } from 'react';
 import { expect, it, vi } from 'vitest';
 import RoleGuard from './RoleGuard';
@@ -10,7 +11,7 @@ function Input() { const [value, setValue] = useState(''); return <input aria-la
 
 it('keeps the mounted work and input after expiry, but remounts it for another student', () => {
   session.data = { user: { id: 'first', role: 'student' } };
-  const view = render(<RoleGuard requiredRole="student"><Input /></RoleGuard>);
+  const view = renderWithQueryClient(<RoleGuard requiredRole="student"><Input /></RoleGuard>);
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '7' } });
   session.data = null;
   view.rerender(<RoleGuard requiredRole="student"><Input /></RoleGuard>);

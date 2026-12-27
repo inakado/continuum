@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api/client';
 
 const state = vi.hoisted(() => ({ remove: vi.fn(), reset: vi.fn(), archive: vi.fn() }));
 vi.mock('./teacher-students.api', () => ({ teacherStudentsApi: { removeMany: state.remove, restoreMany: vi.fn() } }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/components/ContinuumHeader', () => ({ default: () => null }));
 vi.mock('./use-teacher-students', () => {
   const mutation = () => ({ mutate: vi.fn(), isPending: false, error: null });

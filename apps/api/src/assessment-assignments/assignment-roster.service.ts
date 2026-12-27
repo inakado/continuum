@@ -6,7 +6,12 @@ import { inputHash } from './assignment-data';
 @Injectable()
 export class AssignmentRosterService {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
-  async classes(_teacherId: string, versionId?: string, tx: Prisma.TransactionClient = this.db, classIds?: string[]) {
+  classes(_teacherId: string, versionId?: string, tx?: Prisma.TransactionClient, classIds?: string[]) {
+    // Relations may be loaded in separate statements. Keep the account and its profile in one snapshot.
+    const read = (client: Prisma.TransactionClient) => this.readClasses(client, versionId, classIds);
+    return tx ? read(tx) : this.db.$transaction(read, { isolationLevel: 'RepeatableRead' });
+  }
+  private async readClasses(tx: Prisma.TransactionClient, versionId?: string, classIds?: string[]) {
     const [classes, assigned, recipients] = await Promise.all([
       tx.schoolClass.findMany({ where: { isArchived: false, ...(classIds ? { id: { in: classIds } } : {}) }, orderBy: [{ academicYear: 'desc' }, { title: 'asc' }], select: {
         id: true, title: true, grade: true, academicYear: true,

@@ -1,23 +1,82 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from '@tanstack/react-query';
 import { authQueryKeys } from '@/lib/query/keys';
 import { clearAnswerDrafts } from '@/lib/assessment/answer-draft';
 import Input from "@/components/ui/Input";
 import IridescenceBackdrop from "./IridescenceBackdrop";
+import { useAuthLogout } from "./useAuthLogout";
+import { useWriteVisit } from "./useWriteVisit";
 import { useTheme } from "@/components/useTheme";
 import { authApi } from "@/lib/auth/client";
+import { observeSessionChanges } from "@/lib/auth/session-change";
 import { ApiError } from "@/lib/api/client";
 import { Eye, EyeOff } from "lucide-react";
 import styles from "./unified-login.module.css";
 
-export default function UnifiedLoginScreen() {
+const unconfirmed = "Не удалось подтвердить выход. Аккаунт может быть ещё открыт.";
+
+function useLoginRecovery(loading: boolean) {
+  const router = useRouter();
+  const logout = useAuthLogout();
+  const visit = useWriteVisit("logout-confirmation");
+  const [notice, setNotice] = useState<{ message: string; accountId?: string } | null>(null);
+  const [checkingLogout, setCheckingLogout] = useState(false);
+  const sessionRevision = useRef(0);
+  const loginInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("logout") === "unconfirmed") {
+      setNotice({ message: unconfirmed });
+      return observeSessionChanges(() => {
+        sessionRevision.current += 1;
+        setNotice(current => current && { message: "Сеанс изменился в другой вкладке. Проверьте аккаунт ещё раз." });
+      });
+    }
+    // Avoid unexpected auto-focus on touch devices.
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    loginInputRef.current?.focus();
+  }, []);
+
+  const retryLogout = async () => {
+    if (!notice || checkingLogout || loading) return;
+    const signal = visit();
+    if (!signal) return setNotice({ message: unconfirmed });
+    const revision = sessionRevision.current;
+    setCheckingLogout(true);
+    try {
+      // Cookies are shared between tabs. Recheck the account on confirmation.
+      const session = await authApi.getSession();
+      if (revision !== sessionRevision.current) return;
+      if (signal.aborted) return setNotice({ message: unconfirmed });
+      if (!session) {
+        setNotice(null);
+        router.replace("/login");
+      } else if (!notice.accountId) {
+        setNotice({
+          accountId: session.user.id,
+          message: `Выйти из аккаунта «${session.user.login}» во всех вкладках?`,
+        });
+      } else if (session.user.id !== notice.accountId) {
+        setNotice({ message: "В браузере уже открыт другой аккаунт. Выход отменён." });
+      } else {
+        setNotice(await logout(notice.accountId) ? null : { message: unconfirmed });
+      }
+    } catch {
+      setNotice({ message: "Выход не подтверждён. Проверьте сеть и повторите выход." });
+    } finally {
+      setCheckingLogout(false);
+    }
+  };
+
+  return { loginInputRef, notice, checkingLogout, retryLogout };
+}
+
+function useLoginForm() {
   const router = useRouter();
   const cache = useQueryClient();
-  const { theme } = useTheme();
-  const loginInputRef = useRef<HTMLInputElement | null>(null);
   const [state, dispatch] = useReducer(
     (
       current: {
@@ -58,14 +117,12 @@ export default function UnifiedLoginScreen() {
     },
   );
 
-  useEffect(() => {
-    // Avoid unexpected auto-focus on touch devices.
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    loginInputRef.current?.focus();
-  }, []);
+  const recovery = useLoginRecovery(state.loading);
+  const { checkingLogout } = recovery;
 
   const handleSubmit = async (event?: React.FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
+    if (checkingLogout || state.loading) return;
     dispatch({ type: "error", value: null });
     dispatch({ type: "loading", value: true });
     try {
@@ -95,6 +152,12 @@ export default function UnifiedLoginScreen() {
     }
   };
 
+  return { ...recovery, state, dispatch, handleSubmit };
+}
+
+export default function UnifiedLoginScreen() {
+  const { theme } = useTheme();
+  const { loginInputRef, notice, checkingLogout, retryLogout, state, dispatch, handleSubmit } = useLoginForm();
   return (
     <div
       className={`${styles.page} ${theme === "dark" ? styles.pageDark : styles.pageLight} glass-scope`}
@@ -103,6 +166,19 @@ export default function UnifiedLoginScreen() {
       <div className={styles.scrim} aria-hidden="true" />
       <div className={styles.center}>
         <div className={styles.brand}>Континуум</div>
+        {notice && (
+          <div className={styles.logoutNotice}>
+            <div role="alert">{notice.message}</div>
+            <button
+              type="button"
+              className={styles.submitButton}
+              disabled={checkingLogout || state.loading}
+              onClick={retryLogout}
+            >
+              {checkingLogout ? "Проверяем…" : notice.accountId ? "Выйти из этого аккаунта" : "Повторить выход"}
+            </button>
+          </div>
+        )}
         <form className={styles.form} onSubmit={handleSubmit}>
           <Input
             ref={loginInputRef}
@@ -144,7 +220,7 @@ export default function UnifiedLoginScreen() {
           <button
             type="submit"
             className={styles.submitButton}
-            disabled={state.loading || !state.login || !state.password}
+            disabled={state.loading || checkingLogout || !state.login || !state.password}
           >
             {state.loading ? "Вход…" : "Войти"}
           </button>

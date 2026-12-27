@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -16,11 +17,11 @@ async function session(login: string) {
   const response = await createBetterAuth(db).api.signInUsername({
     body: { username: login, password }, headers: new Headers({ origin }), asResponse: true,
   });
-  return response.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 function api(cookie: string, path: string, method = 'GET', body?: object) {
   return fetch('http://localhost:3000' + path, {
-    method, headers: { cookie, origin, 'content-type': 'application/json' }, body: body && JSON.stringify(body),
+    method, headers: { ...sessionHeaders(cookie, method), origin, 'content-type': 'application/json' }, body: body && JSON.stringify(body),
   });
 }
 beforeAll(async () => {

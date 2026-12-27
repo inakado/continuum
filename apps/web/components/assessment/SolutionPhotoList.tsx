@@ -47,20 +47,22 @@ export default function SolutionPhotoList({ photos, actions, attachments = false
   if (!photos.length) return null;
   return <Lightbox.Root itemIds={photos.map(photo => photo.id)} awaitImageDecode={false} morphTo="origin" onOpenChangeComplete={restoreFocus}>
     <ol className={attachments ? styles.attachments : styles.photos} data-editable={actions ? true : undefined} aria-label="Фотографии решения">
-      {previews.map((item, index) => <li key={item.id}>
-        <Lightbox.Trigger itemId={item.id} className={attachments ? styles.attachment : styles.thumbnail}
-          onClickCapture={event => remember(event.currentTarget)}
-          aria-label={attachments ? `Открыть фото вашего решения, ${index + 1} из ${photos.length}` : `Открыть фото ${index + 1}`}>
-          {({ imageRef, morphRef }) => <>
-            <Image ref={node => { imageRef(node); morphRef(node); }} src={solutionPhotoUrl(item.url)}
-              crossOrigin="use-credentials" unoptimized width={240} height={180}
-              alt={attachments ? '' : `Фото решения ${index + 1}`} onLoad={event => measure(item.url, event.currentTarget)} />
-            {attachments && index === previewLimit - 1 && photos.length > previewLimit &&
-              <span className={styles.more} aria-hidden="true">+{photos.length - previewLimit}</span>}
-          </>}
-        </Lightbox.Trigger>
-        {!attachments && actions && <div className={styles.photoActions}>{actions(item.id, index)}</div>}
-      </li>)}
+      {previews.map((item, index) => {
+        const badge = attachments && index === previewLimit - 1 && photos.length > previewLimit ? `+${photos.length - previewLimit}` : '';
+        return <li key={item.id}>
+          <Lightbox.Trigger itemId={item.id} className={attachments ? styles.attachment : styles.thumbnail}
+            onClickCapture={event => remember(event.currentTarget)}
+            aria-label={attachments ? `Открыть фото вашего решения, ${index + 1} из ${photos.length}${badge ? `, ${badge} фото` : ''}` : `Открыть фото ${index + 1}`}>
+            {({ imageRef, morphRef }) => <>
+              <Image ref={node => { imageRef(node); morphRef(node); }} src={solutionPhotoUrl(item.url)}
+                crossOrigin="use-credentials" unoptimized width={240} height={180}
+                alt={attachments ? '' : `Фото решения ${index + 1}`} onLoad={event => measure(item.url, event.currentTarget)} />
+              {badge && <span className={styles.more} aria-hidden="true">{badge}</span>}
+            </>}
+          </Lightbox.Trigger>
+          {!attachments && actions && <div className={styles.photoActions}>{actions(item.id, index)}</div>}
+        </li>;
+      })}
     </ol>
     <SolutionPhotoViewer photos={photos} sizes={sizes} measure={measure} parentDialog={parentDialog} />
   </Lightbox.Root>;

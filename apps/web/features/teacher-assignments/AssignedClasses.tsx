@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { SessionDialogPortal } from '@/components/ui/SessionDialogPortal';
 import { X } from 'lucide-react';
 import type { AssignmentReport } from '@continuum/shared';
 import RevokeAssignmentDialog from './RevokeAssignmentDialog';
@@ -21,7 +22,7 @@ export default function AssignedClasses({ data, onRemoved }: { data: AssignmentR
     <span>Назначено:</span>
     <Dialog.Root modal={false} open={panel.open} onOpenChange={panel.setOpen}>
       <Dialog.Trigger ref={panel.trigger} className={styles.trigger} aria-label={`Управлять назначением: ${summary}`} title="Кому назначена работа"><span>{summary}</span></Dialog.Trigger>
-      <Dialog.Portal><Dialog.Content style={panel.position} className={styles.panel} aria-describedby={undefined} onCloseAutoFocus={(event) => {
+      <SessionDialogPortal><Dialog.Content style={panel.position} className={styles.panel} aria-describedby={undefined} onCloseAutoFocus={(event) => {
         if (confirmationOpening.current) { event.preventDefault(); confirmationOpening.current = false; }
       }}>
         <div className={styles.heading}><Dialog.Title>Кому назначена работа</Dialog.Title><Dialog.Close className={styles.close} aria-label="Закрыть назначения"><X size={18} aria-hidden="true" /></Dialog.Close></div>
@@ -29,7 +30,7 @@ export default function AssignedClasses({ data, onRemoved }: { data: AssignmentR
           <div className={styles.identity}><strong>{item.title}</strong><small>{item.academicYear}–{item.academicYear + 1} · {pupilCount(recipientCounts.get(item.id) ?? 0)}</small>{!item.classId && <small>Класс удалён</small>}</div>
           <button type="button" className={styles.remove} aria-label={`Удалить назначение у класса ${item.title} за ${item.academicYear}–${item.academicYear + 1}`} onClick={() => { confirmationOpening.current = true; panel.setOpen(false); setRemoving(item.id); }}>Удалить назначение…</button>
         </li>)}</ul>
-      </Dialog.Content></Dialog.Portal>
+      </Dialog.Content></SessionDialogPortal>
     </Dialog.Root>
     {removing && <RevokeAssignmentDialog id={removing} close={() => setRemoving(null)} onRemoved={() => onRemoved(data.classes.length === 1)} returnFocus={() => panel.trigger.current?.focus()} />}
   </div>;

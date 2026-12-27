@@ -13,7 +13,8 @@ it('shows the actual mobile scale and increases from it without overwriting the 
   const { container } = render(<InteractiveLessonNavigation manifest={manifest} active="intro" scale={80} onNavigate={vi.fn()} onScale={onScale} disabled={false} />);
   const decrease = container.querySelector<HTMLButtonElement>('[aria-label="Уменьшить масштаб текста"]')!;
   const increase = container.querySelector<HTMLButtonElement>('[aria-label="Увеличить масштаб текста"]')!;
-  const reset = container.querySelector<HTMLButtonElement>('[aria-label="Сбросить масштаб текста"]')!;
+  const reset = container.querySelector<HTMLButtonElement>('[aria-label*="Сбросить масштаб текста"]')!;
+  expect(reset).toHaveAccessibleName('90% — Сбросить масштаб текста');
   expect(reset).toHaveTextContent('90%');
   expect(decrease).toBeDisabled();
   expect(onScale).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 "use client";
 
 import * as Dialog from '@radix-ui/react-dialog';
+import { SessionDialogPortal } from '@/components/ui/SessionDialogPortal';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import styles from './bank-filters.module.css';
@@ -25,11 +26,11 @@ export default function BankFilterPanel({ title, label, wide = false, children }
   }, [open, wide]);
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger ref={trigger} className={styles.trigger}>{label}</Dialog.Trigger>
-    <Dialog.Portal><Dialog.Overlay className={styles.overlay} />
+    <SessionDialogPortal><Dialog.Overlay className={styles.overlay} />
       <Dialog.Content style={position} className={styles.panel} aria-describedby={undefined}>
         <div className={styles.panelHeading}><Dialog.Title>{title}</Dialog.Title><Dialog.Close className={styles.iconButton} aria-label="Закрыть фильтр"><X size={18} /></Dialog.Close></div>
         {children(() => setOpen(false))}
       </Dialog.Content>
-    </Dialog.Portal>
+    </SessionDialogPortal>
   </Dialog.Root>;
 }

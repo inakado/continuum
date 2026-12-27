@@ -33,6 +33,15 @@ afterAll(async () => {
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.$disconnect();
 }, 30000);
+it('cleans a statistics fixture atomically even when cleanup transactions overlap', async () => {
+  const otherFixture = await statisticsFixture(db, users[0]);
+  const cleanup = () => clearStatisticsFixture(db, otherFixture.workId);
+  const results = await Promise.allSettled([cleanup(), cleanup()]);
+  for (const result of results) if (result.status === 'rejected') throw result.reason;
+  expect(await db.assessmentWork.count({ where: { id: otherFixture.workId } })).toBe(0);
+  expect(await db.assessmentRecipient.count({ where: { versionId: fixture.versionId } })).toBe(20);
+});
+
 it('returns exact point distributions, per-class populations and independent part averages', async () => {
   const result = await api(); expect(result.status).toBe(200); expect(result.cache).toBe('no-store');
   const report = AssessmentStatisticsSchema.parse(result.data);

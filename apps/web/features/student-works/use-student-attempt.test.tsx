@@ -3,6 +3,8 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import type { StudentWorkDetail } from '@continuum/shared';
+import { SessionHidden } from '@/components/ui/SessionPortal';
+import { authQueryKeys, studentWorkQueryKeys } from '@/lib/query/keys';
 import { useStudentAttempt } from './use-student-attempt';
 import { studentWorksApi } from './student-works.api';
 
@@ -17,6 +19,71 @@ function attempt() {
   return renderHook(() => useStudentAttempt(initial), { wrapper });
 }
 
+it.each(['leave', 'change user'])('does not save another task or overwrite a newer cache after %s', async (reason) => {
+  const client = new QueryClient();
+  client.setQueryData(authQueryKeys.session(), { user: { id: 'first', role: 'student' } });
+  const second = '00000000-0000-4000-8000-000000000002';
+  const work = { ...initial, taskCount: 2, items: [...initial.items, { ...initial.items[0], id: second }] };
+  const pending = Promise.withResolvers<StudentWorkDetail>();
+  vi.mocked(studentWorksApi.save).mockReturnValueOnce(pending.promise).mockResolvedValue({ ...work, revision: 3 });
+  const { result, unmount } = renderHook(() => useStudentAttempt(work), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  act(() => result.current.change(id, { type: 'short_number', value: '1' }));
+  const saving = result.current.flush();
+  await waitFor(() => expect(studentWorksApi.save).toHaveBeenCalledOnce());
+  act(() => result.current.change(second, { type: 'short_number', value: '2' }));
+  if (reason === 'leave') unmount();
+  else client.setQueryData(authQueryKeys.session(), { user: { id: 'second', role: 'student' } });
+  client.setQueryData(studentWorkQueryKeys.detail(id), { ...work, revision: 9 });
+  await act(async () => { pending.resolve({ ...work, revision: 2 }); await saving; });
+  expect(studentWorksApi.save).toHaveBeenCalledOnce();
+  expect(client.getQueryData(studentWorkQueryKeys.detail(id))).toMatchObject({ revision: 9 });
+});
+it('does not publish a late finish into a reopened work', async () => {
+  const client = new QueryClient();
+  const pending = Promise.withResolvers<StudentWorkDetail>();
+  vi.mocked(studentWorksApi.finish).mockReturnValue(pending.promise);
+  const { result, unmount } = renderHook(() => useStudentAttempt(initial), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  const finishing = result.current.finish();
+  await waitFor(() => expect(studentWorksApi.finish).toHaveBeenCalledOnce());
+  unmount();
+  client.setQueryData(studentWorkQueryKeys.detail(id), { ...initial, revision: 9 });
+  pending.resolve({ ...initial, revision: 2, status: 'completed' });
+  await finishing;
+  expect(client.getQueryData(studentWorkQueryKeys.detail(id))).toMatchObject({ revision: 9 });
+});
+it('protects an answer cleared while a previous save is interrupted by a session check', async () => {
+  const client = new QueryClient();
+  client.setQueryData(authQueryKeys.session(), { user: { id: 'first', role: 'student' } });
+  const accepted = { ...initial, revision: 2, answeredCount: 1 };
+  const deferred = Promise.withResolvers<StudentWorkDetail>();
+  const save = vi.mocked(studentWorksApi.save).mockReturnValueOnce(deferred.promise)
+    .mockResolvedValueOnce(accepted).mockResolvedValueOnce({ ...initial, revision: 3 });
+  let hidden = false;
+  const { result, rerender, unmount } = renderHook(() => useStudentAttempt(initial), {
+    wrapper: ({ children }) => <QueryClientProvider client={client}><SessionHidden value={hidden}>{children}</SessionHidden></QueryClientProvider>,
+  });
+  act(() => result.current.change(id, { type: 'short_number', value: '42' }));
+  let run!: Promise<boolean>;
+  act(() => { run = result.current.flush(); });
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  act(() => result.current.change(id, null));
+  hidden = true;
+  rerender();
+  await act(async () => { deferred.resolve(accepted); expect(await run).toBe(false); });
+  expect(result.current.dirty).toBe(true);
+  hidden = false;
+  rerender();
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+  expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
+  expect(save.mock.calls[2][3]).toMatchObject({ answer: null, expectedRevision: 2 });
+  expect(result.current.state.revision).toBe(3);
+  expect(result.current.dirty).toBe(false);
+  unmount();
+});
 it('flushes before debounce, shares the in-flight request and includes newer input before leaving', async () => {
   let acknowledge!: (value: typeof initial) => void;
   vi.mocked(studentWorksApi.save).mockImplementationOnce(() => new Promise((resolve) => { acknowledge = resolve; }))
@@ -29,7 +96,7 @@ it('flushes before debounce, shares the in-flight request and includes newer inp
   act(() => result.current.change(id, { type: 'short_number', value: '2' }));
   await act(async () => { acknowledge({ ...initial, revision: 2, answeredCount: 1 }); expect(await first).toBe(true); expect(await second).toBe(true); });
   expect(studentWorksApi.save).toHaveBeenCalledTimes(2);
-  expect(vi.mocked(studentWorksApi.save).mock.calls[1][2]).toMatchObject({ expectedRevision: 2, answer: { value: '2' } });
+  expect(vi.mocked(studentWorksApi.save).mock.calls[1][3]).toMatchObject({ expectedRevision: 2, answer: { value: '2' } });
   expect(result.current.dirty).toBe(false);
 });
 
@@ -68,9 +135,9 @@ it('retries the same unanswered save before newer edits and finishes only after 
   await waitFor(() => expect(result.current.dirty).toBe(false), { timeout: 2500 });
   const calls = vi.mocked(studentWorksApi.save).mock.calls;
   expect(calls[1]).toEqual(calls[0]);
-  expect(calls[2][2]).toMatchObject({ expectedRevision: 2, answer: { value: '2' } });
+  expect(calls[2][3]).toMatchObject({ expectedRevision: 2, answer: { value: '2' } });
   await act(async () => { await result.current.finish(); });
-  expect(studentWorksApi.finish).toHaveBeenCalledWith(id, 3);
+  expect(studentWorksApi.finish).toHaveBeenCalledWith(null, id, 3);
   expect(result.current.state.result).toEqual({ correctCount: 1, incorrectCount: 0 });
 });
 it('refreshes completed grades without replacing saved answers or attempt revision', async () => {

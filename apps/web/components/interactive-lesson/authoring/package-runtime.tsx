@@ -36,8 +36,11 @@ function observeSection(definition: LessonDefinition) {
   const update = () => {
     frame = 0;
     let current = definition.sections[0].id;
+    // The final heading may never reach the top when its section is shorter than the viewport.
+    const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+    const limit = atEnd ? window.innerHeight : 25;
     for (const section of definition.sections) {
-      if ((document.getElementById(section.id)?.getBoundingClientRect().top ?? Infinity) <= 25) current = section.id;
+      if ((document.getElementById(section.id)?.getBoundingClientRect().top ?? Infinity) <= limit) current = section.id;
     }
     if (current !== previous) { previous = current; send({ type: 'section', sectionId: current }); }
   };

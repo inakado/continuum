@@ -1,11 +1,13 @@
 "use client";
 
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { MessageCircleWarning, ScanLine } from 'lucide-react';
 import Dialog from '@/components/ui/Dialog';
 import Select from '@/components/ui/Select';
 import workStyles from '@/features/student-works/student-works.module.css';
 import type { FeedbackInput } from '@continuum/shared';
+import { ApiError } from '@/lib/api/client';
 import { feedbackApi } from '@/lib/feedback/api';
 import { FeedbackActionContext } from './FeedbackAction';
 import { feedbackCategories as categories } from '@continuum/shared';
@@ -14,10 +16,26 @@ import { capturePage, crop, type Region } from './capture';
 import styles from './student-feedback.module.css';
 
 type Step = 'idle' | 'loading' | 'select' | 'edit' | 'sent';
+
+function FeedbackActions({ pending, retrying, comment, error, close }: {
+  pending: boolean; retrying: boolean; comment: string; error: string; close: () => void;
+}) {
+  const submitLabel = pending ? 'Отправляем…' : retrying ? 'Повторить отправку' : 'Отправить';
+  return <>
+    {error && <p role="alert" className={workStyles.error}>{error}</p>}
+    <div className={styles.actions}>
+      <button className={workStyles.secondary} type="button" disabled={pending} onClick={close}>{retrying ? 'Закрыть' : 'Отмена'}</button>
+      <button className={workStyles.primary} disabled={pending || (!retrying && !comment.trim())}>{submitLabel}</button>
+    </div>
+  </>;
+}
+
 export default function StudentFeedback({ children }: { children: ReactNode }) {
-  const requestId = useRef('');
+  const sendFeedback = useWriteAction(feedbackApi.send);
+  const [unconfirmed, setUnconfirmed] = useState<FeedbackInput | null>(null);
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
+  const locked = pending || unconfirmed !== null;
   const page = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const tooltipId = useId();
@@ -41,7 +59,7 @@ export default function StudentFeedback({ children }: { children: ReactNode }) {
   const recapturing = useRef(false);
   function close() {
     if (sending.current) return;
-    requestId.current = '';
+    setUnconfirmed(null);
     generation.current++;
     setCanvas(null); setImage(null); setComment(''); setError(''); setCategory('Другое'); setStep('idle');
   }
@@ -50,7 +68,7 @@ export default function StudentFeedback({ children }: { children: ReactNode }) {
     generation.current++; setCanvas(null); setStep('edit');
   }
   async function startCapture() {
-    if (!page.current) return;
+    if (!page.current || locked) return;
     setShowTip(false);
     recapturing.current = step === 'edit';
     const token = ++generation.current;
@@ -73,23 +91,30 @@ export default function StudentFeedback({ children }: { children: ReactNode }) {
   }
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (!comment.trim() || sending.current) return;
+    if (sending.current || (!unconfirmed && !comment.trim())) return;
+    const input = unconfirmed ?? { id: crypto.randomUUID(), context, comment: comment.trim(), category, image };
     sending.current = true;
     setPending(true);
-    requestId.current ||= crypto.randomUUID();
-    const input = { id: requestId.current, context, comment: comment.trim(), category, image };
+    setError('');
     try {
-      await feedbackApi.send(input);
+      await sendFeedback(input);
+      setUnconfirmed(null);
       setStep('sent');
-      setError('');
-    } catch {
-      setError('Не удалось отправить обращение. Ваш комментарий сохранён в форме. Попробуйте ещё раз.');
+    } catch (cause) {
+      // Отказ при повторе не исключает, что первая отправка уже дошла.
+      if (!unconfirmed && cause instanceof ApiError && [400, 413, 422].includes(cause.status)) {
+        setError(cause.status === 413 ? 'Снимок слишком большой. Выберите фрагмент поменьше.' : 'Обращение не принято. Проверьте комментарий и снимок.');
+      } else {
+        setUnconfirmed(input);
+        setError('Отправка не подтверждена. Повтор без изменений не создаст копию.');
+      }
     } finally {
       sending.current = false;
       setPending(false);
     }
   }
   const picking = step === 'select';
+  const fields = unconfirmed ?? { category, comment };
   const launch = <span className={styles.trigger}
     onPointerEnter={event => { if (event.pointerType === 'mouse') setShowTip(true); }}
     onPointerLeave={() => setShowTip(false)}>
@@ -117,24 +142,20 @@ export default function StudentFeedback({ children }: { children: ReactNode }) {
       {step === 'edit' && <form onSubmit={send} className={styles.form}>
         <div className={styles.attachment}>
           {image && <div className={styles.preview}><img src={image} alt="Фрагмент, который увидит преподаватель" /></div>}
-          <button type="button" className={workStyles.textButton} disabled={pending} onClick={startCapture}>
+          <button type="button" className={workStyles.textButton} disabled={locked} onClick={startCapture}>
             <ScanLine size={16} aria-hidden />{image ? 'Выбрать другую область' : 'Приложить фрагмент'}
           </button>
         </div>
         <label>Категория
-          <Select disabled={pending} value={category} onChange={event => setCategory(categories[event.target.selectedIndex])}>
+          <Select disabled={locked} value={fields.category} onChange={event => setCategory(categories[event.target.selectedIndex])}>
             {categories.map(value => <option key={value}>{value}</option>)}
           </Select>
         </label>
         <label>Комментарий
-          <textarea disabled={pending} className={styles.comment} required maxLength={2500} rows={3} value={comment}
+          <textarea disabled={pending} readOnly={Boolean(unconfirmed)} className={styles.comment} required={!unconfirmed} maxLength={2500} rows={3} value={fields.comment}
             placeholder="Что здесь стоит исправить?" onChange={event => setComment(event.target.value)} />
         </label>
-        {error && <p role="alert" className={workStyles.error}>{error}</p>}
-        <div className={styles.actions}>
-          <button className={workStyles.secondary} type="button" disabled={pending} onClick={close}>Отмена</button>
-          <button className={workStyles.primary} disabled={pending || !comment.trim()}>{pending ? 'Отправляем…' : 'Отправить'}</button>
-        </div>
+        <FeedbackActions pending={pending} retrying={Boolean(unconfirmed)} comment={fields.comment} error={error} close={close} />
       </form>}
       {step === 'sent' && <div className={styles.receipt}>
         <button className={workStyles.primary} onClick={close}>Вернуться</button>

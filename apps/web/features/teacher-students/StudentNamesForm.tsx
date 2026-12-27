@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { SessionDialogPortal } from '@/components/ui/SessionDialogPortal';
 import type { TeacherStudent } from '@continuum/shared';
 import { apiErrorMessage } from '@/lib/api/error-message';
 import { useUpdateStudentNames } from './use-teacher-students';
@@ -15,7 +16,7 @@ export default function StudentNamesForm({ student, onClose, returnFocus }: { st
   const firstField = useRef<HTMLInputElement>(null);
   const save = useUpdateStudentNames();
   const close = () => { if (!save.isPending) onClose(); };
-  return <Dialog.Root open onOpenChange={(open) => { if (!open) close(); }}><Dialog.Portal>
+  return <Dialog.Root open onOpenChange={(open) => { if (!open) close(); }}><SessionDialogPortal>
     <Dialog.Overlay className={styles.overlay} />
     <Dialog.Content className={styles.dialog} onOpenAutoFocus={(event) => { event.preventDefault(); firstField.current?.focus(); }} onCloseAutoFocus={(event) => { if (returnFocus) { event.preventDefault(); returnFocus(); } }}>
       <Dialog.Title>Изменить данные ученика</Dialog.Title>
@@ -35,5 +36,5 @@ export default function StudentNamesForm({ student, onClose, returnFocus }: { st
         <div className={styles.actions}><button type="button" disabled={save.isPending} onClick={close}>Отмена</button><button type="submit" className={styles.primary} disabled={save.isPending || !firstName.trim() || !lastName.trim()}>{save.isPending ? 'Сохраняем…' : 'Сохранить'}</button></div>
       </form>
     </Dialog.Content>
-  </Dialog.Portal></Dialog.Root>;
+  </SessionDialogPortal></Dialog.Root>;
 }

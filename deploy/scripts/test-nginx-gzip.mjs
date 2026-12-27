@@ -26,7 +26,12 @@ test('production Nginx template compresses only allowed JSON reads without chang
     const json = JSON.stringify({ tasks: Array.from({ length: 25 }, (_, n) => ({ n, title: 'Тестовая задача — только синтетические данные' })) });
     writeFileSync(join(temporary, 'upstream.conf'), `server {
       listen 3000;
+      listen 3001;
       default_type application/json;
+      add_header X-Upstream-Host $http_host always;
+      add_header X-Upstream-Client $http_x_real_ip always;
+      add_header X-Upstream-Scheme $http_x_forwarded_proto always;
+      add_header X-Upstream-Chain $http_x_forwarded_for always;
       add_header Cache-Control no-store always;
       add_header X-Upstream-URI $request_uri always;
       location / { return 200 '${json}'; }
@@ -54,6 +59,17 @@ test('production Nginx template compresses only allowed JSON reads without chang
     for (let attempt = 0; ; attempt++) {
       try { await request('/api/health'); break; }
       catch (error) { if (error.code !== 'ECONNREFUSED' || attempt === 19) throw error; await delay(50); }
+    }
+    for (const path of ['/api/health', '/login']) {
+      await t.test(`forwards original host, scheme and client address for ${path}`, async () => {
+        const { headers } = await request(path);
+        assert.deepEqual({
+          host: headers['x-upstream-host'],
+          scheme: headers['x-upstream-scheme'],
+          hasClient: Boolean(headers['x-upstream-client']),
+        }, { host: '127.0.0.1', scheme: 'https', hasClient: true });
+        assert.equal(headers['x-upstream-chain'], headers['x-upstream-client']);
+      });
     }
     for (const path of ['/api/teacher/assessment-bank?search=gas', '/api/teacher/assessment-works', '/api/teacher/assessment-assignments/one', '/api/teacher/assessment-statistics/one', '/api/student/assessment-works/one', '/api/teacher/library/artifacts/one/interactive', '/api/student/library/artifacts/one/interactive']) {
       await t.test(`gzip GET ${path}`, async () => {

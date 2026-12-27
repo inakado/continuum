@@ -59,7 +59,7 @@ export default function InteractiveLessonNavigation({ manifest, active, scale, o
       </nav>
       <div className={styles.scale} role="group" aria-label="Масштаб чтения">
         <button type="button" disabled={effectiveScale <= minimum} onClick={() => onScale(effectiveScale - 10)} aria-label="Уменьшить масштаб текста"><Minus size={16} aria-hidden="true" /></button>
-        <button type="button" onClick={() => onScale(100)} aria-label="Сбросить масштаб текста" className={styles.scaleReset}><span aria-live="polite">{effectiveScale}%</span></button>
+        <button type="button" onClick={() => onScale(100)} aria-label={`${effectiveScale}% — Сбросить масштаб текста`} className={styles.scaleReset}><span aria-live="polite">{effectiveScale}%</span></button>
         <button type="button" disabled={effectiveScale >= 120} onClick={() => onScale(effectiveScale + 10)} aria-label="Увеличить масштаб текста"><Plus size={16} aria-hidden="true" /></button>
       </div>
     </div>

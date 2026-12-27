@@ -28,6 +28,7 @@ export default function ReviewerKeyForm({ targets, busy, submit, cancel }: { tar
     </fieldset>
     <ReviewerStudents targets={targets} selected={studentIds} toggle={toggleStudent} busy={busy} />
     <label className={styles.field}>Ваш пароль<input ref={password} name="currentPassword" type="password" autoComplete="current-password" required maxLength={128} disabled={busy} /></label>
+    {busy && <p role="status" className={styles.muted}>При отмене вы можете не увидеть уже созданный ключ.</p>}
     <div className={styles.actions}><button className={styles.primary} disabled={busy || classIds.length + studentIds.length === 0} type="submit">{busy ? 'Создаём…' : 'Создать ключ'}</button><button className={styles.secondary} type="button" onClick={cancel}>Отмена</button></div>
   </form>;
 }

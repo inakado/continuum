@@ -35,7 +35,7 @@ async function menu(action: string) {
 it('filters archives without a new navigation tab and restores through the same row menu', async () => {
   let current = work;
   vi.mocked(teacherWorksApi.list).mockImplementation(async () => [current]);
-  vi.mocked(teacherWorksApi.archive).mockImplementation(async ({ input }) => { current = { ...current, isArchived: input.isArchived, lifecycleRevision: (current.lifecycleRevision ?? 1) + 1 }; return { id: work.id }; });
+  vi.mocked(teacherWorksApi.archive).mockImplementation(async (_owner, { input }) => { current = { ...current, isArchived: input.isArchived, lifecycleRevision: (current.lifecycleRevision ?? 1) + 1 }; return { id: work.id }; });
   setup(); const user = await menu('В архив');
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Действия с работой: МКТ' })).not.toBeInTheDocument());
   expect(screen.getByRole('searchbox', { name: 'Поиск работ' })).toHaveFocus();
@@ -45,8 +45,8 @@ it('filters archives without a new navigation tab and restores through the same 
   expect(await screen.findByRole('heading', { name: 'Архив пуст' })).toBeVisible();
   await user.selectOptions(screen.getByLabelText('Показывать'), 'active');
   expect(await screen.findByRole('button', { name: 'Действия с работой: МКТ' })).toBeVisible();
-  expect(teacherWorksApi.archive).toHaveBeenNthCalledWith(1, { id: work.id, input: { isArchived: true, expectedLifecycleRevision: 1 } }, expect.anything());
-  expect(teacherWorksApi.archive).toHaveBeenNthCalledWith(2, { id: work.id, input: { isArchived: false, expectedLifecycleRevision: 2 } }, expect.anything());
+  expect(teacherWorksApi.archive).toHaveBeenNthCalledWith(1, null, { id: work.id, input: { isArchived: true, expectedLifecycleRevision: 1 } }, expect.anything());
+  expect(teacherWorksApi.archive).toHaveBeenNthCalledWith(2, null, { id: work.id, input: { isArchived: false, expectedLifecycleRevision: 2 } }, expect.anything());
   expect(teacherWorksApi.remove).not.toHaveBeenCalled();
 });
 it('never offers deletion for an assigned work but keeps archiving and copying', async () => {
@@ -60,11 +60,22 @@ it('repeats the same archive transition after an uncertain network result', asyn
   vi.mocked(teacherWorksApi.archive).mockRejectedValueOnce(new Error('Network')).mockResolvedValueOnce({ id: work.id });
   const client = setup(); const user = await menu('В архив');
   expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось изменить состояние работы');
-  const original = vi.mocked(teacherWorksApi.archive).mock.calls[0][0];
+  const original = vi.mocked(teacherWorksApi.archive).mock.calls[0][1];
   act(() => client.setQueryData(teacherWorkQueryKeys.list(), [{ ...work, lifecycleRevision: 3 }]));
   await user.click(screen.getByRole('button', { name: 'Повторить' }));
   await waitFor(() => expect(teacherWorksApi.archive).toHaveBeenCalledTimes(2));
-  expect(vi.mocked(teacherWorksApi.archive).mock.calls[1][0]).toEqual(original);
+  expect(vi.mocked(teacherWorksApi.archive).mock.calls[1][1]).toEqual(original);
+});
+it('keeps the archive precondition after an unknown result followed by a rate limit', async () => {
+  const archive = vi.mocked(teacherWorksApi.archive).mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new ApiError(429, 'Повтор отклонён')).mockResolvedValueOnce({ id: work.id });
+  const client = setup(); const user = await menu('В архив');
+  await user.click(await screen.findByRole('button', { name: 'Повторить' }));
+  await screen.findByText('Повтор отклонён');
+  act(() => client.setQueryData(teacherWorkQueryKeys.list(), [{ ...work, lifecycleRevision: 3 }]));
+  await user.click(screen.getByRole('button', { name: 'Повторить' }));
+  await waitFor(() => expect(archive).toHaveBeenCalledTimes(3));
+  expect(archive.mock.calls[2][1]).toEqual(archive.mock.calls[0][1]);
 });
 it('focuses cancel, explains deletion and cancels without a write', async () => {
   setup(); const user = await menu('Удалить черновик');
@@ -83,7 +94,7 @@ it('keeps the confirmed revisions through a refresh and preserves the dialog on 
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить черновик' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Работа уже назначена');
   expect(screen.getByRole('dialog')).toBeVisible();
-  expect(teacherWorksApi.remove).toHaveBeenCalledWith({ id: work.id, input: { expectedRevision: 2, expectedLifecycleRevision: 1 } }, expect.anything());
+  expect(teacherWorksApi.remove).toHaveBeenCalledWith(null, { id: work.id, input: { expectedRevision: 2, expectedLifecycleRevision: 1 } }, expect.anything());
 });
 it('blocks dismissal and repeat while deleting, then refreshes the list and focuses search', async () => {
   const pending = Promise.withResolvers<{ id: string }>(); vi.mocked(teacherWorksApi.remove).mockReturnValue(pending.promise);

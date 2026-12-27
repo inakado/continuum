@@ -15,16 +15,12 @@ const examples: {item:PublicAssessmentItem;key:StudentAnswerKey;answer:Assessmen
   {item:{...base,type:'matching',options,rows:[{id:'a',content:'Скорость'},{id:'b',content:'Ускорение'}]},key:{type:'matching',matches:{a:'one',b:'two'}},answer:{type:'matching',matches:{a:'one',b:'one'}},expected:'А — 1, Б — 2'},
 ];
 afterEach(()=>{cleanup();vi.restoreAllMocks();sessionStorage.clear();});
-function show(example:typeof examples[number], status:'completed'|'in_progress'='completed',points=1, answer:AssessmentAnswer|undefined=example.answer){
-  const work:StudentWorkDetail={id,title:'Работа',taskCount:1,versionNumber:1,assignedAt:'2026-10-31T00:00:00Z',startedAt:'2026-10-31T00:01:00Z',completedAt:status==='completed'?'2026-10-31T00:02:00Z':null,revision:3,status,answeredCount:1,result:null,instructions:'',items:[example.item],answers:answer?{[id]:answer}:{},taskResults:{[id]:{points,maxPoints:2}},answerKeys:{[id]:example.key}};
+function show(example:typeof examples[number], status:'completed'|'in_progress'='completed',points:number|null=1, answer:AssessmentAnswer|undefined=example.answer){
+  const work:StudentWorkDetail={id,title:'Работа',taskCount:1,versionNumber:1,assignedAt:'2026-10-31T00:00:00Z',startedAt:'2026-10-31T00:01:00Z',completedAt:status==='completed'?'2026-10-31T00:02:00Z':null,revision:3,status,answeredCount:1,result:null,instructions:'',items:[example.item],answers:answer?{[id]:answer}:{},...(points===null?{}:{taskResults:{[id]:{points,maxPoints:2}}}),answerKeys:{[id]:example.key}};
   return render(<StudentWorkQuestions work={work} answers={work.answers} disabled={false} automaticCompleted={status==='completed'} onChange={vi.fn()}/>);
 }
-it.each(examples)('keeps the saved response and displays the canonical answer for $item.type', example=>{
-  show(example);
-  const feedback=screen.getByRole('group',{name:'Результат задания 1'});
-  expect(feedback).toHaveTextContent('Частично верно');
-  expect(feedback).toHaveTextContent(example.expected);
-  expect(within(feedback).getByLabelText('1 из 2 баллов')).toBeVisible();
+function expectSavedResponse(example:typeof examples[number]){
+  expect(screen.getByRole('group',{name:'Ответ на задание 1'})).toBeDisabled();
   if(example.answer.type==='short_number'||example.answer.type==='short_text'){
     expect(screen.getByRole('textbox')).toHaveValue(example.answer.value);expect(screen.getByRole('textbox')).toBeDisabled();
     expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
@@ -32,10 +28,31 @@ it.each(examples)('keeps the saved response and displays the canonical answer fo
   if(example.answer.type==='single_choice')expect(screen.getByLabelText('Вариант 3: Физика')).toBeChecked();
   if(example.answer.type==='multiple_choice'){
     expect(screen.getByLabelText('Вариант 1: Физика')).toBeChecked();expect(screen.getByLabelText('Вариант 3: Физика')).toBeChecked();
+  }
+  if(example.answer.type==='matching')expect(screen.getAllByRole('combobox').map(input=>(input as HTMLSelectElement).value)).toEqual(['one','one']);
+}
+it.each(examples)('keeps the saved response and displays the canonical answer for $item.type', example=>{
+  show(example);
+  expectSavedResponse(example);
+  const feedback=screen.getByRole('group',{name:'Результат задания 1'});
+  expect(feedback).toHaveTextContent('Частично верно');
+  expect(feedback).toHaveTextContent(example.expected);
+  expect(within(feedback).getByLabelText('1 из 2 баллов')).toBeVisible();
+  if(example.answer.type==='multiple_choice'){
     expect(screen.getAllByRole('img',{name:'Верный вариант'})).toHaveLength(2);
     expect(screen.getByRole('img',{name:'Неверный вариант'})).toBeVisible();
   }
-  if(example.answer.type==='matching')expect(screen.getAllByRole('combobox').map(input=>(input as HTMLSelectElement).value)).toEqual(['one','one']);
+});
+it.each(examples)('shows the saved $item.type response and key without a verdict when scores are unavailable',example=>{
+  show(example,'completed',null);
+  const feedback=screen.getByRole('group',{name:'Результат задания 1'});
+  expectSavedResponse(example);
+  expect(feedback).toHaveTextContent('Баллы за задание недоступны');
+  expect(feedback).toHaveTextContent('Правильный ответ');
+  expect(feedback).toHaveTextContent(example.expected);
+  expect(feedback).not.toHaveTextContent(/верно|нет ответа/i);
+  expect(within(feedback).queryByLabelText(/из \d+ баллов/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('img',{name:/верный вариант/i})).not.toBeInTheDocument();
 });
 it.each(examples)('does not reveal $item.type keys or option markers before completion',example=>{
   show(example,'in_progress');

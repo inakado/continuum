@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Header, Headers, Inject, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
+import { sendLessonPdf } from './lesson-pdf';
 import {
   CreateLessonInputSchema,
   CreateSectionInputSchema,
@@ -15,6 +17,7 @@ import {
   type UpdateLessonInput,
   type UpdateSectionInput,
   DeleteLibraryInputSchema, DeleteLibraryPdfParamsSchema, type DeleteLibraryInput,
+  DeleteLibrarySectionInputSchema, type DeleteLibrarySectionInput,
   ReorderLibraryInputSchema, ReorderSectionsInputSchema, type ReorderLibraryInput, type ReorderSectionsInput,
 } from '@continuum/shared';
 import { Role } from '@prisma/client';
@@ -49,8 +52,15 @@ export class TeacherLibraryController {
     assertWriteOrigin(request); return this.order.lessons(params.id, input);
   }
 
+  @Get('sections/:id/deletion-preview')
+  @Header('Cache-Control', 'private, no-store')
+  sectionDeletionPreview(@Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams) {
+    return this.reads.sectionDeletionPreview(params.id);
+  }
+
   @Delete('sections/:id')
-  deleteSection(@Req() request: AuthRequest, @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams, @Body(new ZodValidationPipe(DeleteLibraryInputSchema)) input: DeleteLibraryInput) {
+  deleteSection(@Req() request: AuthRequest, @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams,
+    @Body(new ZodValidationPipe(DeleteLibrarySectionInputSchema)) input: DeleteLibrarySectionInput) {
     assertWriteOrigin(request); return this.deletes.section(request.user.id, params.id, input);
   }
   @Delete('lessons/:id')
@@ -132,7 +142,18 @@ export class TeacherLibraryController {
     }, contentLength, request);
   }
 
+  @Get('artifacts/:id/content')
+  async getPdfContent(
+    @Req() request: AuthRequest,
+    @Res() response: Response,
+    @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams,
+  ) {
+    const file = await this.reads.getTeacherPdf(params.id);
+    return sendLessonPdf(request, response, file);
+  }
+
   @Get('artifacts/:id/view')
+  @Header('Cache-Control', 'private, no-store')
   getArtifactView(
     @Req() request: AuthRequest,
     @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams,

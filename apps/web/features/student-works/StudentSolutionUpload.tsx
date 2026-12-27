@@ -22,7 +22,7 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
   const [error, setError] = useState('');
   const answer = controller.answers.find((item) => item.taskId === taskId);
   const reviewed = Boolean(answer?.publishedReview);
-  const blocked = disabled || controller.busy || controller.pending || controller.loading || !answer || answer.locked;
+  const blocked = disabled || !controller.canEdit || !answer || answer.locked;
   function choose(files: File[], replacement?: string) {
     setError(''); setDragging(false);
     if (blocked || !files.length) return;
@@ -42,10 +42,7 @@ export default function StudentSolutionUpload({ taskId, controller, disabled }: 
         title: 'Удалить фотографию?', description: `Фото ${index + 1} будет удалено из решения. При необходимости его можно загрузить заново.`,
         confirmText: 'Удалить фото', destructive: true,
         returnFocus: () => (trigger.isConnected ? trigger : addButton.current)?.focus({ preventScroll: true }),
-      }, async () => {
-        controller.remove(taskId, id);
-        if (!await controller.flush()) throw new Error('Не удалось удалить фото. Проверьте соединение и повторите попытку.');
-      })} />} />}
+      }, () => controller.remove(taskId, id))} />} />}
     {!answer?.locked && <>
       <div className={`${styles.photoDrop} ${dragging ? styles.photoDropActive : ''}`} aria-busy={controller.busy} onDragOver={(event) => { event.preventDefault(); if (!blocked) setDragging(true); }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }} onDrop={(event) => { event.preventDefault(); choose(Array.from(event.dataTransfer.files)); }}>
         <ImagePlus size={22} aria-hidden="true" /><div><button ref={addButton} type="button" className={styles.textButton} disabled={blocked || answer?.photos.length === solutionPhotoPolicy.maxPhotos} onClick={() => picker()}>Добавить фото</button><span className={styles.dragHint}>или перетащите сюда</span><p>JPG, PNG или WebP · до 10 МБ · не более 10 фото</p></div>

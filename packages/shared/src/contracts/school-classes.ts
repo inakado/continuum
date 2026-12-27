@@ -31,7 +31,22 @@ export const SchoolClassesSchema = z.object({ classes: z.array(SchoolClassSchema
 export const UpdateSchoolClassInputSchema = SchoolClassInputSchema.partial().extend({
   isArchived: z.boolean().optional(),
 });
-export const DeleteSchoolClassInputSchema = z.object({ deleteStudents: z.boolean().default(false) });
+const ClassDeletionStudentSchema = z.strictObject({
+  id: z.uuid(),
+  isActive: z.boolean(),
+  lifecycleRevision: z.number().int().positive(),
+});
+export const ClassDeletionSnapshotSchema = z.strictObject({
+  ...SchoolClassSchema.omit({ studentCount: true }).shape,
+  students: z.array(ClassDeletionStudentSchema).min(1)
+    .refine((items) => new Set(items.map((item) => item.id)).size === items.length),
+});
+export type ClassDeletionSnapshot = z.infer<typeof ClassDeletionSnapshotSchema>;
+export const DeleteSchoolClassInputSchema = z.union([
+  z.strictObject({ deleteStudents: z.literal(false).default(false) }),
+  z.strictObject({ deleteStudents: z.literal(true), expected: ClassDeletionSnapshotSchema }),
+]);
+export type DeleteSchoolClassInput = z.infer<typeof DeleteSchoolClassInputSchema>;
 export const DeletedStudentResultSchema = z.object({ id: z.uuid() });
 export const DeletedSchoolClassResultSchema = DeletedStudentResultSchema.extend({ deletedStudentsCount: z.number().int().nonnegative() });
 export const BulkCreateStudentsInputSchema = z.object({
