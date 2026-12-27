@@ -134,6 +134,7 @@
 - `documents/research/2026-10-28-project-ux-audit.md` — аудит готовности пилота, UI/UX обеих ролей, выполненной уборки, проверок и приоритетов roadmap.
 - `documents/research/2026-10-28-lms-ux-evidence.md` — официальные механики Classroom/Canvas/Moodle/Gradescope для проверки готовности пилота и UX-пробелов.
 - `documents/exec-plans/active/` — активные execution plans.
+- `documents/exec-plans/active/2026-12-27-teacher-ui-density.md` — анализ первого экрана учителя, сравнение вариантов, проверка доступности и выпуск.
 - `documents/exec-plans/completed/2026-10-28-assigned-classes.md` — сводка получателей у заголовка работы, временная панель, одиночный фильтр и desktop/phone QA.
 - `documents/exec-plans/completed/2026-10-28-teacher-navigation-progress.md` — закреплённая навигация учителя, открытый фильтр и различимые состояния выполнения, источники и проверки.
 - `documents/exec-plans/completed/2026-10-28-correction-ui-polish.md` — упрощение окна исправления, проверка responsive/keyboard и устранение TeX-тире в подготовленных архивах.
