@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
       args:
-        NODE_RUNTIME_IMAGE: ${NODE_RUNTIME_IMAGE:-node:24.18.0-bookworm-slim}
+        NODE_RUNTIME_IMAGE:
     container_name: continuum-api
     depends_on:
       postgres:
@@ -29,9 +29,26 @@ services:
       - "${API_PORT:-3000}:3000"
     volumes:
       - .:/app
-      - api_node_modules:/app/node_modules
-      - api_app_node_modules:/app/apps/api/node_modules
-    command: sh -c "if [ ! -d /app/node_modules/.pnpm ] || [ ! -d /app/apps/api/node_modules/helmet ] || [ ! -d /app/apps/api/node_modules/@prisma/client ] || [ ! -d /app/apps/api/node_modules/zod ] || [ ! -d /app/apps/api/node_modules/@thallesp/nestjs-better-auth ] || [ ! -d /app/apps/api/node_modules/better-auth ]; then CI=true pnpm install --force --reporter=append-only --filter @continuum/api... --frozen-lockfile; fi; pnpm --filter @continuum/api exec tsc -p /app/packages/shared/tsconfig.json; if [ ! -d /app/node_modules/.prisma/client ]; then pnpm --filter @continuum/api exec prisma generate; fi; pnpm --filter @continuum/api dev"
+      - api_node_modules_musl:/app/node_modules
+      - api_app_node_modules_musl:/app/apps/api/node_modules
+      - api_shared_node_modules_musl:/app/packages/shared/node_modules
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -d /app/node_modules/.pnpm ] ||
+           [ ! -d /app/apps/api/node_modules/helmet ] ||
+           [ ! -d /app/apps/api/node_modules/@prisma/client ] ||
+           [ ! -d /app/apps/api/node_modules/zod ] ||
+           [ ! -d /app/apps/api/node_modules/@thallesp/nestjs-better-auth ] ||
+           [ ! -d /app/apps/api/node_modules/better-auth ] ||
+           [ ! -d /app/packages/shared/node_modules/marked ] ||
+           [ ! -d /app/packages/shared/node_modules/zod ]; then
+          CI=true pnpm install --force --reporter=append-only --filter @continuum/api... --frozen-lockfile
+        fi
+        pnpm --filter @continuum/api exec tsc -p /app/packages/shared/tsconfig.json
+        pnpm --filter @continuum/api exec prisma generate
+        exec pnpm --filter @continuum/api dev
     working_dir: /app
 
   postgres:
@@ -65,7 +82,8 @@ services:
       - minio_data:/data
 
 volumes:
-  api_node_modules:
-  api_app_node_modules:
+  api_node_modules_musl:
+  api_app_node_modules_musl:
+  api_shared_node_modules_musl:
   postgres_data:
   minio_data:

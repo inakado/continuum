@@ -5,13 +5,13 @@ import SearchField from '@/components/ui/SearchField';
 import WorkSelect from '@/features/teacher-works/WorkSelect';
 import { ScoreValue } from './ScoreValue';
 import { statisticsGroupStudents, statisticsStateLabels } from './statistics-table';
-import { downloadStatisticsCsv } from './statistics-csv';
+import type { downloadStatisticsCsv } from './statistics-csv';
 import type { StatisticsFilters } from './use-statistics-filters';
 import styles from './teacher-statistics.module.css';
 
 const value = (points: number | null, max: number) => points === null ? '—' : `${points} / ${max}`;
-type Props = { data: AssessmentStatistics; students: StatisticsStudent[]; summary: StatisticsSummary; filters: StatisticsFilters; onCondition: (taskId: string) => void; onAnswer: (task: string, recipient: string) => void };
-export default function StatisticsStudents({ data, students, summary, filters, onCondition, onAnswer }: Props) {
+type Props = { data: AssessmentStatistics; students: StatisticsStudent[]; summary: StatisticsSummary; filters: StatisticsFilters; onDownload: typeof downloadStatisticsCsv; onCondition: (taskId: string) => void; onAnswer: (task: string, recipient: string) => void };
+export default function StatisticsStudents({ data, students, summary, filters, onDownload, onCondition, onAnswer }: Props) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const taskIndex = data.tasks.findIndex((task) => task.id === filters.taskId);
@@ -45,7 +45,7 @@ export default function StatisticsStudents({ data, students, summary, filters, o
         <tbody>{shown.map((student) => <tr key={student.id} data-selected={selectedId === student.id || undefined}>
         <th scope="row">
           <button type="button" className={styles.studentName} title={student.name}
-            aria-label={`Выделить строку: ${student.name}`} aria-pressed={selectedId === student.id}
+            aria-label={`Выделить строку: ${student.displayName ?? student.name}`} aria-pressed={selectedId === student.id}
             onClick={() => setSelectedId(current => current === student.id ? null : student.id)}>
             <span>{student.displayName ?? student.name}</span>
           </button>
@@ -57,7 +57,7 @@ export default function StatisticsStudents({ data, students, summary, filters, o
       </tr>)}</tbody></table>
     </div> : <div className={styles.empty}><p>По этим фильтрам учеников нет.</p><button className={styles.textAction} onClick={() => { setSearch(''); filters.update({ task: '', score: '', result: '', page: '1' }); }}>Сбросить поиск и баллы</button></div>}
     <div className={styles.tableFooter}><p>«—» — нет окончательного результата. Нажмите на балл, чтобы посмотреть ответ.</p>
-      <button className={styles.exportButton} disabled={rows.length === 0} title="Все ученики по выбранным фильтрам, включая другие страницы" onClick={() => downloadStatisticsCsv(data, rows, task?.id)}><Download size={16} aria-hidden="true" />Скачать CSV<span className={styles.exportCount}>· {rows.length}</span></button>
+      <button className={styles.exportButton} disabled={rows.length === 0} title="Все ученики по выбранным фильтрам, включая другие страницы" onClick={() => onDownload(data, rows, task?.id)}><Download size={16} aria-hidden="true" />Скачать CSV<span className={styles.exportCount}>· {rows.length}</span></button>
     </div>
     <div className={styles.pagination}><span>{rows.length ? `${(page - 1) * 20 + 1}–${Math.min(page * 20, rows.length)} из ${rows.length}` : '0 учеников'}</span><div><button disabled={page === 1} onClick={() => filters.update({ page: String(page - 1) })}>Назад</button><button disabled={page * 20 >= rows.length} onClick={() => filters.update({ page: String(page + 1) })}>Далее</button></div></div>
   </>;

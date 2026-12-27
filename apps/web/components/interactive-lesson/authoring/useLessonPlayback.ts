@@ -55,7 +55,10 @@ export function useLessonPlayback(duration: number, rate: number, paint: (time: 
     const reconcile = () => {
       cancelAnimationFrame(frame); last = 0;
       if (visible && !document.hidden && lessonHostVisible() && !still.matches) frame = requestAnimationFrame(tick);
-      if (still.matches) setPlaying(false);
+      if (still.matches) {
+        update(time.current, true);
+        setPlaying(false);
+      }
     };
     const observer = new IntersectionObserver((entries) => { visible = entries[entries.length - 1].isIntersecting; reconcile(); });
     if (root.current) observer.observe(root.current);

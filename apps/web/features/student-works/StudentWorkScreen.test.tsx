@@ -1,8 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { StudentWorkDetail } from '@continuum/shared';
+import type { SolutionAnswer, StudentWorkDetail } from '@continuum/shared';
+import { WriteOwnerContext } from '@/lib/api/write-owner';
+import { SessionHidden } from '@/components/ui/SessionPortal';
 import StudentWorkScreen from './StudentWorkScreen';
 import { studentWorksApi } from './student-works.api';
 import { studentWorkQueryKeys } from '@/lib/query/keys';
@@ -28,6 +30,33 @@ function show(cache = new QueryClient({ defaultOptions: { queries: { retry: fals
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear(); });
 beforeEach(() => { vi.mocked(window.matchMedia).mockImplementation(query => ({ matches: false, media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() })); vi.mocked(studentWorksApi.availability).mockResolvedValue({ id }); });
 
+it('does not reload an abandoned work when its start is acknowledged late', async () => {
+  const pending = Promise.withResolvers<StudentWorkDetail>();
+  vi.mocked(studentWorksApi.start).mockReturnValue(pending.promise);
+  vi.mocked(studentWorksApi.detail).mockResolvedValue(initial);
+  const { unmount } = show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Начать работу' }));
+  await waitFor(() => expect(studentWorksApi.start).toHaveBeenCalledOnce());
+  unmount();
+  await act(async () => { pending.resolve(started); await pending.promise; });
+  expect(studentWorksApi.detail).toHaveBeenCalledOnce();
+});
+
+it('does not replace a newer cache when a conflict reload resolves after unmount', async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const pending = Promise.withResolvers<StudentWorkDetail>();
+  vi.mocked(studentWorksApi.detail).mockResolvedValueOnce(started).mockReturnValueOnce(pending.promise);
+  vi.mocked(studentWorksApi.save).mockRejectedValue(new ApiError(409, 'Ответы изменились в другой вкладке.'));
+  const { unmount } = show(cache);
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Ответ: Давление' }), { target: { value: '7' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Загрузить сохранённую работу' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ответы' }));
+  await waitFor(() => expect(studentWorksApi.detail).toHaveBeenCalledTimes(2));
+  unmount();
+  cache.setQueryData(studentWorkQueryKeys.detail(id), { ...started, revision: 9 });
+  await act(async () => { pending.resolve({ ...started, revision: 2 }); await pending.promise; });
+  expect(cache.getQueryData(studentWorkQueryKeys.detail(id))).toMatchObject({ revision: 9 });
+});
 it('refreshes corrected text without resetting a pending answer or focus', async () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.mocked(studentWorksApi.detail).mockResolvedValue({ ...started, presentationRevision: 'a'.repeat(64) });
@@ -63,6 +92,28 @@ it('shows saved points without verbal labels when a work has partial scores', as
   expect(screen.getByText('Баллы: 1 из 2')).toHaveAttribute('data-score', 'partial');
   expect(screen.queryByText(/Частично|Верно:|Неверно:/)).not.toBeInTheDocument();
   expect(studentWorksApi.finish).not.toHaveBeenCalled();
+});
+
+it('pauses access checks while another account is visible, then checks as the original owner', async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const owner = { userId: 'student', onMismatch: vi.fn() };
+  const view = (hidden: boolean) => <QueryClientProvider client={cache}>
+    <WriteOwnerContext value={owner}><SessionHidden value={hidden}><StudentWorkScreen id={id} /></SessionHidden></WriteOwnerContext>
+  </QueryClientProvider>;
+  vi.mocked(studentWorksApi.detail).mockResolvedValue(started);
+  vi.mocked(studentWorksApi.save).mockReturnValue(new Promise(() => {}));
+  const { rerender } = render(view(false));
+  const input = await screen.findByRole('textbox', { name: 'Ответ: Давление' });
+  fireEvent.change(input, { target: { value: '7' } });
+  expect(studentWorksApi.detail).toHaveBeenCalledWith(id, owner);
+  expect(studentWorksApi.availability).toHaveBeenCalledWith(id, owner);
+  rerender(view(true));
+  await act(async () => { await cache.invalidateQueries({ queryKey: studentWorkQueryKeys.availability(id) }); });
+  expect(studentWorksApi.availability).toHaveBeenCalledOnce();
+  rerender(view(false));
+  await waitFor(() => expect(studentWorksApi.availability).toHaveBeenCalledTimes(2));
+  expect(studentWorksApi.availability).toHaveBeenLastCalledWith(id, owner);
+  expect(input).toHaveValue('7');
 });
 
 it('removes the player and cached answers when an open work is no longer available', async () => {
@@ -115,7 +166,7 @@ it('checks the server on re-entry even for fresh cached data, before restoring e
   vi.mocked(studentWorksApi.detail).mockReturnValue(new Promise((resolve) => { resolveDetail = resolve; }));
   show(cache);
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-  await waitFor(() => expect(studentWorksApi.detail).toHaveBeenCalledWith(id));
+  await waitFor(() => expect(studentWorksApi.detail).toHaveBeenCalledWith(id, null));
   resolveDetail({ ...started, ...saved, answers: { [taskId]: { type: 'short_number', value: '4,83' } } });
   expect(await screen.findByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('4,83');
   expect(studentWorksApi.save).not.toHaveBeenCalled();
@@ -144,7 +195,7 @@ it('starts explicitly, saves an answer before finishing and restores the final r
   expect(screen.getByRole('button', { name: 'Завершить работу' })).toBeDisabled();
   await screen.findByText('Сохранено ответов: 1 из 1');
   await waitFor(() => expect(screen.getByRole('button', { name: 'Завершить работу' })).toBeEnabled());
-  expect(studentWorksApi.save).toHaveBeenCalledWith(id, taskId, expect.objectContaining({ expectedRevision: 1, answer: { type: 'short_number', value: '4,83' } }));
+  expect(studentWorksApi.save).toHaveBeenCalledWith(null, id, taskId, expect.objectContaining({ expectedRevision: 1, answer: { type: 'short_number', value: '4,83' } }));
   fireEvent.click(screen.getByRole('button', { name: 'Завершить работу' }));
   fireEvent.click(screen.getByRole('button', { name: 'Подтвердить завершение' }));
   expect(await screen.findByText('Верно: 1 · Неверно: 0')).toBeVisible();
@@ -160,6 +211,105 @@ it('starts explicitly, saves an answer before finishing and restores the final r
   expect(screen.queryByRole('button', { name: 'Завершить работу' })).not.toBeInTheDocument();
 });
 
+it('reloads the completed attempt explicitly instead of attaching another revision’s result to old answers', async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const old: StudentWorkDetail = { ...started, ...saved, answers: { [taskId]: { type: 'short_number', value: '7' } } };
+  const newer = { ...completed, revision: 4 };
+  const current: StudentWorkDetail = { ...started, ...newer, answers: { [taskId]: { type: 'short_number', value: '4,83' } } };
+  vi.mocked(studentWorksApi.detail).mockResolvedValueOnce(old).mockResolvedValue(current);
+  vi.mocked(studentWorksApi.finish).mockResolvedValue(newer);
+  show(cache);
+  fireEvent.click(await screen.findByRole('button', { name: 'Завершить работу' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить завершение' }));
+  const reload = await screen.findByRole('button', { name: 'Загрузить сохранённую работу' });
+  expect(studentWorksApi.finish).toHaveBeenCalledWith(null, id, saved.revision);
+  expect(screen.queryByText('Работа завершена')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('7');
+  expect(cache.getQueryData(studentWorkQueryKeys.detail(id))).toEqual(old);
+  fireEvent.click(reload);
+  expect(studentWorksApi.detail).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ответы' }));
+  expect(await screen.findByText('Работа завершена')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('4,83');
+  expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toBeDisabled();
+  expect(cache.getQueryData(studentWorkQueryKeys.detail(id))).toEqual(current);
+  expect(studentWorksApi.finish).toHaveBeenCalledOnce();
+  expect(studentWorksApi.save).not.toHaveBeenCalled();
+});
+
+it.each(['accepted', 'still open', 'limited retry'])('checks a lost finish before editing again (%s)', async outcome => {
+  const current = { ...started, ...saved, answers: { [taskId]: { type: 'short_number' as const, value: '4,83' } } };
+  const read = vi.mocked(studentWorksApi.detail).mockResolvedValueOnce(current)
+    .mockResolvedValue(outcome === 'still open' ? current : { ...current, ...completed });
+  const finish = vi.mocked(studentWorksApi.finish).mockRejectedValueOnce(new TypeError('offline'))
+    .mockRejectedValueOnce(new ApiError(429, 'Повторите позже'));
+  show();
+  const submit = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Завершить работу' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить завершение' }));
+    await screen.findByRole('alert');
+  };
+  await submit();
+  if (outcome === 'limited retry') await submit();
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getByRole('alert')).toHaveTextContent(/Ответы сохранены/);
+  const input = () => screen.getByRole('textbox', { name: 'Ответ: Давление' });
+  expect(input()).toBeDisabled();
+  fireEvent.change(input(), { target: { value: '7' } });
+  expect(input()).toHaveValue('4,83');
+  fireEvent.click(screen.getByRole('button', { name: 'Проверить завершение' }));
+  if (outcome === 'still open') await waitFor(() => expect(input()).toBeEnabled());
+  else {
+    expect(await screen.findByText('Работа завершена')).toBeVisible();
+    expect(input()).toBeDisabled();
+  }
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(finish).toHaveBeenCalledTimes(outcome === 'limited retry' ? 2 : 1);
+  expect(studentWorksApi.save).not.toHaveBeenCalled();
+});
+
+it('accepts a repeated finish after a lost response when no answers changed', async () => {
+  vi.mocked(studentWorksApi.detail).mockResolvedValue({ ...started, ...saved, answers: { [taskId]: { type: 'short_number', value: '4,83' } } });
+  vi.mocked(studentWorksApi.finish).mockRejectedValueOnce(new TypeError('offline')).mockResolvedValue(completed);
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Завершить работу' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить завершение' }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: 'Завершить работу' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить завершение' }));
+  expect(await screen.findByText('Работа завершена')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('4,83');
+  expect(vi.mocked(studentWorksApi.finish).mock.calls).toEqual([[null, id, saved.revision], [null, id, saved.revision]]);
+  expect(studentWorksApi.detail).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])('reconciles a completed save replay with newer local edits = %s', async (edited) => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.mocked(studentWorksApi.detail).mockResolvedValue(started);
+  vi.mocked(studentWorksApi.save).mockRejectedValueOnce(new TypeError('offline'))
+    .mockResolvedValueOnce(completed).mockRejectedValue(new ApiError(409, 'Работа завершена.'));
+  show(cache);
+  const answer = await screen.findByRole('textbox', { name: 'Ответ: Давление' });
+  fireEvent.change(answer, { target: { value: '4,83' } });
+  const retry = await screen.findByRole('button', { name: 'Повторить сохранение' });
+  if (edited) fireEvent.change(answer, { target: { value: '7' } });
+  fireEvent.click(retry);
+  if (edited) {
+    await screen.findByRole('button', { name: 'Загрузить сохранённую работу' });
+    expect(screen.queryByText('Работа завершена')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('7');
+    expect(screen.getByRole('button', { name: 'Завершить работу' })).toBeDisabled();
+    expect(cache.getQueryData(studentWorkQueryKeys.detail(id))).toEqual(started);
+  } else {
+    expect(await screen.findByText('Работа завершена')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('4,83');
+    expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toBeDisabled();
+  }
+  const calls = vi.mocked(studentWorksApi.save).mock.calls;
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toEqual(calls[0]);
+});
+
 it('restores a saved unfinished answer on a fresh visit without finishing it automatically', async () => {
   vi.mocked(studentWorksApi.detail).mockResolvedValue({ ...started, ...saved, answers: { [taskId]: { type: 'short_number', value: '4,83' } } });
   show();
@@ -167,6 +317,48 @@ it('restores a saved unfinished answer on a fresh visit without finishing it aut
   expect(screen.getByText('Сохранено ответов: 1 из 1')).toBeVisible();
   expect(screen.queryByText('Работа завершена')).not.toBeInTheDocument();
   expect(studentWorksApi.finish).not.toHaveBeenCalled();
+});
+
+it.each(['uploading', 'failed'])('keeps an independent %s photo queue across confirmed answer conflict reload', async (state) => {
+  const photoId = '00000000-0000-4000-8000-000000000004';
+  const mixed: StudentWorkDetail = { ...started, taskCount: 2, automaticTaskCount: 1, extendedTaskCount: 1,
+    items: [...started.items, { id: photoId, title: 'Работа газа', type: 'extended', maxPoints: 2, statement: 'Найдите работу газа.', images: {} }] };
+  vi.mocked(studentWorksApi.detail).mockResolvedValueOnce(mixed).mockResolvedValue({
+    ...mixed, revision: 2, answeredCount: 1, answers: { [taskId]: { type: 'short_number', value: '9' } },
+  });
+  vi.mocked(studentWorksApi.save).mockRejectedValue(new ApiError(409, 'Ответы изменились в другой вкладке.'));
+  const answer: SolutionAnswer = { taskId: photoId, title: 'Работа газа', maxPoints: 2, revision: 0, photos: [], locked: false };
+  vi.mocked(solutionsApi.list).mockResolvedValue([answer]);
+  const first = Promise.withResolvers<SolutionAnswer[]>();
+  const upload = vi.mocked(solutionsApi.upload).mockReturnValueOnce(first.promise);
+  if (state === 'failed') upload.mockResolvedValueOnce([{ ...answer, revision: 1 }]);
+  upload.mockResolvedValueOnce([{ ...answer, revision: 2 }]);
+  show();
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Ответ: Давление' }), { target: { value: '7' } });
+  await screen.findByRole('button', { name: 'Загрузить сохранённую работу' });
+  fireEvent.click(screen.getByRole('button', { name: 'Задание 2: без фото' }));
+  const files = ['one.png', 'two.png'].map((name) => new File(['x'], name, { type: 'image/png' }));
+  fireEvent.change(screen.getByLabelText('Выбрать фотографии решения'), { target: { files } });
+  await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+  if (state === 'failed') {
+    first.reject(new TypeError('offline'));
+    await screen.findByText('Не загружено');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить сохранённую работу' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить ответы' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Загрузить сохранённую работу' })).not.toBeInTheDocument());
+  const queue = screen.getByRole('list', { name: 'Очередь загрузки фотографий' });
+  expect(queue).toHaveTextContent('one.png');
+  expect(queue).toHaveTextContent('two.pngВ очереди');
+  expect(upload).toHaveBeenCalledOnce();
+  if (state === 'failed') fireEvent.click(screen.getByRole('button', { name: 'Обновить фото и повторить' }));
+  else await act(async () => first.resolve([{ ...answer, revision: 1 }]));
+  await screen.findByText('Загружено файлов: 2 из 2');
+  expect(upload).toHaveBeenCalledTimes(state === 'failed' ? 3 : 2);
+  if (state === 'failed') expect(upload.mock.calls[1]).toEqual(upload.mock.calls[0]);
+  expect(upload.mock.calls.at(-1)?.[4]).toBe(files[1]);
+  fireEvent.click(screen.getByRole('button', { name: /^Задание 1:/ }));
+  expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('9');
 });
 
 it('keeps unsaved answers on screen if an explicitly requested conflict reload fails', async () => {
@@ -178,7 +370,7 @@ it('keeps unsaved answers on screen if an explicitly requested conflict reload f
   expect(studentWorksApi.detail).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Загрузить ответы' }));
   await waitFor(() => expect(studentWorksApi.detail).toHaveBeenCalledTimes(2));
-  await screen.findByText('Не удалось загрузить сохранённую работу. Изменения этой вкладки сохранены на экране.');
+  await screen.findByText('Не удалось загрузить работу. Ваши изменения остались в этой вкладке.');
   expect(screen.getByRole('alertdialog')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
   expect(screen.getByRole('textbox', { name: 'Ответ: Давление' })).toHaveValue('7');

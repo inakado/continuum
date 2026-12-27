@@ -1,15 +1,21 @@
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AssignmentReport } from '@continuum/shared';
+import { ApiError } from '@/lib/api/client';
+import { assignmentQueryKeys, solutionQueryKeys, statisticsQueryKeys } from '@/lib/query/keys';
 import { renderWithQueryClient } from '@/test/render-with-query-client';
-import { AssignmentReportView } from './AssignmentReportScreen';
+import AssignmentReportScreen, { AssignmentReportView } from './AssignmentReportScreen';
+import { teacherAssignmentsApi } from './teacher-assignments.api';
+import { useAssignWork, useRevokeAssignment } from './use-assignments';
 
 vi.mock('@/components/ContinuumHeader', () => ({ default: () => null }));
+vi.mock('@/features/auth/useAuthSession', () => ({ useAuthSession: () => ({ data: { user: { id: 'teacher' } } }) }));
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
   const subscribe = (listener: () => void) => { window.addEventListener('popstate', listener); return () => window.removeEventListener('popstate', listener); };
-  return { useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)) };
+  return { useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams(useSyncExternalStore(subscribe, () => window.location.search)) };
 });
 beforeEach(() => {
   sessionStorage.clear();
@@ -29,6 +35,117 @@ const data: AssignmentReport = { versionId: id(1), workId: id(2), title: 'МКТ
     { id: id(11), name: 'Всё заполнил', login: 'second', assignmentId: id(3), isActive: true, deleted: false, status: 'in_progress', answeredCount: 6, result: null, completedAt: null, progress: { photoTaskCount: 0, publishedReviewTaskCount: 0, resultReady: false } },
     { id: id(12), name: 'Завершивший', login: 'third', assignmentId: id(5), isActive: true, deleted: false, status: 'completed', answeredCount: 6, result: { points: 8, maxPoints: 9, percentage: 89, correctCount: 5, incorrectCount: 1 }, completedAt: '2026-10-17T00:00:00Z', progress: { photoTaskCount: 0, publishedReviewTaskCount: 0, resultReady: true } },
   ] };
+it.each([401, 403, 404, 410])('keeps the report through a temporary error but drops it after %i even if the next retry fails', async (status) => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const key = assignmentQueryKeys.report(data.versionId);
+  const stats = statisticsQueryKeys.report(data.versionId);
+  const answers = solutionQueryKeys.answers(id(12));
+  cache.setQueryData(stats, { title: data.title });
+  cache.setQueryData(answers, []);
+  cache.setQueryData(assignmentQueryKeys.list(), [data]);
+  vi.spyOn(teacherAssignmentsApi, 'report').mockResolvedValueOnce(data)
+    .mockRejectedValueOnce(new ApiError(503, 'Временно недоступно'))
+    .mockRejectedValueOnce(new ApiError(status, 'Назначение недоступно'))
+    .mockRejectedValueOnce(new ApiError(503, 'Повторный сбой')).mockResolvedValue(data);
+  renderWithQueryClient(<AssignmentReportScreen id={data.versionId} />, { queryClient: cache });
+  expect(await screen.findByText('Завершивший')).toBeVisible();
+  await act(async () => { await cache.refetchQueries({ queryKey: key }); });
+  expect(await screen.findByText('Временно недоступно')).toBeVisible();
+  expect(screen.getByText('Завершивший')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+  await waitFor(() => expect(screen.queryByText('Завершивший')).not.toBeInTheDocument());
+  expect(screen.getByRole('link', { name: 'К назначениям' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: data.title })).not.toBeInTheDocument();
+  expect(cache.getQueryData(stats)).toBeUndefined();
+  expect(cache.getQueryData(answers)).toBeUndefined();
+  expect(cache.getQueryData(assignmentQueryKeys.list())).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+  expect(await screen.findByText('Повторный сбой')).toBeVisible();
+  expect(screen.queryByText('Завершивший')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+  expect(await screen.findByText('Завершивший')).toBeVisible();
+});
+it('discards statistics for a different roster even when the report was not cached', async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const stats = statisticsQueryKeys.report(data.versionId);
+  cache.setQueryData(stats, { students: [...data.recipients.slice(0, 2), { id: id(20), assignmentId: id(5) }] });
+  cache.setQueryData(solutionQueryKeys.answers(id(20)), []);
+  vi.spyOn(teacherAssignmentsApi, 'report').mockResolvedValue(data);
+  renderWithQueryClient(<AssignmentReportScreen id={data.versionId} />, { queryClient: cache });
+  expect(await screen.findByText('Завершивший')).toBeVisible();
+  expect(cache.getQueryData(stats)).toBeUndefined();
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(20)))).toBeUndefined();
+  cache.setQueryData(stats, { students: data.recipients });
+  await act(async () => { await cache.refetchQueries({ queryKey: assignmentQueryKeys.report(data.versionId) }); });
+  expect(cache.getQueryData(stats)).toBeDefined();
+});
+it('drops a cached report and its late response when a new class is assigned', async () => {
+  const cache = new QueryClient();
+  const key = assignmentQueryKeys.report(data.versionId);
+  cache.setQueryData(key, data);
+  const old = Promise.withResolvers<AssignmentReport>();
+  const pending = cache.fetchQuery({ queryKey: key, queryFn: () => old.promise }).catch(() => undefined);
+  vi.spyOn(teacherAssignmentsApi, 'assign').mockResolvedValue({ versionId: data.versionId, versionNumber: 1, addedCount: 1 });
+  const { result } = renderHook(() => useAssignWork(data.workId), { wrapper: ({ children }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider> });
+  await act(async () => {
+    await result.current.mutateAsync({ requestId: id(20), selection: { kind: 'version', number: 1 }, classes: [{ id: id(7), rosterHash: 'a'.repeat(64) }] });
+    old.resolve(data);
+    await pending;
+  });
+  expect(cache.getQueryData(key)).toBeUndefined();
+});
+it.each([408, 409])('distinguishes an unconfirmed class change from a rejected write (%i)', async (status) => {
+  const cache = new QueryClient();
+  const key = assignmentQueryKeys.report(data.versionId);
+  const preview = assignmentQueryKeys.revocation(id(3));
+  cache.setQueryData(key, data);
+  cache.setQueryData(preview, { versionId: data.versionId });
+  cache.setQueryData(statisticsQueryKeys.report(data.versionId), { students: data.recipients });
+  for (const item of data.recipients) cache.setQueryData(solutionQueryKeys.answers(item.id), []);
+  const slow = Promise.withResolvers<AssignmentReport>();
+  const pending = cache.fetchQuery({ queryKey: key, queryFn: () => slow.promise }).catch(() => undefined);
+  const removed = vi.fn();
+  vi.spyOn(teacherAssignmentsApi, 'revoke').mockRejectedValueOnce(new ApiError(status, 'Ошибка отзыва'));
+  const { result } = renderHook(() => useRevokeAssignment(removed), {
+    wrapper: ({ children }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>,
+  });
+  await act(async () => {
+    await expect(result.current.mutateAsync({ id: id(3), input: { expectedRecipientsHash: 'a'.repeat(64) } })).rejects.toMatchObject({ status });
+    slow.resolve(data);
+    await pending;
+  });
+  expect(removed).not.toHaveBeenCalled();
+  expect(cache.getQueryData(preview)).toEqual({ versionId: data.versionId });
+  expect(cache.getQueryData(key)).toEqual(status === 408 ? undefined : data);
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(10)))).toEqual(status === 408 ? undefined : []);
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(12)))).toEqual([]);
+});
+
+it('prevents late report polls from restoring a revoked class and clears only its answers', async () => {
+  const cache = new QueryClient();
+  const report = assignmentQueryKeys.report(data.versionId);
+  cache.setQueryData(report, data);
+  for (const item of data.recipients) cache.setQueryData(solutionQueryKeys.answers(item.id), []);
+  const old = Promise.withResolvers<AssignmentReport>();
+  const pending = cache.fetchQuery({ queryKey: report, queryFn: () => old.promise }).catch(() => undefined);
+  vi.spyOn(teacherAssignmentsApi, 'revoke').mockResolvedValue({ id: id(3), workId: data.workId, versionId: data.versionId });
+  const { result } = renderHook(() => useRevokeAssignment(vi.fn()), { wrapper: ({ children }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider> });
+  await act(async () => {
+    await result.current.mutateAsync({ id: id(3), input: { expectedRecipientsHash: 'a'.repeat(64) } });
+    old.resolve(data);
+    await pending;
+  });
+  expect(cache.getQueryData(report)).toMatchObject({ recipients: [data.recipients[2]], studentCount: 1, completedCount: 1 });
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(10)))).toBeUndefined();
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(11)))).toBeUndefined();
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(12)))).toEqual([]);
+  vi.mocked(teacherAssignmentsApi.revoke).mockResolvedValue({ id: id(5), workId: data.workId, versionId: data.versionId });
+  await act(async () => {
+    await result.current.mutateAsync({ id: id(5), input: { expectedRecipientsHash: 'b'.repeat(64) } });
+  });
+  expect(cache.getQueryData(report)).toBeNull();
+  expect(cache.getQueryData(solutionQueryKeys.answers(id(12)))).toBeUndefined();
+});
 it('labels both work parts and counts only published reviews', () => {
   render(<AssignmentReportView data={{ ...data, taskCount: 9, extendedTaskCount: 3, recipients: data.recipients.map((item) => ({ ...item, progress: { photoTaskCount: 2, publishedReviewTaskCount: 1, resultReady: false } })) }} />);
   expect(screen.getAllByRole('columnheader').map((item) => item.textContent)).toEqual(['Ученик', 'Класс', 'Тестовая часть', 'Развёрнутая часть', 'Проверка решений']);
@@ -209,6 +326,8 @@ it('shows one mobile summary per recipient and opens automatic-only progress wit
   expect(within(list).getAllByRole('button')).toHaveLength(3);
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   const origin = within(list).getByRole('button', { name: 'Открыть выполнение: Всё заполнил' });
+  expect(origin).toHaveAccessibleDescription(/11А.*Тест.*В работе.*6\/6 ответов/);
+  expect(origin).not.toHaveTextContent('6/6 ответов');
   fireEvent.click(origin);
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByText('В работе')).toBeVisible();
@@ -224,8 +343,9 @@ it('keeps the extended-only mobile summary independent of test completion', () =
   vi.spyOn(window, 'matchMedia').mockReturnValue({ ...media, matches: true });
   render(<AssignmentReportView data={{ ...data, automaticTaskCount: 0, extendedTaskCount: 3, recipients: [ { ...data.recipients[0], name: 'Очень длинное полное имя ученика', progress: { photoTaskCount: 2, publishedReviewTaskCount: 1, resultReady: false } } ] }} />);
   const row = screen.getByRole('button', { name: 'Открыть выполнение: Очень длинное полное имя ученика' });
-  expect(row).toHaveTextContent('Решения 2/3');
-  expect(row).toHaveTextContent('Проверено 1/3');
-  expect(row).toHaveAccessibleDescription(/Решения 2\/3.*Проверено 1\/3/);
-  expect(within(row).queryByText('Тест')).not.toBeInTheDocument();
+  const entry = screen.getByRole('listitem');
+  expect(entry).toHaveTextContent('Решения 2/3');
+  expect(entry).toHaveTextContent('Проверено 1/3');
+  expect(row).toHaveAccessibleDescription(/11А.*Решения 2\/3.*Проверено 1\/3/);
+  expect(within(entry).queryByText('Тест')).not.toBeInTheDocument();
 });

@@ -232,7 +232,7 @@
 
 .sectionMeta,
 .lessonStatus {
-  color: #697080;
+  color: var(--catalog-muted);
   font-size: 12px;
   white-space: nowrap;
 }

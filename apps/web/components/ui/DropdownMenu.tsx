@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionPortal } from './SessionPortal';
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
 import styles from "./dropdown-menu.module.css";
@@ -12,14 +13,14 @@ export const DropdownMenuContent = forwardRef<
   ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
 >(function DropdownMenuContent({ className = "", sideOffset = 8, ...props }, ref) {
   return (
-    <DropdownMenuPrimitive.Portal>
+    <SessionPortal><DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         ref={ref}
         sideOffset={sideOffset}
         className={`${styles.content} ${className}`}
         {...props}
       />
-    </DropdownMenuPrimitive.Portal>
+    </DropdownMenuPrimitive.Portal></SessionPortal>
   );
 });
 

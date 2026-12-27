@@ -48,11 +48,11 @@ export class AssessmentWorksReadService {
       return workDetail(row, await applyAssessmentPresentations(tx, await this.resolve(teacherId, WorkReferencesSchema.parse(row.items), tx)));
     });
   }
-  async version(teacherId: string, id: string, number: number) {
-    await this.accessible(teacherId, id);
-    const row = await this.db.assessmentWorkVersion.findUnique({ where: { workId_number: { workId: id, number } } });
+  async version(teacherId: string, id: string, number: number, client: Prisma.TransactionClient = this.db) {
+    await this.accessible(teacherId, id, client);
+    const row = await client.assessmentWorkVersion.findUnique({ where: { workId_number: { workId: id, number } } });
     if (!row) throw new NotFoundException('Версия работы не найдена.');
-    return workVersion(row, await applyAssessmentPresentations(this.db, WorkSnapshotSchema.parse(row.data).items));
+    return workVersion(row, await applyAssessmentPresentations(client, WorkSnapshotSchema.parse(row.data).items));
   }
   async checkAnswer(teacherId: string, id: string, input: AssessmentWorkAnswerCheck) {
     const item = await this.db.$transaction(async (tx) => {

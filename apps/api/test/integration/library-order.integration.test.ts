@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
@@ -17,7 +18,7 @@ let first = '', second = '', student = '', foreign = '';
 const origin = 'http://localhost:3001';
 const root = '/teacher/library';
 function http(path: string, method: 'get' | 'put' | 'post' | 'delete' = 'get', body?: object, cookie = first, site = origin) {
-  const call = request(app.getHttpServer())[method](path).set('Cookie', cookie).set('Origin', site);
+  const call = request(app.getHttpServer())[method](path).set(sessionHeaders(cookie, method)).set('Origin', site);
   return body === undefined ? call : call.send(body);
 }
 async function sectionIds() {
@@ -30,7 +31,7 @@ async function lessonIds() {
 async function login(username: string, password: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username, password }, asResponse: true, headers: new Headers({ origin }) });
   expect(response.status).toBe(200);
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 
 describe.skipIf(!process.env.LIBRARY_ORDER_TEST_DB)('library ordering: real HTTP authorization and PostgreSQL serialization', () => {
@@ -144,7 +145,9 @@ describe.skipIf(!process.env.LIBRARY_ORDER_TEST_DB)('library ordering: real HTTP
 
   it('serializes section deletion with ordering', async () => {
     const expectedIds = await sectionIds(), orderedIds = [...expectedIds].reverse(), removed = sections.at(-1)!;
-    const [deleted, changed] = await Promise.all([http(`${root}/sections/${removed}`, 'delete', { expectedIds: [] }), http(root + '/sections/order', 'put', { gradeBand: 'grade_9', expectedIds, orderedIds }, second)]);
+    const preview = await http(`${root}/sections/${removed}/deletion-preview`);
+    expect(preview.status).toBe(200);
+    const [deleted, changed] = await Promise.all([http(`${root}/sections/${removed}`, 'delete', { expectedIds: [], expectedRevision: preview.body.revision }), http(root + '/sections/order', 'put', { gradeBand: 'grade_9', expectedIds, orderedIds }, second)]);
     expect(deleted.status).toBe(200); expect([200, 409]).toContain(changed.status);
     expect(await sectionIds()).toEqual((changed.status === 200 ? orderedIds : expectedIds).filter((id) => id !== removed));
   });

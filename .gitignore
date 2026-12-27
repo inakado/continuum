@@ -14,6 +14,8 @@ logs
 # Node / TypeScript
 node_modules/
 .pnpm-store/
+# This workspace uses the root pnpm-lock.yaml.
+/package-lock.json
 dist/
 build/
 .turbo/

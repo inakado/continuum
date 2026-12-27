@@ -9,4 +9,6 @@ export const useAuthSession = (enabled = true) =>
     enabled,
     retry: false,
     staleTime: 30_000,
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
   });

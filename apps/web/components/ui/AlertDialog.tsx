@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionPortal } from './SessionPortal';
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { useRef, type ReactNode } from "react";
 import styles from "./alert-dialog.module.css";
@@ -38,7 +39,7 @@ export default function AlertDialog({
   const cancel = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value); }}>
-      <AlertDialogPrimitive.Portal>
+      <SessionPortal><AlertDialogPrimitive.Portal>
         <AlertDialogPrimitive.Overlay className={styles.overlay} />
         <AlertDialogPrimitive.Content className={styles.content} aria-busy={busy} onOpenAutoFocus={(event) => { event.preventDefault(); cancel.current?.focus(); }} onCloseAutoFocus={(event) => { if (returnFocus) { event.preventDefault(); returnFocus(); } }} onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
           <AlertDialogPrimitive.Title className={styles.title}>{title}</AlertDialogPrimitive.Title>
@@ -64,7 +65,7 @@ export default function AlertDialog({
             </AlertDialogPrimitive.Action>
           </div>
         </AlertDialogPrimitive.Content>
-      </AlertDialogPrimitive.Portal>
+      </AlertDialogPrimitive.Portal></SessionPortal>
     </AlertDialogPrimitive.Root>
   );
 }

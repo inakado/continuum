@@ -41,8 +41,14 @@ function MaterialRow({ artifact, lessonTitle, interactiveHref }: { artifact: Les
 
   return (
     <li>
-      {artifact.type === "interactive" ? <Link className={styles.materialAction} href={interactiveHref}><Play size={22} aria-hidden="true" /><span><strong>{artifactLabel(artifact.type)}</strong><small>Читать и исследовать</small></span><ChevronRight size={18} aria-hidden="true" /></Link> : <button className={styles.materialAction} disabled={opening} aria-label={`${artifactLabel(artifact.type)}: ${lessonTitle} (в новой вкладке)`} onClick={() => void open()} type="button">
-        <FileText size={22} aria-hidden="true" /><span><strong>{opening ? "Открываем…" : artifactLabel(artifact.type)}</strong><small>Откроется в новой вкладке</small></span><ArrowUpRight size={18} aria-hidden="true" />
+      {artifact.type === "interactive" ? <Link className={styles.materialAction} href={interactiveHref}><Play size={22} aria-hidden="true" /><span><strong>{artifactLabel(artifact.type)}</strong><small>Читать и исследовать</small></span><ChevronRight size={18} aria-hidden="true" /></Link> : <button className={styles.materialAction} disabled={opening} onClick={() => void open()} type="button">
+        <FileText size={22} aria-hidden="true" />
+        <span>
+          <strong>{opening ? "Открываем…" : artifactLabel(artifact.type)}</strong>{" "}
+          <small>Откроется в новой вкладке</small>{" "}
+          <span className={styles.srOnly}>— {lessonTitle}</span>
+        </span>
+        <ArrowUpRight size={18} aria-hidden="true" />
       </button>}
       {error ? <small role="alert">Не удалось открыть файл. Попробуйте ещё раз.</small> : null}
     </li>
@@ -73,10 +79,11 @@ export default function StudentLessonScreen({ lessonId }: { lessonId: string }) 
       <StudentChrome active="materials" />
       <main className={styles.lessonMain}>
         {query.isPending ? <div className={styles.state}>Загружаем занятие…</div> : null}
-        {query.isError ? (
+        {query.isError || query.data === null ? (
           <div className={styles.state} role="alert">
             <span>Занятие недоступно или ещё не опубликовано.</span>
             <Link href={backHref}>К материалам</Link>
+            <button type="button" onClick={() => void query.refetch()}>Повторить</button>
           </div>
         ) : null}
         {query.data ? (

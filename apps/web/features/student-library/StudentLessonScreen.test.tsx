@@ -27,9 +27,9 @@ it('keeps catalog context and exposes a single clear file action with optional m
   expect(back.searchParams.get('grade')).toBe('grade_7');
   expect(back.searchParams.get('q')).toBe('движение');
   expect(back.hash).toBe('#lesson-lesson-2');
-  expect(screen.getAllByRole('button', { name: /Конспект PDF: Движение/ })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: /^Конспект PDF Откроется в новой вкладке.*Движение$/ })).toHaveLength(1);
   expect(screen.getByText(lesson.artifacts[0].filename).closest('details')).not.toHaveAttribute('open');
-  fireEvent.click(screen.getByRole('button', { name: /Конспект PDF: Движение/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Конспект PDF Откроется в новой вкладке.*Движение$/ }));
   await waitFor(() => expect(replace).toHaveBeenCalledWith('https://files.example/lesson.pdf'));
   expect(tab.opener).toBeNull();
 });
@@ -38,7 +38,7 @@ it('closes the placeholder and offers retry when file opening fails', async () =
   vi.spyOn(window, 'open').mockReturnValue({ location: { replace: vi.fn() }, close } as unknown as Window);
   vi.mocked(studentLibraryApi.getArtifactView).mockRejectedValue(new Error('offline'));
   show();
-  const button = screen.getByRole('button', { name: /Конспект PDF: Движение/ });
+  const button = screen.getByRole('button', { name: /^Конспект PDF Откроется в новой вкладке.*Движение$/ });
   fireEvent.click(button);
   expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось открыть файл');
   expect(close).toHaveBeenCalledOnce();

@@ -1,9 +1,13 @@
 "use client";
 
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useRef, useState } from "react";
 import { useBulkDelete } from '@/features/teacher-bulk-actions/use-bulk-delete';
 import { SelectionCheckbox } from '@/features/teacher-bulk-actions/BulkActionBar';
 import { teacherStudentsQueryKeys } from '@/lib/query/keys';
+import { ApiError } from '@/lib/api/client';
+import { isWriteUnconfirmed } from '@/lib/api/write-outcome';
+import { leavePrompts, useCredentialNavigation, type AccessPhase } from './use-credential-navigation';
 import { teacherStudentsApi } from './teacher-students.api';
 import { MoreHorizontal } from "lucide-react";
 import type { GradeBand, SchoolClass, StudentCredential, TeacherStudent } from "@continuum/shared";
@@ -65,96 +69,173 @@ export function StudentRows({ students, busy, classes = [], selection, onSetActi
   </li>)}</ol>;
 }
 
-export default function TeacherStudentsScreen() {
-  const confirmation = useConfirmation();
+function useClassRoster() {
   const students = useTeacherStudents();
   const classes = useSchoolClasses();
+  async function readRoster(classId: string) {
+    const [freshClasses, freshStudents] = await Promise.all([
+      classes.refetch({ throwOnError: true }), students.refetch({ throwOnError: true }),
+    ]);
+    return { schoolClass: freshClasses.data?.classes.find((item) => item.id === classId), students: freshStudents.data?.students };
+  }
+  return {
+    students: students.data?.students,
+    classes: classes.data?.classes,
+    pending: students.isPending || classes.isPending,
+    failed: students.isError || classes.isError,
+    retry: () => { void students.refetch(); void classes.refetch(); },
+    readRoster,
+  };
+}
+
+function usePasswordReset() {
+  const reset = useResetStudentPassword();
+  const uncertain = useRef(new Map<string, string>());
+  const [credential, setCredential] = useState<StudentCredential | null>(null);
+  const [error, setError] = useState("");
+  const [phase, setPhase] = useState<AccessPhase>('idle');
+  function clear() {
+    setCredential(null);
+    setPhase(uncertain.current.size ? 'resetUnknown' : 'idle');
+  }
+  async function run(student: TeacherStudent) {
+    const requestId = uncertain.current.get(student.id) ?? crypto.randomUUID();
+    setError("");
+    setPhase('blocked');
+    try {
+      const result = await reset.mutateAsync({ studentId: student.id, requestId });
+      uncertain.current.delete(student.id);
+      if (result.credential) {
+        setCredential(result.credential);
+        setPhase('password');
+      } else {
+        clear();
+        setError("Пароль уже сброшен. Если не сохранили его, сбросьте ещё раз.");
+      }
+    } catch (reason) {
+      if (isWriteUnconfirmed(reason)) uncertain.current.set(student.id, requestId);
+      clear();
+      throw reason;
+    } finally { reset.reset(); }
+  }
+  const message = phase === 'resetUnknown' ? leavePrompts.resetUnknown.description : error;
+  return { credential, phase, error: message, run, clear, isPending: reset.isPending };
+}
+
+function useRosterActions() {
   const setActive = useSetStudentActive();
   const setAccess = useSetStudentAccess();
   const setClass = useSetStudentClass();
   const updateClass = useUpdateSchoolClass();
-  const reset = useResetStudentPassword();
+  const reset = usePasswordReset();
   const deleteClass = useDeleteSchoolClass();
-  const resetRequest = useRef<{ studentId: string; requestId: string } | null>(null);
-  const [filter, setFilter] = useState("all");
+  const pending = setActive.isPending || setAccess.isPending || setClass.isPending || updateClass.isPending || reset.isPending || deleteClass.isPending;
+  const conflict = deleteClass.error instanceof ApiError && deleteClass.error.code === "CLASS_ROSTER_CHANGED";
+  const error = setActive.error || setAccess.error || setClass.error || updateClass.error || (!conflict && deleteClass.error);
+  return { setActive, setAccess, setClass, updateClass, reset, deleteClass, pending, conflict, error };
+}
+
+function filterRoster(catalog: ReturnType<typeof useClassRoster>, classFilter: string, search: string) {
+  const schoolClasses = catalog.classes ?? [];
+  const selected = schoolClasses.find((item) => item.id === classFilter);
+  const filter = selected?.id ?? (classFilter === "none" ? "none" : "all");
+  const query = search.toLocaleLowerCase("ru");
+  const roster = (catalog.students ?? []).filter((student) =>
+    (filter === "all" || (filter === "none" ? !student.classId : student.classId === filter)) &&
+    `${student.name} ${student.login}`.toLocaleLowerCase("ru").includes(query));
+  const initialClassId = selected && !selected.isArchived ? selected.id : "new";
+  return { schoolClasses, selected, filter, roster, initialClassId };
+}
+
+function ClassFilter({ schoolClasses, value, onChange }: {
+  schoolClasses: SchoolClass[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const currentClasses = schoolClasses.filter((item) => !item.isArchived);
+  const archivedClasses = schoolClasses.filter((item) => item.isArchived);
+  return <label>Класс<StudentSelect value={value} onChange={(event) => onChange(event.target.value)}>
+    <option value="all">Все ученики</option><option value="none">Без класса</option>
+    {currentClasses.length > 0 && <optgroup label="Текущие классы">
+      {currentClasses.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.academicYear}–{item.academicYear + 1}</option>)}
+    </optgroup>}
+    {archivedClasses.length > 0 && <optgroup label="Архивные классы">
+      {archivedClasses.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.academicYear}–{item.academicYear + 1} · Архив</option>)}
+    </optgroup>}
+  </StudentSelect></label>;
+}
+
+export default function TeacherStudentsScreen() {
+  const removeManyRequest = useWriteAction(teacherStudentsApi.removeMany);
+  const restoreManyRequest = useWriteAction(teacherStudentsApi.restoreMany);
+  const confirmation = useConfirmation();
+  const catalog = useClassRoster();
+  const { setActive, setAccess, setClass, updateClass, reset, deleteClass, pending, conflict, error } = useRosterActions();
+  const [classFilter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<"list" | "single" | "bulk">("list");
   const [editingClass, setEditingClass] = useState(false);
   const [deletingClass, setDeletingClass] = useState(false);
-  const [credential, setCredential] = useState<StudentCredential | null>(null);
-  const [passwordError, setPasswordError] = useState("");
-  const schoolClasses = classes.data?.classes ?? [];
-  const currentClasses = schoolClasses.filter((item) => !item.isArchived);
-  const archivedClasses = schoolClasses.filter((item) => item.isArchived);
-  const selected = schoolClasses.find((item) => item.id === filter);
-  const otherBusy = setActive.isPending || setAccess.isPending || setClass.isPending || updateClass.isPending || reset.isPending || deleteClass.isPending;
-  const error = setActive.error || setAccess.error || setClass.error || updateClass.error || deleteClass.error;
-  const roster = (students.data?.students ?? []).filter((student) =>
-    (filter === "all" || (filter === "none" ? !student.classId : student.classId === filter)) &&
-    `${student.name} ${student.login}`.toLocaleLowerCase("ru").includes(search.toLocaleLowerCase("ru")));
+  const rosterHeading = useRef<HTMLHeadingElement>(null);
+  const [wizardPhase, setWizardPhase] = useState<AccessPhase>('idle');
+  const navigation = useCredentialNavigation(wizardPhase, reset.phase, Boolean(confirmation.dialog), () => {
+    setMode('list');
+    setWizardPhase('idle');
+    reset.clear();
+  });
+  const { schoolClasses, selected, filter, roster, initialClassId } = filterRoster(catalog, classFilter, search);
 
   const bulk = useBulkDelete({ scope: JSON.stringify([filter, search]), items: roster, queryKey: teacherStudentsQueryKeys.all(), label: student => student.name,
-    title: 'Удалить выбранных учеников?', description: 'Ученики исчезнут из списка и не смогут войти. Пароли, классы, доступы и результаты сохранятся. После удаления можно отменить всю операцию.',
-    remove: items => teacherStudentsApi.removeMany({ items: items.map(student => ({ id: student.id, expectedRevision: student.lifecycleRevision ?? 1 })) }),
-    restore: receipt => teacherStudentsApi.restoreMany(receipt),
+    title: 'Удалить выбранных учеников?', description: 'Ученики не смогут войти. Их данные сохранятся. Удаление можно отменить.',
+    remove: items => removeManyRequest({ items: items.map(student => ({ id: student.id, expectedRevision: student.lifecycleRevision ?? 1 })) }),
+    restore: receipt => restoreManyRequest(receipt),
   });
-  const busy = otherBusy || bulk.busy;
+  const busy = pending || bulk.busy;
 
-  async function resetPassword(student: TeacherStudent) {
-    if (resetRequest.current?.studentId !== student.id) {
-      resetRequest.current = { studentId: student.id, requestId: crypto.randomUUID() };
-    }
-    setPasswordError("");
-    try {
-      const result = await reset.mutateAsync(resetRequest.current);
-      resetRequest.current = null;
-      if (result.credential) setCredential(result.credential);
-      else setPasswordError("Пароль уже был сброшен. Если доступы не сохранились, выполните новый сброс.");
-    }
-    finally { reset.reset(); }
-  }
   function changeFilter(value: string) { setFilter(value); setEditingClass(false); setDeletingClass(false); }
 
-  return <div className={styles.page}>
-    <TeacherChrome active="students" />
+  return <div className={styles.page} onClickCapture={navigation.onClickCapture}>
+    <TeacherChrome active="students" beforeLogout={navigation.beforeLogout} />
     <main className={styles.main}>
-      {mode === "bulk" ? <SchoolClassWizard classes={schoolClasses} initialClassId={selected && !selected.isArchived ? selected.id : "new"} onClose={(id) => { setMode("list"); if (id) changeFilter(id); }} /> : credential ?
-        <StudentCredentials credentials={[credential]} classTitle={selected?.title ?? "Ученик"} onDone={() => confirmation.ask({ title: 'Закрыть доступы?', description: 'Сохраните логин и пароль перед закрытием. Повторно посмотреть пароль нельзя — только сбросить.', confirmText: 'Доступы сохранены', cancelText: 'Вернуться' }, () => setCredential(null))} /> : mode === "single" ?
+      {mode === "bulk" ? <SchoolClassWizard classes={schoolClasses} initialClassId={initialClassId} onPhaseChange={setWizardPhase}
+        onClose={(id) => { setWizardPhase('idle'); setMode("list"); if (id) changeFilter(id); }} /> : reset.credential ?
+        <StudentCredentials credentials={[reset.credential]} classTitle={selected?.title ?? "Ученик"} onDone={() => confirmation.ask(leavePrompts.password, reset.clear)} /> : mode === "single" ?
         <SingleStudentForm onClose={() => setMode("list")} /> : <div className={ui.workspace}>
         <div className={ui.sectionHeading}><div className={styles.intro}><h1>Ученики и доступы</h1><p>Классы, учётные записи и доступ к материалам</p></div><div className={ui.actions}>
           <button className={ui.secondary} onClick={() => setMode("single")}>Добавить ученика</button>
-          <button className={ui.primary} disabled={!classes.data} onClick={() => setMode("bulk")}>Добавить списком</button>
+          <button className={ui.primary} disabled={!catalog.classes} onClick={() => setMode("bulk")}>Добавить списком</button>
         </div></div>
         <div className={ui.toolbar}>
-          <label>Класс<StudentSelect value={filter} onChange={(event) => changeFilter(event.target.value)}>
-            <option value="all">Все ученики</option><option value="none">Без класса</option>
-            {currentClasses.length > 0 && <optgroup label="Текущие классы">
-              {currentClasses.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.academicYear}–{item.academicYear + 1}</option>)}
-            </optgroup>}
-            {archivedClasses.length > 0 && <optgroup label="Архивные классы">
-              {archivedClasses.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.academicYear}–{item.academicYear + 1} · Архив</option>)}
-            </optgroup>}
-          </StudentSelect></label>
+          <ClassFilter schoolClasses={schoolClasses} value={filter} onChange={changeFilter} />
           <label>Поиск<SearchField label="Поиск" placeholder="ФИО или логин" value={search} onValueChange={setSearch} /></label>
         </div>
         {selected && <div className={ui.classHeading}><div><h2>{selected.title}{selected.isArchived ? " · Архив" : ""}</h2><p>{selected.grade} класс · {selected.academicYear}–{selected.academicYear + 1} · Учеников: {selected.studentCount}</p></div><div className={ui.actions}>
           <button className={ui.back} onClick={() => setEditingClass(!editingClass)}>{editingClass ? "Отменить" : "Изменить класс"}</button>
-          <button className={ui.back} disabled={busy} onClick={() => { if (selected.isArchived) updateClass.mutate({ id: selected.id, input: { isArchived: false } }); else confirmation.ask({ title: 'Архивировать класс?', description: `«${selected.title}» перейдёт в архив. Ученики и их доступы сохранятся, добавление в этот класс будет недоступно. Класс можно восстановить.`, confirmText: 'В архив' }, () => updateClass.mutateAsync({ id: selected.id, input: { isArchived: true } })); }}>{selected.isArchived ? "Восстановить" : "В архив"}</button>
-          <button className={ui.dangerLink} disabled={busy} onClick={() => { setDeletingClass(!deletingClass); setEditingClass(false); }}>Удалить класс</button>
+          <button className={ui.back} disabled={busy} onClick={() => { if (selected.isArchived) updateClass.mutate({ id: selected.id, input: { isArchived: false } }); else confirmation.ask({ title: 'Архивировать класс?', description: `В архивный класс «${selected.title}» нельзя добавлять учеников. Все доступы сохранятся.`, confirmText: 'В архив' }, () => updateClass.mutateAsync({ id: selected.id, input: { isArchived: true } })); }}>{selected.isArchived ? "Восстановить" : "В архив"}</button>
+          <button className={ui.dangerLink} disabled={busy || !catalog.students} onClick={() => { deleteClass.reset(); setDeletingClass(!deletingClass); setEditingClass(false); }}>Удалить класс</button>
         </div></div>}
-        {deletingClass && selected && <DeleteClassPanel key={selected.id} schoolClass={selected} busy={busy} onCancel={() => setDeletingClass(false)} onConfirm={(deleteStudents) => deleteClass.mutate({ id: selected.id, deleteStudents }, { onSuccess: () => changeFilter("all") })} />}
+        {deletingClass && selected && <DeleteClassPanel key={selected.id} schoolClass={selected} students={catalog.students} busy={busy} conflict={conflict}
+          readRoster={() => catalog.readRoster(selected.id)}
+          onCancel={(reviewRoster) => {
+            setDeletingClass(false);
+            if (reviewRoster) {
+              setSearch("");
+              rosterHeading.current?.focus();
+            }
+          }}
+          onConfirm={(input) => deleteClass.mutate({ id: selected.id, ...input }, { onSuccess: () => changeFilter("all") })} />}
         {editingClass && selected && <form key={selected.id} className={ui.toolbar} onSubmit={(event) => {
           event.preventDefault(); const form = new FormData(event.currentTarget);
           updateClass.mutate({ id: selected.id, input: { title: String(form.get("title")).trim(), grade: Number(form.get("grade")), academicYear: Number(form.get("year")) } }, { onSuccess: () => setEditingClass(false) });
         }}><label>Название<input name="title" defaultValue={selected.title} maxLength={40} required /></label><label>Параллель<StudentSelect name="grade" defaultValue={selected.grade}>{[7, 8, 9, 10, 11].map((value) => <option key={value} value={value}>{value} класс</option>)}</StudentSelect></label><label>Начало учебного года<input name="year" type="number" min={2020} max={2100} defaultValue={selected.academicYear} required /></label><button className={ui.primary} disabled={busy}>Сохранить</button></form>}
         {bulk.notices}
-        {error && <p className={ui.error} role="alert">{error.message}</p>}{passwordError && <p className={ui.error} role="alert">{passwordError}</p>}
-        {students.isPending || classes.isPending ? <p className={styles.empty}>Загружаем учеников и классы…</p> : students.isError || classes.isError ? <div className={ui.notice} role="alert">Не удалось загрузить данные. <button className={ui.back} onClick={() => { void students.refetch(); void classes.refetch(); }}>Повторить</button></div> : <section className={styles.roster}>
-          <div className={styles.rosterHeading}><h2>Ученики</h2><span>Всего: {roster.length}</span></div>{bulk.bar}
-          <StudentRows selection={bulk} students={roster} classes={schoolClasses} busy={busy} onDelete={(student, returnFocus) => bulk.ask([student], returnFocus)} onSetClass={(student, classId) => setClass.mutate({ studentId: student.id, classId })} onResetPassword={(student, returnFocus) => confirmation.ask({ title: 'Сбросить пароль?', description: `«${student.name}»: прежний пароль перестанет работать, все сеансы ученика будут завершены. Новый пароль нужно будет сохранить и передать ученику.`, confirmText: 'Сбросить пароль', destructive: true, returnFocus }, () => resetPassword(student))} onSetActive={(student) => setActive.mutate({ studentId: student.id, input: { isActive: !student.isActive } })} onSetAccess={(student, gradeBand, enabled) => setAccess.mutate({ studentId: student.id, gradeBand, enabled })} />
+        {error && <p className={ui.error} role="alert">{error.message}</p>}{reset.error && <p className={ui.error} role="alert">{reset.error}</p>}
+        {catalog.pending ? <p className={styles.empty}>Загружаем учеников и классы…</p> : catalog.failed ? <div className={ui.notice} role="alert">Не удалось загрузить данные. <button className={ui.back} onClick={catalog.retry}>Повторить</button></div> : <section className={styles.roster}>
+          <div className={styles.rosterHeading}><h2 ref={rosterHeading} tabIndex={-1}>Ученики</h2><span>Всего: {roster.length}</span></div>{bulk.bar}
+          <StudentRows selection={bulk} students={roster} classes={schoolClasses} busy={busy} onDelete={(student, returnFocus) => bulk.ask([student], returnFocus)} onSetClass={(student, classId) => setClass.mutate({ studentId: student.id, classId })} onResetPassword={(student, returnFocus) => confirmation.ask({ title: 'Сбросить пароль?', description: `${student.name} выйдет из аккаунта на всех устройствах. Передайте ученику новый пароль.`, confirmText: 'Сбросить пароль', destructive: true, returnFocus }, () => reset.run(student))} onSetActive={(student) => setActive.mutate({ studentId: student.id, input: { isActive: !student.isActive } })} onSetAccess={(student, gradeBand, enabled) => setAccess.mutate({ studentId: student.id, gradeBand, enabled })} />
         </section>}
       </div>}
     </main>
-    {confirmation.dialog}{bulk.dialog}
+    {confirmation.dialog}{bulk.dialog}{navigation.dialog}
   </div>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useState } from 'react';
 import type { AssessmentAnswer, AssessmentWorkAnswerCheck, AssessmentWorkDetail, PublicAssessmentItem } from '@continuum/shared';
 import AssessmentQuestions from '@/components/assessment/AssessmentQuestions';
@@ -28,6 +29,7 @@ function TrialQuestions({ items, workId, source, dirty }: { items: AssessmentWor
 }
 
 export default function WorkPreview({ id, revision, items, dirty, readOnly = false, versionNumber }: { id: string; revision: number; items: AssessmentWorkDetail['items']; dirty: boolean; readOnly?: boolean; versionNumber?: number }) {
+  const freezeRequest = useWriteAction(teacherWorksApi.freeze);
   const [version, setVersion] = useState<number | null>(null);
   const [freezing, setFreezing] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +37,7 @@ export default function WorkPreview({ id, revision, items, dirty, readOnly = fal
   async function freeze() {
     setFreezing(true); setError('');
     try {
-      const result = await teacherWorksApi.freeze(id, revision);
+      const result = await freezeRequest(id, revision);
       setVersion(result.number);
     } catch (reason) {
       setError(apiErrorMessage(reason, 'Не удалось сохранить версию. Повторите попытку.'));

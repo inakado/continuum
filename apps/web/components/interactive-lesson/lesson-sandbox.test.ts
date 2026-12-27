@@ -19,6 +19,30 @@ describe('interactive sandbox and persistence boundary', () => {
     expect(result).toContain("form-action 'none'");
     expect(result).not.toContain("script-src *");
   });
+  it('keeps fragment links inside the lesson and moves focus to the indicated element', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument!;
+      doc.open();
+      doc.write(sandboxDocument('<a href="#demo"><span>дем. 1</span></a><a href="#missing">?</a><figure id="demo"></figure>'));
+      doc.close();
+      const target = doc.getElementById('demo')!;
+      let scrolled = false;
+      target.scrollIntoView = () => { scrolled = true; };
+      const activate = (selector: string) =>
+        doc.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(activate('a span')).toBe(false);
+      expect(scrolled).toBe(true);
+      expect(doc.activeElement).toBe(target);
+      expect(activate('a[href="#missing"]')).toBe(false);
+      expect(doc.activeElement).toBe(target);
+      target.blur();
+      expect(target.hasAttribute('tabindex')).toBe(false);
+    } finally {
+      frame.remove();
+    }
+  });
   it('does not allow a package to write arbitrary answer identifiers', () => {
     expect(filterReaderState({ readingScale: 90, answers: { motion: 'incorrect', stranger: 'correct' } }, manifest)).toEqual({ readingScale: 90, answers: { motion: 'incorrect' } });
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionDialogPortal } from './SessionDialogPortal';
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
 import styles from "./dialog.module.css";
@@ -29,7 +30,7 @@ export default function Dialog({
 }: DialogProps) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
+      <SessionDialogPortal>
         <DialogPrimitive.Overlay className={`${styles.overlay} ${overlayClassName}`} />
         <DialogPrimitive.Content className={`${styles.content} ${className}`} onCloseAutoFocus={onCloseAutoFocus} onEscapeKeyDown={onEscapeKeyDown}>
           {title ? <DialogPrimitive.Title className={styles.title}>{title}</DialogPrimitive.Title> : null}
@@ -40,7 +41,7 @@ export default function Dialog({
           ) : null}
           {children}
         </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
+      </SessionDialogPortal>
     </DialogPrimitive.Root>
   );
 }

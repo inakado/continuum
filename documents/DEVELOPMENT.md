@@ -5,9 +5,10 @@
 ## Prerequisites / Env
 
 - Node.js `24.x`.
-- pnpm `10.11.1` через Corepack.
+- pnpm `10.11.1` через Corepack. Для всех пакетов используется корневой `pnpm-lock.yaml`. Не создавайте второй lockfile через npm.
 - `API_PORT` — default `3000`.
 - `NEXT_PUBLIC_API_BASE_URL` — default `http://localhost:3000`.
+- Для PDF библиотеки `BETTER_AUTH_URL` задаёт доступный браузеру origin без пути. Локально он совпадает с адресом API, по умолчанию `http://localhost:${API_PORT:-3000}`. В production к origin добавляется `/api` по схеме Nginx. Для smoke переменная `API_URL` должна указывать на этот же API.
 - Backend использует `DATABASE_URL` или `POSTGRES_*`.
 - Storage использует `S3_*`; локально это MinIO.
 - В агентской sandbox-сессии `CI=true pnpm install --frozen-lockfile` не запускается.
@@ -17,9 +18,9 @@
 ## Dev Runbook
 
 1. `pnpm dev:infra` — PostgreSQL и MinIO.
-2. `pnpm dev:backend` — NestJS API в Docker.
+2. `pnpm dev:backend` — NestJS API в Docker. При первом переходе на Alpine используйте `docker compose up -d --build api` после запуска инфраструктуры.
 3. `pnpm dev:web` — Next.js на `http://localhost:3001`.
-4. `pnpm smoke` — `/health`, `/ready` и `/login`.
+4. `pnpm smoke` проверяет HTTP 200 для `/health`, `/ready` и `/login`, для входа также `text/html`. Проверка не следует перенаправлениям и не печатает тела ответов. По умолчанию используются `localhost` и порты 3000/3001. Для отдельного стенда укажите его `API_PORT`, `WEB_PORT` и `SMOKE_HOST` (`127.0.0.1` или `localhost`).
 
 Worker, Redis и TeX Live не входят в целевой runtime.
 
@@ -50,9 +51,11 @@ Turbo хранит архивы результатов в `.turbo/cache`. В `tu
 docker compose exec -T api sh -lc "cd /app/apps/api && pnpm smoke:auth"
 ```
 
+Оба API smoke-скрипта запрещают переход по редиректам. При ошибке запроса сообщают этап и, если получен ответ, HTTP-статус. Тела ответов, логины и подписанные ссылки в диагностику не включаются. Обработку ошибок можно проверить без сервера через `node --test apps/api/scripts/smoke.test.mjs`.
+
 ### API integration tests
 
-Запускать только с локальной PostgreSQL и поднятым локальным API на `localhost:3000` внутри контейнера. Для банка, конструктора и назначений также нужен MinIO, доступный API по `S3_ENDPOINT`. Наборы классов, банка, работ и назначений используют настоящие Better Auth и HTTP, создают собственных тестовых пользователей и удаляют только свои записи и S3-объекты. Не направлять тесты на production-БД или bucket.
+Запускать только с локальной PostgreSQL и поднятым локальным API на `localhost:3000` внутри контейнера. Для банка, конструктора и назначений также нужен MinIO, доступный API по `S3_ENDPOINT`. HTTP-сервер для этих тестов запускайте в режиме разработки. При `NODE_ENV=test` Better Auth пропускает проверку Origin. Для интеграционных тестов обязательны отдельная одноразовая БД и отдельный тестовый bucket. Наборы используют общий каталог и меняют данные через HTTP и Prisma. `test:integration` выполняет файлы по очереди. Не запускайте два набора одновременно на одной БД, поскольку изменение списка тем влияет даже на запросы с фильтром. Нельзя направлять их на рабочую локальную или production-среду. `stableId` в банке уникален глобально. Для архивов применять `fixtureId` или `isolatedArchive`, для изменяющих действий проверять принадлежность созданному набору и выбирать UUID из квитанции.
 
 ```bash
 docker compose exec -T api sh -lc "pnpm --filter @continuum/api test:integration"
@@ -80,7 +83,15 @@ pnpm --filter @continuum/api smoke:library
 
 Управление учениками проверяется через `/teacher/students`: отдельное создание, мастер массового создания с проверкой списка, CSV/печать, перевод, архивирование/удаление класса, сброс пароля и удаление ученика. Деактивация и сброс пароля отзывают student-сессии; зачисление в класс выдаёт доступ параллели. Повторные запросы, общая база преподавателей и изоляция ключей агентов проверяются integration-тестами. Печатную геометрию и мобильный layout проверять отдельно в браузере — component tests их не подтверждают.
 
+## Образ API для разработки
+
+По умолчанию `apps/api/Dockerfile` задаёт единый образ Node для разработки и выпуска. Уберите устаревшее переопределение `NODE_RUNTIME_IMAGE` на Debian. Тома `api_node_modules_musl`, `api_app_node_modules_musl` и `api_shared_node_modules_musl` заполняются Linux-зависимостями из образа. Старые тома можно сохранить для возврата к прежней версии. Тома PostgreSQL и MinIO остаются на месте.
+
+Prisma получает движок при сборке. При старте API проверяет зависимости, собирает shared и заново генерирует клиент по текущей схеме. При ошибке запуск прерывается. [Диагностика зависимостей](ops/TROUBLESHOOTING.md#версия-зависимости-в-dev-api-volume-отстаёт-от-lockfile).
+
 ## Prisma / Migrations
+
+Обновляйте `prisma`, `@prisma/client` и `@prisma/adapter-pg` согласованно. После обновления проверяйте версии в контейнере через `pnpm --filter @continuum/api exec prisma version` и `pnpm --filter @continuum/api list @prisma/adapter-pg`. Старые тома зависимостей могут сохранить прежний клиент. Для проверки обновления используйте новую сборку с отдельными томами и одноразовой БД.
 
 Создание локальной миграции:
 

@@ -85,3 +85,10 @@ it('uses the latest leave guard after parent props change', async () => {
   expect(previous).not.toHaveBeenCalled();
   expect(state.logout).not.toHaveBeenCalled();
 });
+
+it.each([1, 12])('keeps the profile label readable alongside %i unread reports', unreadCount => {
+  render(<ContinuumHeader homeHref="/teacher" profileMenu={{ label: 'Обращения', href: '/teacher/feedback', unreadCount }} />);
+  const button = screen.getByRole('button', { name: 'Профиль: Александр, Новые обращения: ' + unreadCount });
+  expect(button.textContent?.trim()).toBe('Александр');
+  expect(button.querySelector('[data-count]')).toHaveAttribute('data-count', unreadCount === 1 ? '1' : '9+');
+});

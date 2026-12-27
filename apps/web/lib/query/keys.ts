@@ -10,6 +10,7 @@ export const studentLibraryQueryKeys = {
 
 export const teacherLibraryQueryKeys = {
   all: () => ["teacher-library"] as const,
+  removal: (visit?: string) => ["teacher-library", "section-removal", visit] as const,
   lesson: (lessonId: string) => ["teacher-library", "lesson", lessonId] as const,
   interactiveArtifact: (actorId: string, artifactId: string) => ["teacher-library", "interactive", actorId, artifactId] as const,
 } as const;
@@ -19,10 +20,12 @@ export const teacherStudentsQueryKeys = {
   classes: () => ["teacher-students", "classes"] as const,
 } as const;
 
+const bankCatalog = ['teacher-assessment-bank', 'catalog'] as const;
 export const teacherBankQueryKeys = {
   all: () => ['teacher-assessment-bank'] as const,
-  list: (query: object) => ['teacher-assessment-bank', 'list', query] as const,
-  task: (id: string, version?: number) => ['teacher-assessment-bank', 'task', id, version ?? 'latest'] as const,
+  catalog: () => bankCatalog,
+  list: (query: object) => [...bankCatalog, 'list', query] as const,
+  task: (id: string, version?: number) => [...bankCatalog, 'task', id, version ?? 'latest'] as const,
   importTask: (id: string, stableId: string) => ['teacher-assessment-bank', 'import', id, stableId] as const,
   correctionImpact: (id: string, importId: string, version: number) => ['teacher-assessment-bank', 'correction-impact', id, importId, version] as const,
   duplicates: (id: string) => ['teacher-assessment-bank', 'duplicates', id] as const,
@@ -40,7 +43,8 @@ export const assignmentQueryKeys = {
   all: () => ['teacher-assignments'] as const,
   list: () => ['teacher-assignments', 'list'] as const,
   prepare: (id: string, version?: number) => ['teacher-assignments', 'prepare', id, version ?? 'draft'] as const,
-  report: (id: string) => ['teacher-assignments', 'report', id] as const,
+  reports: () => ['teacher-assignments', 'report'] as const,
+  report: (id: string) => [...assignmentQueryKeys.reports(), id] as const,
   revocation: (id: string) => ['teacher-assignments', 'revocation', id] as const,
 } as const;
 export const studentWorkQueryKeys = {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CreateLessonInputSchema,
+  DeleteLibrarySectionInputSchema,
+  DeleteLibraryInputSchema,
   GradeBandSchema,
   LessonDetailSchema,
   StudentLibrarySchema,
@@ -12,6 +14,16 @@ import {
 const id = "123e4567-e89b-12d3-a456-426614174000";
 
 describe("library contracts", () => {
+  it("requires the reviewed section revision only for section deletion", () => {
+    const input = { expectedIds: [id], expectedRevision: "a".repeat(64) };
+    expect(DeleteLibrarySectionInputSchema.parse(input)).toEqual(input);
+    expect(DeleteLibraryInputSchema.safeParse(input).success).toBe(false);
+    for (const invalid of [{ expectedIds: [] }, { ...input, expectedRevision: " " },
+      { ...input, expectedIds: [id, id] }, { ...input, extra: true }]) {
+      expect(DeleteLibrarySectionInputSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   it('accepts only a complete, unique permutation and a supported ordering scope', () => {
     const second = '123e4567-e89b-12d3-a456-426614174001';
     const foreign = '123e4567-e89b-12d3-a456-426614174002';

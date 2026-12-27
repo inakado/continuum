@@ -1,5 +1,6 @@
 "use client";
 
+import { SessionPortal } from '@/components/ui/SessionPortal';
 import * as Lightbox from '@ramka/react/lightbox';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -60,12 +61,12 @@ function ViewerControls({ multiple, nested }: { multiple: boolean; nested: boole
 
 export default function SolutionPhotoViewer({ photos, sizes, measure, parentDialog }: Props) {
   const multiple = photos.length > 1;
-  return <Lightbox.Portal container={parentDialog ?? undefined}>
+  return <SessionPortal><Lightbox.Portal container={parentDialog ?? undefined}>
     <Lightbox.Backdrop className={styles.galleryBackdrop} />
     <Lightbox.Content className={styles.gallery} aria-label="Фотографии решения">
       <ViewerControls multiple={multiple} nested={Boolean(parentDialog)} />
       <Lightbox.Stage className={styles.stage}>
-        <Lightbox.Slides className={styles.slides} preload={1} aria-label="Фотографии" aria-roledescription="карусель">
+        <Lightbox.Slides className={styles.slides} tabIndex={multiple ? 0 : undefined} preload={1} aria-label="Фотографии" aria-roledescription="карусель">
           {photos.map((photo, index) => <PhotoSlide key={photo.id + photo.url} photo={photo} index={index} size={sizes[photo.url]} measure={measure} />)}
         </Lightbox.Slides>
       </Lightbox.Stage>
@@ -74,5 +75,5 @@ export default function SolutionPhotoViewer({ photos, sizes, measure, parentDial
         <Lightbox.Next aria-label="Следующее фото"><ChevronRight aria-hidden="true" /></Lightbox.Next>
       </nav>}
     </Lightbox.Content>
-  </Lightbox.Portal>;
+  </Lightbox.Portal></SessionPortal>;
 }

@@ -2,6 +2,19 @@ import { BULK_ACTION_LIMIT } from './bulk-actions';
 import { z } from "zod";
 import { GradeBandSchema } from "./library";
 
+// Precondition only. The session cookie remains the source of identity.
+export const EXPECTED_USER_HEADER = 'x-continuum-user-id';
+export const SESSION_USER_CHANGED = 'SESSION_USER_CHANGED';
+
+// Explicit allowlist for the browser. The auth adapter's internal User carries additional fields.
+export const BrowserAuthUserSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  username: z.string().min(1),
+  role: z.enum(["admin", "teacher", "student"]),
+  isActive: z.boolean(),
+});
+
 export const TeacherStudentSchema = z.object({
   lifecycleRevision: z.number().int().positive().optional(),
   id: z.uuid(),

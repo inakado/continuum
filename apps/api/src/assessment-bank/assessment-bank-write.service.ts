@@ -14,6 +14,16 @@ import { validateAssessmentCorrection, type BankCorrection } from './assessment-
 
 const json = (value: object): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
+function confirmedImport(result: Prisma.JsonValue, correction?: BankCorrection) {
+  const saved = AssessmentImportResultSchema.parse(result);
+  if (saved.correction?.taskId !== correction?.taskId ||
+      saved.correction?.sourceVersion !== correction?.expectedVersion ||
+      saved.correction?.impact?.hash !== correction?.expectedImpactHash) {
+    throw new ConflictException('Этот пакет уже подтверждён другим действием. Загрузите пакет заново.');
+  }
+  return saved;
+}
+
 @Injectable()
 export class AssessmentBankWriteService {
   private readonly logger = new Logger(AssessmentBankWriteService.name);
@@ -135,11 +145,7 @@ export class AssessmentBankWriteService {
       await lockAssessmentBank(tx, 'write');
       const preview = await tx.assessmentBankImport.findFirst({ where: { id, teacherId } });
       if (!preview) throw new NotFoundException('Проверка пакета не найдена.');
-      if (preview.result) {
-        const saved = AssessmentImportResultSchema.parse(preview.result);
-        if (correction && (saved.correction?.taskId !== correction.taskId || saved.correction.sourceVersion !== correction.expectedVersion || saved.correction.impact?.hash !== correction.expectedImpactHash)) throw new ConflictException('Этот пакет уже подтверждён другим действием. Загрузите исправление заново.');
-        return saved;
-      }
+      if (preview.result) return confirmedImport(preview.result, correction);
       if (preview.expiresAt.getTime() <= Date.now()) throw new GoneException('Срок предпросмотра истёк. Загрузите пакет повторно.');
       const entries = StoredAssessmentImportSchema.parse(preview.data);
       const validation = correction ? await validateAssessmentCorrection(tx, teacherId, correction, entries) : null;

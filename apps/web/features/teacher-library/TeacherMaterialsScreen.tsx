@@ -8,6 +8,7 @@ import type {
   LessonArtifact,
   LessonArtifactType,
   LibrarySection,
+  TeacherLibrary,
 } from "@continuum/shared";
 import {
   ArrowLeft,
@@ -25,7 +26,6 @@ import { teacherLibraryApi } from "./teacher-library.api";
 import {
   useCreateLesson,
   useCreateSection,
-  usePublishLesson,
   usePublishSection,
   useTeacherLesson,
   useTeacherLibrary,
@@ -33,6 +33,7 @@ import {
   useUpdateSection,
   useUploadLessonArtifact,
 } from "./use-teacher-library";
+import { latestArtifacts, usePublishLesson } from "./use-lesson-publication";
 import styles from "./teacher-library.module.css";
 import { useMaterialsNavigation } from "./use-materials-navigation";
 import LibraryDeleteAction from './LibraryDeleteAction';
@@ -60,18 +61,25 @@ const lessonCount = (count: number) => {
   return `${count} ${noun}`;
 };
 
-function NewLessonForm({ sectionId }: { sectionId: string }) {
-  const [title, setTitle] = useState("");
+function useTitleForm() {
+  const [form, setForm] = useState({ title: "", editing: false });
+  const edit = (title = form.title) => setForm({ title, editing: true });
+  const cancel = () => setForm((current) => ({ ...current, editing: false }));
+  const saved = (submitted: string) => setForm((current) =>
+    current.title.trim() === submitted ? { title: "", editing: false } : current,
+  );
+  return { ...form, edit, cancel, saved };
+}
+
+function NewLessonForm({ sectionId, catalogError }: { sectionId: string; catalogError: boolean }) {
+  const { title, edit, saved } = useTitleForm();
   const createLesson = useCreateLesson();
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedTitle = title.trim();
-    if (!normalizedTitle) return;
-    createLesson.mutate(
-      { sectionId, title: normalizedTitle },
-      { onSuccess: () => setTitle("") },
-    );
+    if (catalogError || !normalizedTitle) return;
+    createLesson.submit({ sectionId, title: normalizedTitle }, () => saved(normalizedTitle));
   };
 
   return (
@@ -83,24 +91,26 @@ function NewLessonForm({ sectionId }: { sectionId: string }) {
       <input
         id={`lesson-${sectionId}`}
         value={title}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => edit(event.target.value)}
         placeholder="Добавить занятие"
         maxLength={200}
       />
-      <button disabled={createLesson.isPending || title.trim().length === 0} type="submit">
+      <button disabled={catalogError || createLesson.isPending || title.trim().length === 0} type="submit">
         {createLesson.isPending ? "Добавляем…" : "Добавить"}
       </button>
       {createLesson.isError ? (
-        <span className={styles.formError} role="alert">Не удалось добавить занятие.</span>
+        <span className={styles.formError} role="alert">
+          {createLesson.uncertain ? "Ответ не получен. Проверьте список занятий перед повтором." : "Не удалось добавить занятие."}
+        </span>
       ) : null}
+      {createLesson.dialog}
     </form>
   );
 }
 
 function SectionTitle({ section }: { section: LibrarySection }) {
   const updateSection = useUpdateSection();
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(section.title);
+  const { editing, title, edit, cancel, saved } = useTitleForm();
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -108,22 +118,25 @@ function SectionTitle({ section }: { section: LibrarySection }) {
     if (!normalized) return;
     updateSection.mutate(
       { sectionId: section.id, title: normalized },
-      { onSuccess: () => setEditing(false) },
+      { onSuccess: () => saved(normalized) },
     );
   };
 
   if (editing) {
     return (
-      <form className={styles.inlineEdit} onSubmit={submit} onClick={(event) => event.stopPropagation()}>
-        <input
-          aria-label="Название раздела"
-          autoFocus
-          maxLength={160}
-          onChange={(event) => setTitle(event.target.value)}
-          value={title}
-        />
-        <button disabled={updateSection.isPending || !title.trim()} type="submit">Сохранить</button>
-        <button className={styles.cancelButton} onClick={() => setEditing(false)} type="button">Отмена</button>
+      <form onSubmit={submit} onClick={(event) => event.stopPropagation()}>
+        <div className={styles.inlineEdit}>
+          <input
+            aria-label="Название раздела"
+            autoFocus
+            maxLength={160}
+            onChange={(event) => edit(event.target.value)}
+            value={title}
+          />
+          <button disabled={updateSection.isPending || !title.trim()} type="submit">Сохранить</button>
+          <button className={styles.cancelButton} onClick={cancel} type="button">Отмена</button>
+        </div>
+        {updateSection.isError && <p className={styles.formError} role="alert">Не удалось сохранить название раздела.</p>}
       </form>
     );
   }
@@ -136,8 +149,8 @@ function SectionTitle({ section }: { section: LibrarySection }) {
         className={styles.iconButton}
         onClick={(event) => {
           event.stopPropagation();
-          setTitle(section.title);
-          setEditing(true);
+          if (updateSection.isError) updateSection.reset();
+          edit(section.title);
         }}
         type="button"
       >
@@ -148,6 +161,7 @@ function SectionTitle({ section }: { section: LibrarySection }) {
 }
 
 type SectionBlockProps = {
+  catalogError: boolean;
   section: LibrarySection;
   open: boolean;
   selectedLessonId: string | null;
@@ -161,7 +175,7 @@ type SectionBlockProps = {
   onMove: (scope: LibraryOrderScope, id: string, position: number) => void;
 };
 
-function SectionBlock({ section, open, selectedLessonId, onToggle, onSelectLesson, gradeBand, index, sectionIds, pending, drag, onMove }: SectionBlockProps) {
+function SectionBlock({ section, open, catalogError, selectedLessonId, onToggle, onSelectLesson, gradeBand, index, sectionIds, pending, drag, onMove }: SectionBlockProps) {
   const publishSection = usePublishSection();
   const sectionScope: LibraryOrderScope = { kind: 'sections', gradeBand };
   const lessonScope: LibraryOrderScope = { kind: 'lessons', sectionId: section.id };
@@ -195,8 +209,9 @@ function SectionBlock({ section, open, selectedLessonId, onToggle, onSelectLesso
             Опубликовать
           </button>
         ) : null}
-        <LibraryDeleteAction icon target={{ kind: 'section', id: section.id, expectedIds: section.lessons.map((lesson) => lesson.id) }} title={section.title} />
+        <LibraryDeleteAction icon target={{ kind: 'section', section, id: section.id, expectedIds: section.lessons.map((lesson) => lesson.id) }} title={section.title} />
       </div>
+      {publishSection.isError && <p className={styles.formError} role="alert">Не удалось опубликовать раздел.</p>}
 
       {open ? (
         <div className={styles.sectionBody}>
@@ -223,7 +238,7 @@ function SectionBlock({ section, open, selectedLessonId, onToggle, onSelectLesso
               </li>
             ))}
           </ol>
-          <NewLessonForm sectionId={section.id} />
+          <NewLessonForm sectionId={section.id} catalogError={catalogError} />
         </div>
       ) : null}
     </section>
@@ -232,28 +247,23 @@ function SectionBlock({ section, open, selectedLessonId, onToggle, onSelectLesso
 
 type ArtifactSlotProps = {
   artifact?: LessonArtifact;
+  publishing: boolean;
   lessonId: string;
   type: LessonArtifactType;
   title: string;
   versions?: LessonArtifact[];
 };
 
-function ArtifactSlot({ artifact, lessonId, type, title, versions = [] }: ArtifactSlotProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const uploadArtifact = useUploadLessonArtifact();
+function useArtifactOpen(artifact?: LessonArtifact) {
   const [opening, setOpening] = useState(false);
-  const isInteractive = type === "interactive";
-
-  const upload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    uploadArtifact.mutate({ lessonId, type, file });
-    event.target.value = "";
-  };
+  const [openErrorId, setOpenErrorId] = useState<string | null>(null);
+  const isInteractive = artifact?.type === "interactive";
 
   const open = async () => {
     if (!artifact) return;
     const tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+    setOpenErrorId(null);
     setOpening(true);
     try {
       const result = await teacherLibraryApi.getArtifactView(artifact.id);
@@ -261,11 +271,38 @@ function ArtifactSlot({ artifact, lessonId, type, title, versions = [] }: Artifa
       else window.location.assign(result.url);
     } catch {
       tab?.close();
-      setOpening(false);
-      return;
+      setOpenErrorId(artifact.id);
     } finally {
       setOpening(false);
     }
+  };
+
+  const label = opening ? "Открываем…" : isInteractive ? "Скачать пакет" : "Открыть PDF";
+  const error = openErrorId === artifact?.id
+    ? isInteractive ? "Не удалось скачать пакет." : "Не удалось открыть PDF."
+    : null;
+  return { open, opening, label, error };
+}
+
+function uploadMessage(error: Error | null, interactive: boolean) {
+  if (!error) return null;
+  if (error instanceof ApiError && (interactive || error.code === 'REQUEST_NOT_SENT')) return error.message;
+  return "Не удалось загрузить файл.";
+}
+
+function ArtifactSlot({ artifact, lessonId, type, title, publishing, versions = [] }: ArtifactSlotProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const uploadArtifact = useUploadLessonArtifact(lessonId);
+  const busy = publishing || uploadArtifact.isPending;
+  const view = useArtifactOpen(artifact);
+  const isInteractive = type === "interactive";
+  const uploadError = uploadMessage(uploadArtifact.error, isInteractive);
+
+  const upload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    uploadArtifact.mutate({ lessonId, type, file });
+    event.target.value = "";
   };
 
   return (
@@ -295,18 +332,20 @@ function ArtifactSlot({ artifact, lessonId, type, title, versions = [] }: Artifa
           accept={isInteractive ? ".zip,application/zip,application/x-zip-compressed" : ".pdf,application/pdf"}
           aria-label={`${title}: выберите файл`}
           className={styles.visuallyHidden}
+          disabled={busy}
           onChange={upload}
           ref={inputRef}
           type="file"
         />
-        <button disabled={uploadArtifact.isPending} onClick={() => inputRef.current?.click()} type="button">
+        <button disabled={busy} onClick={() => inputRef.current?.click()} type="button">
           {uploadArtifact.isPending ? "Загружаем…" : artifact ? "Заменить" : isInteractive ? "Загрузить пакет" : "Загрузить PDF"}
         </button>
         {artifact && isInteractive ? <Link className={styles.previewLink} href={`/teacher/materials/interactive/${artifact.id}`}>Предпросмотр</Link> : null}
-        {artifact ? <button disabled={opening} onClick={() => void open()} type="button">{opening ? "Открываем…" : isInteractive ? "Скачать пакет" : "Открыть PDF"}</button> : null}
-        {artifact && type !== 'interactive' && <LibraryDeleteAction disabled={uploadArtifact.isPending} target={{ kind: type, id: lessonId, expectedIds: versions.filter((file) => file.type === type).map((file) => file.id) }} title={artifact.filename} />}
+        {artifact ? <button disabled={view.opening} onClick={() => void view.open()} type="button">{view.label}</button> : null}
+        {artifact && type !== 'interactive' && <LibraryDeleteAction disabled={busy} target={{ kind: type, id: lessonId, expectedIds: versions.filter((file) => file.type === type).map((file) => file.id) }} title={artifact.filename} />}
       </div>
-      {uploadArtifact.isError ? <p className={styles.formError} role="alert">{isInteractive && uploadArtifact.error instanceof ApiError ? uploadArtifact.error.message : "Не удалось загрузить файл."}</p> : null}
+      {view.error && <p className={styles.formError} role="alert">{view.error} Попробуйте ещё раз.</p>}
+      {uploadError && <p className={styles.formError} role="alert">{uploadError}</p>}
     </section>
   );
 }
@@ -314,20 +353,21 @@ function ArtifactSlot({ artifact, lessonId, type, title, versions = [] }: Artifa
 function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null; sectionStatus: LibrarySection["status"] | null }) {
   const query = useTeacherLesson(lessonId);
   const updateLesson = useUpdateLesson();
-  const publishLesson = usePublishLesson();
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState("");
+  const publishLesson = usePublishLesson(query.data);
+  const { editing, title, edit, cancel, saved } = useTitleForm();
 
   if (!lessonId) {
     return <aside className={styles.inspectorEmpty}>Выберите занятие, чтобы добавить материалы.</aside>;
   }
   if (query.isPending) return <aside className={styles.inspectorEmpty}>Загружаем занятие…</aside>;
-  if (!query.data) return <aside className={styles.inspectorEmpty}>Не удалось загрузить занятие.</aside>;
+  const readError = <div className={styles.state} role="alert">
+    <span>{query.data ? "Не удалось обновить занятие." : "Не удалось загрузить занятие."}</span>
+    <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>Повторить</button>
+  </div>;
+  if (!query.data) return <aside className={styles.inspectorEmpty}>{readError}</aside>;
 
-  const latestArtifact = (type: LessonArtifactType) =>
-    query.data.artifacts
-      .filter((artifact) => artifact.type === type)
-      .sort((left, right) => right.version - left.version)[0];
+  const latest = latestArtifacts(query.data.artifacts);
+  const hasDraft = query.data.status === "draft" || Object.values(latest).some((artifact) => artifact.status === "draft");
 
   const saveTitle = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -335,7 +375,7 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
     if (!normalized) return;
     updateLesson.mutate(
       { lessonId, title: normalized },
-      { onSuccess: () => setEditing(false) },
+      { onSuccess: () => saved(normalized) },
     );
   };
 
@@ -344,9 +384,10 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
       <div className={styles.inspectorHeader}>
         {editing ? (
           <form className={styles.inspectorTitleEdit} onSubmit={saveTitle}>
-            <input autoFocus maxLength={200} onChange={(event) => setTitle(event.target.value)} value={title} />
+            <input aria-label="Название занятия" autoFocus maxLength={200} onChange={(event) => edit(event.target.value)} value={title} />
             <button disabled={updateLesson.isPending || !title.trim()} type="submit">Сохранить</button>
-            <button className={styles.cancelButton} onClick={() => setEditing(false)} type="button">Отмена</button>
+            <button className={styles.cancelButton} onClick={cancel} type="button">Отмена</button>
+            {updateLesson.isError && <p className={styles.formError} role="alert">Не удалось сохранить название занятия.</p>}
           </form>
         ) : (
           <div className={styles.inspectorTitle}>
@@ -355,8 +396,8 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
               aria-label="Переименовать занятие"
               className={styles.iconButton}
               onClick={() => {
-                setTitle(query.data.title);
-                setEditing(true);
+                if (updateLesson.isError) updateLesson.reset();
+                edit(query.data.title);
               }}
               type="button"
             >
@@ -366,10 +407,10 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
         )}
         <div className={styles.inspectorState}>
           <span>{query.data.status === "published" ? "Опубликовано" : "Черновик"}</span>
-          {query.data.status === "draft" || query.data.artifacts.some((artifact) => artifact.status === "draft") ? (
+          {hasDraft ? (
             <button
-              disabled={publishLesson.isPending || sectionStatus !== "published"}
-              onClick={() => publishLesson.mutate(lessonId)}
+              disabled={publishLesson.isPending || publishLesson.uploading || sectionStatus !== "published"}
+              onClick={() => publishLesson.publish(lessonId)}
               title={sectionStatus === "draft" ? "Сначала опубликуйте раздел" : undefined}
               type="button"
             >
@@ -378,26 +419,63 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
           ) : null}
         </div>
       </div>
-      {publishLesson.isError ? <p className={styles.formError} role="alert">Не удалось опубликовать занятие.</p> : null}
+      {query.isError && readError}
+      {publishLesson.error && <p className={styles.formError} role="alert">{publishLesson.error}</p>}
 
-      <ArtifactSlot artifact={latestArtifact("pdf")} lessonId={lessonId} title="Конспект PDF" type="pdf" versions={query.data.artifacts} />
-      <ArtifactSlot artifact={latestArtifact("interactive")} lessonId={lessonId} title="Интерактивная лекция" type="interactive" />
-      <ArtifactSlot artifact={latestArtifact("tasks_pdf")} lessonId={lessonId} title="Задачи PDF" type="tasks_pdf" versions={query.data.artifacts} />
-      <div className={styles.deleteLesson}><LibraryDeleteAction target={{ kind: 'lesson', id: lessonId, expectedIds: query.data.artifacts.map((file) => file.id) }} title={query.data.title} /></div>
+      <ArtifactSlot publishing={publishLesson.isPending} artifact={latest.pdf} lessonId={lessonId} title="Конспект PDF" type="pdf" versions={query.data.artifacts} />
+      <ArtifactSlot publishing={publishLesson.isPending} artifact={latest.interactive} lessonId={lessonId} title="Интерактивная лекция" type="interactive" />
+      <ArtifactSlot publishing={publishLesson.isPending} artifact={latest.tasks_pdf} lessonId={lessonId} title="Задачи PDF" type="tasks_pdf" versions={query.data.artifacts} />
+      <div className={styles.deleteLesson}><LibraryDeleteAction disabled={publishLesson.isPending} target={{ kind: 'lesson', id: lessonId, expectedIds: query.data.artifacts.map((file) => file.id) }} title={query.data.title} /></div>
     </aside>
   );
 }
 
-export default function TeacherMaterialsScreen() {
-  const library = useTeacherLibrary();
-  const order = useLibraryOrder(library.data);
-  const createSection = useCreateSection();
-  const navigation = useMaterialsNavigation(Boolean(library.data));
-  const { grade: selectedGrade, lesson: selectedLessonId, section: expandedSectionId } = navigation.current;
-  const [showSectionForm, setShowSectionForm] = useState(false);
-  const [sectionTitle, setSectionTitle] = useState("");
+type NewSectionProps = {
+  form: ReturnType<typeof useTitleForm>;
+  grade: GradeBand;
+  catalogError: boolean;
+  onCreated: (id: string) => void;
+};
 
-  const activeGrade = order.library?.gradeBands.find((band) => band.code === selectedGrade);
+function NewSectionForm({ form, grade, catalogError, onCreated }: NewSectionProps) {
+  const createSection = useCreateSection();
+  if (!form.editing) return null;
+  const submitSection = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedTitle = form.title.trim();
+    if (catalogError || !normalizedTitle) return;
+    createSection.submit({ gradeBand: grade, title: normalizedTitle }, (section) => {
+      form.saved(normalizedTitle);
+      onCreated(section.id);
+    });
+  };
+
+  return (
+    <form className={styles.sectionForm} onSubmit={submitSection}>
+      <label htmlFor="section-title">Название раздела</label>
+      <input
+        autoFocus
+        id="section-title"
+        maxLength={160}
+        onChange={(event) => form.edit(event.target.value)}
+        placeholder="Например, Механика"
+        value={form.title}
+      />
+      <button disabled={catalogError || createSection.isPending || !form.title.trim()} type="submit">
+        {createSection.isPending ? "Создаём…" : "Создать"}
+      </button>
+      <button className={styles.cancelButton} onClick={form.cancel} type="button">Отмена</button>
+      {createSection.isError && <span className={styles.formError} role="alert">
+        {createSection.uncertain ? "Ответ не получен. Проверьте список разделов перед повтором." : "Не удалось создать раздел."}
+      </span>}
+      {createSection.dialog}
+    </form>
+  );
+}
+
+function useMaterialSelection(library: TeacherLibrary | undefined, navigation: ReturnType<typeof useMaterialsNavigation>) {
+  const { grade: selectedGrade, lesson: selectedLessonId, section: expandedSectionId } = navigation.current;
+  const activeGrade = library?.gradeBands.find((band) => band.code === selectedGrade);
   const allLessons = useMemo(
     () => activeGrade?.sections.flatMap((section) => section.lessons) ?? [],
     [activeGrade],
@@ -411,6 +489,19 @@ export default function TeacherMaterialsScreen() {
   const resolvedExpandedSectionId = expandedSectionId === "none" ? null : expandedSectionId && activeGrade?.sections.some((section) => section.id === expandedSectionId)
     ? expandedSectionId
     : (selectedSection?.id ?? activeGrade?.sections[0]?.id ?? null);
+  const inspectorId = navigation.detail && resolvedLessonId !== selectedLessonId ? null : resolvedLessonId;
+  return { activeGrade, resolvedLessonId, selectedSection, resolvedExpandedSectionId, inspectorId };
+}
+
+export default function TeacherMaterialsScreen() {
+  const library = useTeacherLibrary();
+  const order = useLibraryOrder(library.data);
+  const navigation = useMaterialsNavigation(Boolean(library.data));
+  const { grade: selectedGrade, lesson: selectedLessonId } = navigation.current;
+  const sectionForm = useTitleForm();
+
+  const { activeGrade, resolvedLessonId, selectedSection, resolvedExpandedSectionId, inspectorId } =
+    useMaterialSelection(order.library, navigation);
   const { detail, back } = navigation;
   useEffect(() => {
     if (detail && library.data && resolvedLessonId !== selectedLessonId) back();
@@ -423,21 +514,6 @@ export default function TeacherMaterialsScreen() {
   };
   const drag = useLibraryDrag(move);
 
-  const submitSection = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const normalizedTitle = sectionTitle.trim();
-    if (!normalizedTitle) return;
-    createSection.mutate(
-      { gradeBand: selectedGrade, title: normalizedTitle },
-      {
-        onSuccess: (section) => {
-          setSectionTitle("");
-          setShowSectionForm(false);
-          navigation.update({ section: section.id });
-        },
-      },
-    );
-  };
 
   return (
     <div className={styles.page} data-mobile-detail={detail || undefined}>
@@ -464,7 +540,7 @@ export default function TeacherMaterialsScreen() {
               <h1 tabIndex={-1}>Материалы</h1>
               <p>Создавайте и редактируйте учебные материалы для своих классов</p>
             </div>
-            <button className={styles.primaryButton} onClick={() => setShowSectionForm(true)} type="button">
+            <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
               Добавить раздел
             </button>
           </div>
@@ -475,24 +551,8 @@ export default function TeacherMaterialsScreen() {
           </div>
           {order.error ? <p className={styles.orderError} role="alert">{order.error}</p> : null}
 
-          {showSectionForm ? (
-            <form className={styles.sectionForm} onSubmit={submitSection}>
-              <label htmlFor="section-title">Название раздела</label>
-              <input
-                autoFocus
-                id="section-title"
-                maxLength={160}
-                onChange={(event) => setSectionTitle(event.target.value)}
-                placeholder="Например, Механика"
-                value={sectionTitle}
-              />
-              <button disabled={createSection.isPending || !sectionTitle.trim()} type="submit">
-                {createSection.isPending ? "Создаём…" : "Создать"}
-              </button>
-              <button className={styles.cancelButton} onClick={() => setShowSectionForm(false)} type="button">Отмена</button>
-              {createSection.isError ? <span className={styles.formError}>Не удалось создать раздел.</span> : null}
-            </form>
-          ) : null}
+          <NewSectionForm form={sectionForm} grade={selectedGrade} catalogError={library.isError}
+            onCreated={(id) => navigation.update({ section: id })} />
 
           {library.isPending ? <div className={styles.state}>Загружаем материалы…</div> : null}
           {library.isError ? (
@@ -505,13 +565,14 @@ export default function TeacherMaterialsScreen() {
             activeGrade.sections.length === 0 ? (
               <div className={styles.emptyState}>
                 <h2>В этом классе пока нет разделов</h2>
-                <button onClick={() => setShowSectionForm(true)} type="button">Добавить первый раздел</button>
+                <button onClick={() => sectionForm.edit()} type="button">Добавить первый раздел</button>
               </div>
             ) : (
               <div className={styles.sections}>
                 {activeGrade.sections.map((section, index) => (
                   <SectionBlock
                     key={section.id}
+                    catalogError={library.isError}
                     gradeBand={selectedGrade}
                     index={index}
                     sectionIds={activeGrade.sections.map((item) => item.id)}
@@ -534,7 +595,7 @@ export default function TeacherMaterialsScreen() {
         }}>
           {detail && <button ref={navigation.backButton} type="button" className={styles.mobileBack}
             aria-label="К списку занятий" title="К списку занятий" onClick={back}><ArrowLeft size={18} aria-hidden="true" /></button>}
-          {(!navigation.mobile || detail) && <LessonInspector key={resolvedLessonId} lessonId={detail ? selectedLessonId : resolvedLessonId} sectionStatus={selectedSection?.status ?? null} />}
+          {(!navigation.mobile || detail) && <LessonInspector key={inspectorId} lessonId={inspectorId} sectionStatus={selectedSection?.status ?? null} />}
         </div>
       </main>
     </div>

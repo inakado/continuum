@@ -3,13 +3,16 @@
   min-height: 100dvh;
   display: grid;
   place-items: center;
+  align-content: center;
   gap: 8px;
+  padding: 20px;
   text-align: center;
   background: var(--catalog-paper);
   color: var(--catalog-ink);
 }
 
 .title {
+  margin: 0;
   font-family: var(--font-ui), system-ui, sans-serif;
   font-weight: 700;
   font-size: 22px;
@@ -23,6 +26,7 @@
 
 .retry {
   composes: secondary from "../../components/ui/catalog-action.module.css";
+  margin-top: 8px;
   min-height: 44px;
   padding: 10px 16px;
   border: 1px solid var(--catalog-button-border);

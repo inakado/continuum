@@ -36,7 +36,7 @@ it('отправляет подтверждённую версию и обнов
   setup(); const user = await open();
   await user.click(screen.getByRole('button', { name: 'Удалить из банка' }));
   await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
-  expect(teacherBankApi.remove).toHaveBeenCalledWith(task.id, { expectedVersion: 3, expectedLifecycleRevision: 7 });
+  expect(teacherBankApi.remove).toHaveBeenCalledWith(null, task.id, { expectedVersion: 3, expectedLifecycleRevision: 7 });
   expect(onDeleted).toHaveBeenCalledWith({ ...receipt, title: task.task.title, query: 'search=газ' });
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });

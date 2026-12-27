@@ -45,6 +45,12 @@
 
 ## Каталоги
 
+- [documents/ops/CONTINUUM-FOLLOWUP.md](ops/CONTINUUM-FOLLOWUP.md) — запуск продолжения в Persistent Mode, последовательная работа по рискам и подготовка слияния.
+- [documents/exec-plans/active/2026-12-27-continuum-followup-report.md](exec-plans/active/2026-12-27-continuum-followup-report.md) — состояние шести рисков, доказательства, повторные проверки и готовность к переносу.
+- [documents/ops/CONTINUUM-AUDIT.md](ops/CONTINUUM-AUDIT.md) — исходное задание ночной ревизии и правила изоляции стенда.
+- [documents/exec-plans/active/2026-12-27-continuum-audit.md](exec-plans/active/2026-12-27-continuum-audit.md) — журнал ревизии, поиск рабочей ветки, критерии проверки рисков и порядок продолжения.
+- [documents/exec-plans/active/2026-12-27-continuum-audit-report.md](exec-plans/active/2026-12-27-continuum-audit-report.md) — проверенные действия, подтверждённые дефекты, границы проверки и решения для переноса.
+
 - `documents/exec-plans/completed/2026-12-05-student-feedback.md` — перенос обращений в основные кабинеты.
 
 - `documents/research/2026-12-05-student-feedback.md` — выбор области экрана, кнопка в шапке и общая очередь преподавателей.
@@ -172,7 +178,7 @@
 - `documents/exec-plans/active/2026-10-15-assessment-roadmap.md` — только оставшиеся выпуск, приёмка и отложенный ученический разбор; без журнала выполненных этапов.
 - `documents/exec-plans/active/2026-10-18-reviewer-api-contract.md` — оставшаяся пользовательская приёмка локального агента на двух физических компьютерах.
 - `documents/exec-plans/deferred-roadmap.md` — только будущие UX/LIB-улучшения и измеримый performance-этап PERF-01: основания, порядок, критерии и источники.
-- `documents/exec-plans/tech-debt-tracker.md` — только открытый инженерный долг: complexity budget, остаточная low-зависимость и известное ограничение offline-ввода.
+- `documents/exec-plans/tech-debt-tracker.md` — открытый инженерный долг, риски совместной работы, зависимости и ограничения интерфейса.
 - `documents/ops/TROUBLESHOOTING.md` — повторяемые dev/run/build/test сбои и проверенная диагностика.
 - `documents/generated/db-schema.md` — срез текущей БД-модели.
 - `documents/generated/api-routes.md` — сгенерированный каталог HTTP routes из Nest controllers.

@@ -26,8 +26,8 @@ it('keeps both undo actions in an empty bank and returns to the original filters
   const removed = new Set<string>();
   vi.mocked(teacherBankApi.list).mockImplementation(async () => ({ tasks: tasks.filter((task) => !removed.has(task.id)), total: tasks.length - removed.size, topics: ['МКТ'], topicPaths: [['МКТ']], pageSize: 50 }));
   vi.mocked(teacherBankApi.view).mockImplementation(async (id) => ({ id, version: 1, lifecycleRevision: 1, task: tasks.find((task) => task.id === id), statement: '', solution: null, images: {} } as AssessmentTaskView));
-  vi.mocked(teacherBankApi.remove).mockImplementation(async (id) => { removed.add(id); return { id, version: 1, deletionRevision: 2 }; });
-  vi.mocked(teacherBankApi.restore).mockImplementation(async (id) => { removed.delete(id); return { id }; });
+  vi.mocked(teacherBankApi.remove).mockImplementation(async (_owner, id) => { removed.add(id); return { id, version: 1, deletionRevision: 2 }; });
+  vi.mocked(teacherBankApi.restore).mockImplementation(async (_owner, id) => { removed.delete(id); return { id }; });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={cache}><TeacherBankScreen /></QueryClientProvider>);
   const user = userEvent.setup();
@@ -48,5 +48,5 @@ it('keeps both undo actions in an empty bank and returns to the original filters
   expect(screen.getByRole('searchbox')).toHaveValue('газ');
   expect(new URLSearchParams(location.search).get('task')).toBe(tasks[1].id);
   expect(screen.getAllByRole('button', { name: 'Отменить' })).toHaveLength(1);
-  expect(teacherBankApi.restore).toHaveBeenCalledWith(tasks[1].id, { expectedVersion: 1, expectedDeletionRevision: 2 });
+  expect(teacherBankApi.restore).toHaveBeenCalledWith(null, tasks[1].id, { expectedVersion: 1, expectedDeletionRevision: 2 });
 });

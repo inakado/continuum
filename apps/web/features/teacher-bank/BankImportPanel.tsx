@@ -1,5 +1,6 @@
 "use client";
 
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useState } from 'react';
 import { ArrowLeft, Upload } from 'lucide-react';
 import type { AssessmentImportPreview, GradeBand } from '@continuum/shared';
@@ -10,6 +11,7 @@ import BankImportResult from './BankImportResult';
 import styles from './teacher-bank.module.css';
 
 export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBand) => void }) {
+  const discardRequest = useWriteAction(teacherBankApi.discard);
   const [preview, setPreview] = useState<AssessmentImportPreview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [filename, setFilename] = useState('');
@@ -27,7 +29,7 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
     setError('');
     if (!/\.zip$/i.test(file.name) || file.size > 25 * 1024 * 1024) { setError('Выберите ZIP размером до 25 МБ.'); return; }
     try {
-      if (preview?.id) await teacherBankApi.discard(preview.id);
+      if (preview?.id) await discardRequest(preview.id);
       setPreview(null); setSelected(null); confirm.reset(); setFilename(file.name);
       const result = await upload.mutateAsync(file);
       setPreview(result); setSelected(result.items[0]?.stableId ?? null);
@@ -36,7 +38,7 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
   async function close() {
     if (busy) return;
     setClosing(true); setError('');
-    try { if (preview?.id) await teacherBankApi.discard(preview.id); onClose(confirm.data?.gradeBands?.length === 1 ? confirm.data.gradeBands[0] : undefined); }
+    try { if (preview?.id) await discardRequest(preview.id); onClose(confirm.data?.gradeBands?.length === 1 ? confirm.data.gradeBands[0] : undefined); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось закрыть проверку.'); setClosing(false); }
   }
   async function commit() {

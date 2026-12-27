@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AssessmentTaskView } from '@continuum/shared';
+import { assignmentQueryKeys, statisticsQueryKeys, teacherBankQueryKeys, teacherWorkQueryKeys } from '@/lib/query/keys';
 import { teacherBankApi } from './teacher-bank.api';
 import BankTaskCorrection from './BankTaskCorrection';
 import BankTaskActions from './BankTaskActions';
@@ -35,9 +36,9 @@ it('returns keyboard focus to the bank menu after dismissing the correction', as
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole('button', { name: 'Действия с заданием' })).toHaveFocus());
 });
-function setup(currentTask = task) {
+function setup(currentTask = task, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const close = vi.fn();
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BankTaskCorrection task={currentTask} onClose={close} trigger={createRef()} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><BankTaskCorrection task={currentTask} onClose={close} trigger={createRef()} /></QueryClientProvider>);
   return close;
 }
 async function upload() {
@@ -56,13 +57,36 @@ it('previews, requires unchanged meaning, applies once and closes after cleanup'
   expect(button).toBeDisabled(); expect(teacherBankApi.correct).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(button); fireEvent.click(button);
   await screen.findByRole('heading', { name: 'Задача исправлена' });
-  expect(teacherBankApi.correct).toHaveBeenCalledExactlyOnceWith(task.id, { importId: preview.id, expectedVersion: 1 });
+  expect(teacherBankApi.correct).toHaveBeenCalledExactlyOnceWith(null, task.id, { importId: preview.id, expectedVersion: 1 });
   const done = screen.getByRole('button', { name: 'Готово' });
   expect(done).toHaveFocus();
   fireEvent.click(done);
   await waitFor(() => expect(close).toHaveBeenCalledOnce());
-  expect(teacherBankApi.discard).toHaveBeenCalledWith(preview.id);
+  expect(teacherBankApi.discard).toHaveBeenCalledWith(null, preview.id);
 });
+it.each(['confirmed', 'lost'])('refreshes saved work and report data without requesting the consumed correction preview again (%s)', async (outcome) => {
+  const client = new QueryClient();
+  const affected = [teacherBankQueryKeys.list({}), teacherBankQueryKeys.task(task.id), teacherWorkQueryKeys.preview('work')];
+  const reports = [assignmentQueryKeys.report('version'), statisticsQueryKeys.report('version'),
+    statisticsQueryKeys.detail('version', 'task', 'recipient'), assignmentQueryKeys.list()];
+  for (const key of [...affected, ...reports]) client.setQueryData(key, { previous: true });
+  if (outcome === 'lost') vi.mocked(teacherBankApi.correct).mockRejectedValueOnce(new TypeError('response lost'));
+  const close = setup(task, client);
+  await upload();
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить в банке и работах' }));
+  if (outcome === 'lost') {
+    await screen.findByRole('button', { name: 'Повторить сохранение' });
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  } else await screen.findByRole('heading', { name: 'Задача исправлена' });
+  expect(teacherBankApi.correct).toHaveBeenCalledOnce();
+  expect.soft(teacherBankApi.previewTask).toHaveBeenCalledOnce();
+  expect.soft(teacherBankApi.correctionPreview).toHaveBeenCalledOnce();
+  for (const key of affected) expect.soft(client.getQueryState(key)?.isInvalidated, key.join('/')).toBe(true);
+  for (const key of reports) expect.soft(client.getQueryData(key), key.join('/')).toBeUndefined();
+});
+
 it('rejects a ZIP containing several tasks without applying it', async () => {
   vi.mocked(teacherBankApi.preview).mockResolvedValue({ ...preview, items: [...preview.items, { ...preview.items[0], stableId: 'other' }] });
   setup(); fireEvent.change(screen.getByLabelText('Выбрать ZIP'), { target: { files: [new File(['zip'], 'fix.zip')] } });
@@ -94,7 +118,7 @@ it('shows grading impact, requires review and sends its exact confirmation hash'
   fireEvent.click(screen.getByRole('checkbox', { name: 'Проверил исправление и изменения баллов' }));
   fireEvent.click(save);
   await screen.findByRole('heading', { name: 'Задача исправлена' });
-  expect(teacherBankApi.correct).toHaveBeenCalledExactlyOnceWith(task.id, { importId: preview.id, expectedVersion: 1, expectedImpactHash: impact.hash });
+  expect(teacherBankApi.correct).toHaveBeenCalledExactlyOnceWith(null, task.id, { importId: preview.id, expectedVersion: 1, expectedImpactHash: impact.hash });
 });
 it('requires another review after a stale impact conflict', async () => {
   const { ApiError } = await import('@/lib/api/client');
@@ -109,7 +133,7 @@ it('requires another review after a stale impact conflict', async () => {
   expect(screen.getByRole('button', { name: 'Сохранить и перепроверить' })).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(screen.getByRole('button', { name: 'Сохранить и перепроверить' }));
   await screen.findByRole('heading', { name: 'Задача исправлена' });
-  expect(vi.mocked(teacherBankApi.correct).mock.calls[1][1].expectedImpactHash).toBe('c'.repeat(64));
+  expect(vi.mocked(teacherBankApi.correct).mock.calls[1][2].expectedImpactHash).toBe('c'.repeat(64));
 });
 
 it('lets the teacher read the previous and incoming extended reference before confirming', async () => {

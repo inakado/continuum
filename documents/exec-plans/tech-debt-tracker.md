@@ -4,21 +4,13 @@
 
 ## ENG-01. Complexity budget
 
-Lint не падает, но есть девять предупреждений сверх лимита 20: shared `assessment-markdown` (23), API `parseAssessmentArchive` (29), web `StudentWorkPlayer` (24), `BankImportPanel` (24), `TeacherBankScreen` (39), `TeacherMaterialsScreen` (25), `SchoolClassWizard` (34), `TeacherStudentsScreen` (38), `WorkEditor` (25).
+В десяти функциях превышен лимит сложности 20.
 
-Риск: труднее проверять состояния и вносить изменения. При следующей профильной работе выделять связные policy/mapping/UI-части с прежними контрактами и регрессиями; не переписывать все модули перед выпуском. Приёмка: лимит соблюдён без отключения правила и без переноса ветвления в непрозрачный общий helper.
+- Shared — `assessment-markdown` (27).
+- API — `parseAssessmentArchive` (29) и обработчик в `assessment-bank-write.service.ts` (33).
+- Web — `typeset` (28), `BankImportPanel` (24), `BankTaskCorrection` (63), `BankTaskPreview` (36), `SchoolClassWizard` (33), `WorkBankPicker` (21), `WorkEditor` (24).
 
-## SEC-01. Транзитивный KaTeX в authoring-зависимости
-
-`pnpm audit --prod` после предрелизных патчей оставляет low [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7): KaTeX <0.18.2 через Excalidraw → mermaid. Текущий ученический рендерер использует MathJax; Excalidraw сохранён для будущего authoring, импортов в текущем runtime нет. Advisory требует уже существующего prototype pollution, но отсутствие всех возможных путей эксплуатации не доказано.
-
-Не скрывать advisory и не подменять KaTeX несовместимой 0.x-версией без проверки authoring. При следующем обновлении Excalidraw/mermaid проверить поддерживаемый безопасный граф либо убрать неиспользуемую зависимость после оценки будущего сценария; повторить audit и сборку. Это не разрешение пропускать новые high/critical.
-
-## SEC-02. Предупреждения production-зависимостей
-
-На 5 декабря 2026 в production-графе остаются 7 предупреждений среднего и 3 низкого уровня, включая SEC-01. Они относятся к `hono`, `@hono/node-server`, `fast-xml-parser` и `katex`. Высоких и критических предупреждений в полном аудите и в `pnpm audit --prod` — 0. Закрытие оставшихся пунктов требует проверки совместимых версий, затронутых функций и повторного аудита.
-
-Следующий патч ветки 16.5.x анонсирован на 15 декабря. Проверить опубликованные версии и применимость исправлений после выхода. [Анонс Next.js](https://nextjs.org/blog/upcoming-nextjs-security-release-december-2026)
+Сложные участки труднее проверять. При следующем изменении соответствующей функции разделять её по смыслу, сохранять контракты и проверять регрессии. Цель — соблюсти лимит без отключения правила и переноса ветвления в непрозрачную общую функцию.
 
 ## Известное ограничение сохранности
 

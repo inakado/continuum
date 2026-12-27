@@ -1,8 +1,15 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AssessmentStatistics, ScoreDistribution } from '@continuum/shared';
-import { StatisticsReportView } from './StatisticsReportScreen';
+import { useCorrectBankTask } from '@/features/teacher-bank/use-teacher-bank';
+import { teacherBankApi } from '@/features/teacher-bank/teacher-bank.api';
+import { useAssignWork, useRevokeAssignment } from '@/features/teacher-assignments/use-assignments';
+import { teacherAssignmentsApi } from '@/features/teacher-assignments/teacher-assignments.api';
+import * as api from '@/lib/api/client';
+import { assignmentQueryKeys, statisticsQueryKeys } from '@/lib/query/keys';
+import StatisticsReportScreen, { StatisticsReportView } from './StatisticsReportScreen';
 import { downloadStatisticsCsv } from './statistics-csv';
 
 vi.mock('@/components/ContinuumHeader', () => ({ default: () => null }));
@@ -10,7 +17,7 @@ vi.mock('./statistics-csv', () => ({ downloadStatisticsCsv: vi.fn() }));
 vi.mock('./StatisticsAnswerContent', () => ({ default: ({ recipient, taskId }: { recipient?: string; taskId: string }) => <section aria-label="Ответ ученика" data-task={taskId}>{recipient ?? 'Условие задания'}</section> }));
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
-  return { useSearchParams: () => new URLSearchParams(useSyncExternalStore((callback) => { window.addEventListener('popstate', callback); return () => window.removeEventListener('popstate', callback); }, () => window.location.search)) };
+  return { useRouter: () => ({}), useSearchParams: () => new URLSearchParams(useSyncExternalStore((callback) => { window.addEventListener('popstate', callback); return () => window.removeEventListener('popstate', callback); }, () => window.location.search)) };
 });
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const distribution = (counts: number[], pendingCount = 1): ScoreDistribution => ({ scoredCount: counts.reduce((a, b) => a + b, 0), pendingCount, buckets: counts.map((count, points) => ({ points, count, percentage: counts.reduce((a, b) => a + b, 0) ? Math.round(1000 * count / counts.reduce((a, b) => a + b, 0)) / 10 : null })) });
@@ -40,6 +47,108 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 const table = () => screen.getByRole('region', { name: 'Распределение учеников по баллам' });
+it.each([
+  ['assign', 'confirmed'], ['revoke', 'confirmed'], ['assign', 'lost'], ['revoke', 'lost'], ['assign', 'unknown version'],
+])('blocks stale CSV and late responses after %s (%s)', async (operation, outcome) => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30000 } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
+  const oneClass = { ...data, classes: data.classes.slice(1), students: data.students.slice(1), classResults: data.classResults.slice(1), summary: data.classResults[1].summary };
+  const [before, after] = operation === 'assign' ? [oneClass, data] : [data, oneClass];
+  const key = statisticsQueryKeys.report(data.versionId);
+  const detail = statisticsQueryKeys.detail(data.versionId, id(7), id(11));
+  const other = statisticsQueryKeys.report(id(99));
+  cache.setQueryData(key, before);
+  cache.setQueryData(detail, { answer: 'old' });
+  cache.setQueryData(other, { title: 'Другая версия' });
+  const picker = assignmentQueryKeys.prepare(data.workId, 2);
+  const preview = assignmentQueryKeys.revocation(id(3));
+  cache.setQueryData(picker, { saved: true });
+  cache.setQueryData(preview, { versionId: data.versionId });
+  if (outcome !== 'unknown version') cache.setQueryData(assignmentQueryKeys.list(), [before]);
+  const oldRequest = Promise.withResolvers<AssessmentStatistics>();
+  const pending = cache.fetchQuery({ queryKey: key, queryFn: () => oldRequest.promise, staleTime: 0 }).catch(() => undefined);
+  const fresh = Promise.withResolvers<AssessmentStatistics>();
+  vi.spyOn(api, 'apiRequestParsed').mockReturnValue(fresh.promise);
+  const revoke = vi.spyOn(teacherAssignmentsApi, 'revoke').mockResolvedValue({ id: id(3), workId: data.workId, versionId: data.versionId });
+  const assign = vi.spyOn(teacherAssignmentsApi, 'assign').mockResolvedValue({ versionId: data.versionId, versionNumber: 2, addedCount: 1 });
+  if (outcome !== 'confirmed') {
+    assign.mockRejectedValueOnce(new TypeError('response lost'));
+    revoke.mockRejectedValueOnce(new api.ApiError(408, 'response lost'));
+  }
+  const { result } = renderHook(() => ({ assign: useAssignWork(data.workId), revoke: useRevokeAssignment(vi.fn()) }), { wrapper });
+  await act(async () => {
+    const request = operation === 'assign'
+      ? result.current.assign.mutateAsync({ requestId: id(20), selection: { kind: 'version', number: 2 }, classes: [{ id: id(4), rosterHash: 'a'.repeat(64) }] })
+      : result.current.revoke.mutateAsync({ id: id(3), input: { expectedRecipientsHash: 'b'.repeat(64) } });
+    if (outcome === 'confirmed') await request;
+    else await expect(request).rejects.toThrow('response lost');
+  });
+  history.replaceState(null, '', '/teacher/statistics/test?view=students');
+  render(<StatisticsReportScreen id={data.versionId} />, { wrapper });
+  expect(screen.queryByRole('button', { name: /Скачать CSV/ })).not.toBeInTheDocument();
+  expect(cache.getQueryData(detail)).toBeUndefined();
+  expect(cache.getQueryData(assignmentQueryKeys.list())).toBeUndefined();
+  if (outcome !== 'confirmed') {
+    expect(cache.getQueryData(picker)).toEqual({ saved: true });
+    expect(cache.getQueryData(preview)).toEqual({ versionId: data.versionId });
+  }
+  if (outcome !== 'unknown version') expect(cache.getQueryData(other)).toEqual({ title: 'Другая версия' });
+  fresh.resolve(after);
+  const download = await screen.findByRole('button', { name: /Скачать CSV/ });
+  await act(async () => { oldRequest.resolve(before); await pending; });
+  expect(cache.getQueryData(key)).toEqual(after);
+  fireEvent.click(download);
+  expect(downloadStatisticsCsv).toHaveBeenCalledWith(after, after.students, undefined);
+});
+it.each(['confirmed', 'lost'])('withholds a corrected report and CSV until fresh totals arrive, including late reads (%s)', async (outcome) => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30000 } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
+  const key = statisticsQueryKeys.report(data.versionId);
+  const previous = structuredClone(data);
+  previous.students[0].automaticPoints = 0;
+  previous.students[0].scores[0] = { state: 'scored', points: 0 };
+  cache.setQueryData(key, previous);
+  const slow = Promise.withResolvers<AssessmentStatistics>();
+  const oldRead = cache.fetchQuery({ queryKey: key, queryFn: () => slow.promise, staleTime: 0 }).catch(() => undefined);
+  const fresh = Promise.withResolvers<AssessmentStatistics>();
+  vi.spyOn(api, 'apiRequestParsed').mockReturnValue(fresh.promise);
+  const correction = vi.spyOn(teacherBankApi, 'correct').mockResolvedValue({ added: 0, updated: 1, unchanged: 0, taskIds: [id(7)] });
+  if (outcome === 'lost') correction.mockRejectedValueOnce(new TypeError('response lost'));
+  const { result } = renderHook(useCorrectBankTask, { wrapper });
+  await act(async () => {
+    const write = result.current.mutateAsync({ id: id(7), importId: id(14), expectedVersion: 1 });
+    if (outcome === 'lost') await expect(write).rejects.toThrow('response lost');
+    else await write;
+  });
+  history.replaceState(null, '', '/teacher/statistics/test?view=students');
+  render(<StatisticsReportScreen id={data.versionId} />, { wrapper });
+  expect(screen.queryByRole('button', { name: /Скачать CSV/ })).not.toBeInTheDocument();
+  await act(async () => { slow.resolve(previous); await oldRead; });
+  expect(cache.getQueryData(key)).toBeUndefined();
+  expect(screen.queryByRole('button', { name: /Скачать CSV/ })).not.toBeInTheDocument();
+  fresh.resolve(data);
+  fireEvent.click(await screen.findByRole('button', { name: /Скачать CSV/ }));
+  expect(downloadStatisticsCsv).toHaveBeenCalledWith(data, data.students, undefined);
+});
+
+it('blocks a click in an already mounted report as soon as revocation is confirmed', async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30000 } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>;
+  cache.setQueryData(statisticsQueryKeys.report(data.versionId), data);
+  vi.spyOn(teacherAssignmentsApi, 'revoke').mockResolvedValue({ id: id(3), workId: data.workId, versionId: data.versionId });
+  vi.spyOn(api, 'apiRequestParsed').mockRejectedValue(new api.ApiError(503, 'Нет связи'));
+  const { result } = renderHook(() => useRevokeAssignment(vi.fn()), { wrapper });
+  history.replaceState(null, '', '/teacher/statistics/test?view=students');
+  render(<StatisticsReportScreen id={data.versionId} />, { wrapper });
+  const download = screen.getByRole('button', { name: /Скачать CSV/ });
+  await act(async () => {
+    await result.current.mutateAsync({ id: id(3), input: { expectedRecipientsHash: 'b'.repeat(64) } });
+    fireEvent.click(download);
+  });
+  expect(downloadStatisticsCsv).not.toHaveBeenCalled();
+  expect(await screen.findByText('Нет связи')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Скачать CSV/ })).not.toBeInTheDocument();
+});
 it('exports all filtered students across pages, respecting class, search, task and score; disables empty export', () => {
   const students = [...Array.from({ length: 25 }, (_, index) => ({ ...data.students[0], id: id(100 + index), name: `Иванов ${String(index + 1).padStart(2, '0')}` })), ...data.students.slice(1)];
   render(<StatisticsReportView data={{ ...data, students }} />);
@@ -59,10 +168,17 @@ it('uses one real table with stable point headers, mixed maxima and distinct pen
   const numberTask = { ...data.tasks[0], maxPoints: 1 };
   render(<StatisticsReportView data={{ ...data, tasks: [numberTask, data.tasks[1]] }} />);
   const grid = within(table());
-  for (const label of ['0 баллов', '1 балл', '2 балла', '3 балла']) expect(grid.getByRole('columnheader', { name: label })).toBeVisible();
+  for (const label of ['0 баллов', '1 балл', '2 балла', '3 балла']) {
+    const heading = grid.getByRole('columnheader', { name: label });
+    expect(heading).toBeVisible();
+    // The button name follows its visible text, which is abbreviated on a phone.
+    const sort = within(heading).getByRole('button');
+    expect(sort).not.toHaveAttribute('aria-label');
+    expect(sort).toHaveAccessibleName(new RegExp(label));
+  }
   const row = grid.getByRole('row', { name: /Сила Лоренца/ });
   expect(within(row).getAllByText('—')).toHaveLength(2);
-  expect(within(row).getByRole('button', { name: 'Сила Лоренца: учтено 2 из 3' })).toBeVisible();
+  expect(within(row).getByRole('button', { name: 'Сила Лоренца: учтено 2 / 3' })).toBeVisible();
   expect(within(row).getByRole('button', { name: 'Сила Лоренца: без результата 1' })).toBeVisible();
   expect(screen.queryByText('Позиции соответствия')).not.toBeInTheDocument();
 });
@@ -76,7 +192,7 @@ it('switches percentage to actual student counts without changing denominators a
   expect(screen.queryByText('Проценты — среди учеников с результатом по заданию.')).not.toBeInTheDocument();
   expect(window.location.search).toContain('unit=count');
   fireEvent.change(screen.getByRole('combobox', { name: 'Класс' }), { target: { value: id(3) } });
-  expect(screen.getByRole('button', { name: 'Сила Лоренца: учтено 1 из 1' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Сила Лоренца: учтено 1 / 1' })).toBeVisible();
 });
 it('opens a task condition from the matrix header without changing filters or trial answers', async () => {
   history.replaceState(null, '', `/teacher/statistics/test?view=students&class=${id(3)}&task=${id(7)}&score=1&listSearch=МКТ&listClass=${id(4)}`);
@@ -175,7 +291,9 @@ it('keeps all thirty-six task columns, compact profile names and numbered header
   expect(grid.getAllByRole('columnheader')).toHaveLength(41);
   expect(grid.getByRole('rowheader', { name: /Иванова-Смирнова/ })).toHaveTextContent('Иванова-Смирнова Анна Мария');
   expect(grid.getByRole('rowheader', { name: /Иванова-Смирнова/ })).not.toHaveTextContent('Петровна');
-  expect(grid.getByRole('button', { name: `Выделить строку: ${student.name}` })).toHaveAttribute('title', student.name);
+  const nameButton = grid.getByRole('button', { name: `Выделить строку: ${student.displayName}` });
+  expect(nameButton).toHaveAttribute('title', student.name);
+  expect(nameButton).toHaveAccessibleDescription(student.name);
   const lastTask = grid.getByRole('button', { name: 'Условие задания 36: Задание 36' });
   expect(lastTask).toHaveTextContent(/^36$/);
   const maxima = grid.getByRole('rowheader', { name: 'Баллов' }).closest('tr')!;

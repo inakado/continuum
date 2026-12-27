@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { Prisma } from '@prisma/client';
 import { AssessmentPackageTaskSchema } from '@continuum/shared';
 import type { PrismaService } from '../../src/prisma/prisma.service';
+import { retryTransaction } from '../../src/prisma/transaction-retry';
 import { json } from '../../src/assessment-assignments/assignment-data';
 
 export async function statisticsFixture(db: PrismaService, teacherId: string, taskCount = 3) {
@@ -47,12 +48,12 @@ export async function statisticsFixture(db: PrismaService, teacherId: string, ta
 
 export async function clearStatisticsFixture(db: PrismaService, workId: string) {
   const scope = { recipient: { version: { workId } } };
-  await db.$transaction(async (tx) => {
+  await retryTransaction(() => db.$transaction(async (tx) => {
     await tx.assessmentReview.deleteMany({ where: { solution: scope } });
     await tx.assessmentReviewReport.deleteMany({ where: { solution: scope } });
     await tx.assessmentRecipient.deleteMany({ where: { version: { workId } } });
     await tx.assessmentAssignment.deleteMany({ where: { version: { workId } } });
     await tx.assessmentWorkVersion.deleteMany({ where: { workId } });
     await tx.assessmentWork.deleteMany({ where: { id: workId } });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
 }

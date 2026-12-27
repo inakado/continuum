@@ -1,3 +1,4 @@
+import type { WriteOwner } from '@/lib/api/write-owner';
 import {
   LessonSummarySchema,
   LessonArtifactSchema,
@@ -10,6 +11,7 @@ import {
   type LessonArtifactType,
   type CreateLessonInput,
   type CreateSectionInput,
+  SectionDeletionPreviewSchema, type DeleteLibrarySectionInput,
   DeleteLibraryResultSchema,
   LibraryOrderResultSchema,
   type ReorderLibraryInput,
@@ -29,48 +31,60 @@ const normalizedContentType = (type: LessonArtifactType, file: File) => {
 };
 
 export const teacherLibraryApi = {
-  reorderSections: (input: ReorderSectionsInput) => apiRequestParsed('/teacher/library/sections/order', LibraryOrderResultSchema, { method: 'PUT', body: input }),
-  reorderLessons: (sectionId: string, input: ReorderLibraryInput) => apiRequestParsed(`/teacher/library/sections/${sectionId}/lessons/order`, LibraryOrderResultSchema, { method: 'PUT', body: input }),
-  delete: (input: LibraryDeletion) => apiRequestParsed(
+  reorderSections: (owner: WriteOwner, input: ReorderSectionsInput) => apiRequestParsed('/teacher/library/sections/order', LibraryOrderResultSchema, { owner, method: 'PUT', body: input }),
+  reorderLessons: (owner: WriteOwner, sectionId: string, input: ReorderLibraryInput) => apiRequestParsed(`/teacher/library/sections/${sectionId}/lessons/order`, LibraryOrderResultSchema, { owner, method: 'PUT', body: input }),
+  getSectionPreview: (id: string, signal: AbortSignal) =>
+    apiRequestParsed(`/teacher/library/sections/${id}/deletion-preview`, SectionDeletionPreviewSchema, { signal }),
+  delete: (owner: WriteOwner, input: LibraryDeletion) => apiRequestParsed(
     input.kind === 'section' ? `/teacher/library/sections/${input.id}` : input.kind === 'lesson' ? `/teacher/library/lessons/${input.id}` : `/teacher/library/lessons/${input.id}/artifacts/${input.kind}`,
-    DeleteLibraryResultSchema, { method: 'DELETE', body: { expectedIds: input.expectedIds } },
+    DeleteLibraryResultSchema, {
+      owner,
+      method: 'DELETE',
+      body: input.kind === 'section'
+        ? { expectedIds: input.expectedIds, expectedRevision: input.expectedRevision }
+        : { expectedIds: input.expectedIds },
+    },
   ),
-  getLibrary: () => apiRequestParsed("/teacher/library", TeacherLibrarySchema),
-  getLesson: (lessonId: string) =>
-    apiRequestParsed(`/teacher/library/lessons/${lessonId}`, TeacherLessonDetailSchema),
-  createSection: (input: CreateSectionInput) =>
+  getLibrary: (signal?: AbortSignal) => apiRequestParsed("/teacher/library", TeacherLibrarySchema, { signal }),
+  getLesson: (lessonId: string, signal?: AbortSignal) =>
+    apiRequestParsed(`/teacher/library/lessons/${lessonId}`, TeacherLessonDetailSchema, { signal }),
+  createSection: (owner: WriteOwner, input: CreateSectionInput) =>
     apiRequestParsed("/teacher/library/sections", LibrarySectionSchema, {
+      owner,
       method: "POST",
       body: input,
     }),
-  createLesson: (input: CreateLessonInput) =>
+  createLesson: (owner: WriteOwner, input: CreateLessonInput) =>
     apiRequestParsed("/teacher/library/lessons", LessonSummarySchema, {
+      owner,
       method: "POST",
       body: input,
     }),
-  updateSection: (sectionId: string, title: string) =>
+  updateSection: (owner: WriteOwner, sectionId: string, title: string) =>
     apiRequestParsed(`/teacher/library/sections/${sectionId}`, LibrarySectionSchema, {
+      owner,
       method: "PATCH",
       body: { title },
     }),
-  updateLesson: (lessonId: string, title: string) =>
+  updateLesson: (owner: WriteOwner, lessonId: string, title: string) =>
     apiRequestParsed(`/teacher/library/lessons/${lessonId}`, LessonSummarySchema, {
+      owner,
       method: "PATCH",
       body: { title },
     }),
-  publishSection: (sectionId: string) =>
+  publishSection: (owner: WriteOwner, sectionId: string) =>
     apiRequestParsed(
       `/teacher/library/sections/${sectionId}/publish`,
       PublicationResultSchema,
-      { method: "PATCH" },
+      { owner, method: "PATCH" },
     ),
-  publishLesson: (lessonId: string) =>
+  publishLesson: (owner: WriteOwner, lessonId: string) =>
     apiRequestParsed(
       `/teacher/library/lessons/${lessonId}/publish`,
       PublicationResultSchema,
-      { method: "PATCH" },
+      { owner, method: "PATCH" },
     ),
-  uploadArtifact: async ({ lessonId, type, file }: ArtifactUpload) => {
+  uploadArtifact: async (owner: WriteOwner, { lessonId, type, file }: ArtifactUpload) => {
     const contentType = normalizedContentType(type, file);
     const query = new URLSearchParams({
       type,
@@ -80,7 +94,7 @@ export const teacherLibraryApi = {
     return apiRequestParsed(
       `/teacher/library/lessons/${lessonId}/artifacts/upload?${query}`,
       LessonArtifactSchema,
-      { method: "PUT", body: file, contentType },
+      { owner, method: "PUT", body: file, contentType },
     );
   },
   getArtifactView: (artifactId: string) =>
@@ -92,4 +106,6 @@ export const teacherLibraryApi = {
     apiRequestParsed(`/teacher/library/artifacts/${artifactId}/interactive`, InteractiveLessonDocumentSchema, { signal }),
 };
 
-export type LibraryDeletion = { kind: 'section' | 'lesson' | 'pdf' | 'tasks_pdf'; id: string; expectedIds: string[] };
+export type LibraryDeletion =
+  | ({ kind: 'section'; id: string } & DeleteLibrarySectionInput)
+  | { kind: 'lesson' | 'pdf' | 'tasks_pdf'; id: string; expectedIds: string[] };

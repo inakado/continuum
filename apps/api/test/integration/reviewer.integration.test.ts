@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -26,10 +27,10 @@ let referencePhoto: Buffer;
 const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n');
 async function cookie(login: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username: login, password }, headers: new Headers({ origin }), asResponse: true });
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function api(path: string, method = 'GET', body?: object | Buffer, token = key, session = '', contentType = 'application/json') {
-  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { origin, 'content-type': contentType, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(session ? { cookie: session } : {}) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) });
+  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { origin, 'content-type': contentType, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(session ? sessionHeaders(session, method) : {}) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) });
   const bytes = Buffer.from(await response.arrayBuffer());
   return { status: response.status, data: response.headers.get('content-type')?.includes('json') ? JSON.parse(bytes.toString()) : bytes, headers: response.headers };
 }
@@ -55,8 +56,8 @@ beforeAll(async () => {
     if (!n) { teacherId = identity.user.id; teacher = await cookie(login); }
     else { colleagueId = identity.user.id; colleague = await cookie(login); }
   }
-  classId = (await db.schoolClass.create({ data: { teacherId, title: `11 Проверка ${randomUUID()}`, grade: 11, academicYear: 2026 } })).id;
-  otherClassId = (await db.schoolClass.create({ data: { teacherId: colleagueId, title: `11 Другая ${randomUUID()}`, grade: 11, academicYear: 2026 } })).id;
+  classId = (await db.schoolClass.create({ data: { teacherId, title: `11 Проверка ${randomUUID().slice(0, 8)}`, grade: 11, academicYear: 2026 } })).id;
+  otherClassId = (await db.schoolClass.create({ data: { teacherId: colleagueId, title: `11 Другая ${randomUUID().slice(0, 8)}`, grade: 11, academicYear: 2026 } })).id;
   const login = `review-s-${randomUUID()}`;
   const pupil = await identities.createStudent({ login, password, leadTeacherId: teacherId, firstName: 'Тест', lastName: 'Ученик' });
   studentId = pupil.user.id;
@@ -139,6 +140,24 @@ it('issues independent scoped device keys without expiry, hashed secrets and no 
   }
 });
 
+it('allocates only the final free device slot when requests overlap', async () => {
+  const extraIds = Array.from({ length: 17 }, () => randomUUID());
+  const previous = [keyId, secondKeyId];
+  try {
+    await db.reviewerDeviceKey.createMany({ data: extraIds.map(id => ({ id, userId: teacherId, name: 'Capacity fixture', scopes: ['read'], classIds: [classId], studentIds: [], expiresAt: null })) });
+    const requests = ['One', 'Two', 'Three'].map(name =>
+      api('/teacher/reviewer-access/keys', 'POST', { name, password, classIds: [classId], studentIds: [] }, '', teacher));
+    const results = await Promise.all(requests);
+    expect(results.map(result => result.status).sort()).toEqual([201, 400, 400]);
+    expect(await db.reviewerDeviceKey.count({ where: { userId: teacherId, revokedAt: null } })).toBe(20);
+    expect(await db.apikey.count({ where: { referenceId: teacherId, enabled: true } })).toBe(3);
+    expect(await db.apikey.count({ where: { referenceId: teacherId } })).toBe(3);
+  } finally {
+    await db.reviewerDeviceKey.deleteMany({ where: { userId: teacherId, id: { notIn: previous } } });
+    await db.apikey.deleteMany({ where: { referenceId: teacherId, id: { notIn: previous } } });
+  }
+}, 15000);
+
 it('lets both teachers use the common roster but limits each agent to selected students, including those without a class', async () => {
   const targets = await api('/teacher/reviewer-access/targets', 'GET', undefined, '', colleague);
   expect(targets.status).toBe(200);
@@ -183,6 +202,15 @@ it('reports received photo tasks independently of automatic completion and priva
   expect(overview.data.find((row: { versionId: string }) => row.versionId === recipient.versionId)).toMatchObject({ studentCount: 2, completedCount: 0, allPhotosCount: 1, allReviewsPublishedCount: 0 });
   const execution = await api(`/teacher/assessment-assignments/${recipient.versionId}`, 'GET', undefined, '', teacher);
   expect(execution.data.recipients.find((row: { id: string }) => row.id === outsideRecipientId).progress.photoTaskCount).toBe(1);
+});
+
+it('includes only statement illustrations in Reviewer downloads and file reads', async () => {
+  const path = '/reviewer/v1/solutions/' + solutions[0];
+  const detail = await api(path);
+  expect(detail.status).toBe(200);
+  expect.soft(detail.data.images.map((image: { name: string }) => image.name)).toEqual(['images/process.png']);
+  expect.soft((await api(path + '/' + referenceImage)).status).toBe(404);
+  expect((await api(path + '/images/process.png')).data).toEqual(photo);
 });
 
 it('downloads actual photos/images and publishes only complete current reviews; two clients cannot overwrite drafts or publish stale photo sets', async () => {
@@ -300,6 +328,16 @@ it('serializes photo upload against publication and never publishes a mismatched
   }
 }, 30000);
 
+it('keeps a publication receipt with its author while both teachers can read the reviewed solution', async () => {
+  const path = '/reviewer/v1/publications/' + publishedRequestId;
+  const receipt = await api(path, 'GET', undefined, secondKey);
+  expect(receipt.status).toBe(200);
+  expect(receipt.data.id).toBe(publishedRequestId);
+  expect((await api(path, 'GET', undefined, colleagueKey)).status).toBe(404);
+  expect((await api('/reviewer/v1/solutions/' + solutions[0], 'GET', undefined, colleagueKey)).status).toBe(200);
+  expect((await api(path)).data).toEqual(receipt.data);
+});
+
 it('rechecks current class membership on reads and writes while explicit student access survives transfer', async () => {
   const individual = await device('Точный ученик', teacher, { classIds: [], studentIds: [studentId] });
   await db.studentProfile.update({ where: { userId: studentId }, data: { classId: otherClassId } });
@@ -363,6 +401,13 @@ it('revokes one device without affecting another, and denies expired/inactive id
   expect((await api('/reviewer/v1/me', 'GET', undefined, secondKey)).status).toBe(401);
   await db.reviewerDeviceKey.update({ where: { id: secondKeyId }, data: { expiresAt: null } });
   await db.apikey.update({ where: { id: secondKeyId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  expect((await api('/reviewer/v1/me', 'GET', undefined, secondKey)).status).toBe(401);
+  const revokeExpired = () => api(`/teacher/reviewer-access/keys/${secondKeyId}`, 'DELETE', undefined, '', teacher);
+  expect((await Promise.all([revokeExpired(), revokeExpired()])).map(result => result.status)).toEqual([200, 200]);
+  const expired = await db.reviewerDeviceKey.findUniqueOrThrow({ where: { id: secondKeyId } });
+  expect(expired.revokedAt).not.toBeNull();
+  expect((await revokeExpired()).status).toBe(200);
+  expect((await db.reviewerDeviceKey.findUniqueOrThrow({ where: { id: secondKeyId } })).revokedAt).toEqual(expired.revokedAt);
   expect((await api('/reviewer/v1/me', 'GET', undefined, secondKey)).status).toBe(401);
   await db.user.update({ where: { id: colleagueId }, data: { isActive: false } });
   expect((await api('/reviewer/v1/me', 'GET', undefined, colleagueKey)).status).toBe(401);

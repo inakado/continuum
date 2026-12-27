@@ -7,6 +7,7 @@ import WorkEditor from './WorkEditor';
 import { teacherWorksApi } from './teacher-works.api';
 import { ApiError } from '@/lib/api/client';
 import { authApi } from '@/lib/auth/client';
+import { authQueryKeys } from '@/lib/query/keys';
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), logout: vi.fn() }));
 vi.mock('@/components/ContinuumHeader', () => ({ default: ({ beforeLogout }: { beforeLogout?: () => Promise<boolean> }) => <button onClick={() => { void beforeLogout?.().then((allowed) => { if (allowed) navigation.logout(); }); }}>Выйти из профиля</button> }));
@@ -20,8 +21,9 @@ const initial: AssessmentWorkDetail = {
 };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 function setup(onReload = vi.fn().mockResolvedValue(undefined)) {
-  vi.mocked(teacherWorksApi.update).mockImplementation(async (_id, body) => ({ ...initial, ...body, revision: body.expectedRevision + 1, items: body.items.map((ref) => initial.items.find((item) => item.id === ref.taskId)!) }));
+  vi.mocked(teacherWorksApi.update).mockImplementation(async (_owner, _id, body) => ({ ...initial, ...body, revision: body.expectedRevision + 1, items: body.items.map((ref) => initial.items.find((item) => item.id === ref.taskId)!) }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(authQueryKeys.session(), { user: { id: 'teacher', login: 'teacher1', role: 'teacher' } });
   render(<QueryClientProvider client={client}><WorkEditor initial={initial} onReload={onReload} /></QueryClientProvider>);
 }
 const titles = () => within(screen.getByRole('list', { name: 'Задания работы' })).getAllByRole('button', { expanded: false }).filter((element) => element.querySelector('strong')).map((element) => element.querySelector('strong')!.textContent);
@@ -77,7 +79,7 @@ it('retries the same failed save from the leave dialog and then navigates once',
   const dialog = await screen.findByRole('dialog', { name: 'Изменения ещё не сохранены' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Повторить сохранение' }));
   await waitFor(() => expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/teacher/bank'));
-  expect(vi.mocked(teacherWorksApi.update).mock.calls[1][1]).toEqual(vi.mocked(teacherWorksApi.update).mock.calls[0][1]);
+  expect(vi.mocked(teacherWorksApi.update).mock.calls[1][2]).toEqual(vi.mocked(teacherWorksApi.update).mock.calls[0][2]);
 });
 
 it('does not discard the editor on cancellation or a failed conflict reload', async () => {
@@ -107,7 +109,7 @@ it('restores the same teacher session and retries the pending save before leavin
   fireEvent.change(within(login).getByLabelText('Пароль для сохранения работы'), { target: { value: 'test-only' } });
   fireEvent.click(within(login).getByRole('button', { name: 'Войти и сохранить' }));
   await waitFor(() => expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/teacher/works'));
-  expect(vi.mocked(teacherWorksApi.update).mock.calls[1][1]).toEqual(vi.mocked(teacherWorksApi.update).mock.calls[0][1]);
+  expect(vi.mocked(teacherWorksApi.update).mock.calls[1][2]).toEqual(vi.mocked(teacherWorksApi.update).mock.calls[0][2]);
 });
 
 it('explains tasks skipped from a copy without blocking the remaining draft', () => {
@@ -135,19 +137,28 @@ it('supports accessible reordering, undo removal and a preview without answer ke
   expect(screen.queryByText('Ответ и проверка')).not.toBeInTheDocument();
 });
 
-it('moves a task by the drag handle and renumbers the persisted references', async () => {
+it('scrolls near viewport edges and persists the order after dropping a task', async ({ onTestFinished }) => {
   setup();
+  const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  onTestFinished(() => scroll.mockRestore());
   const dataTransfer = { effectAllowed: '', dropEffect: '', setData: vi.fn(), setDragImage: vi.fn() };
   const list = screen.getByRole('list', { name: 'Задания работы' });
   fireEvent.dragStart(screen.getByRole('button', { name: 'Переместить задание 1' }), { dataTransfer });
   const target = list.children[2];
-  const over = new MouseEvent('dragover', { bubbles: true, clientY: 10 });
-  Object.defineProperty(over, 'dataTransfer', { value: dataTransfer });
-  fireEvent(target, over);
+  function dragAt(clientY: number) {
+    const over = new MouseEvent('dragover', { bubbles: true, clientY });
+    Object.defineProperty(over, 'dataTransfer', { value: dataTransfer });
+    fireEvent(target, over);
+  }
+  dragAt(window.innerHeight / 2);
+  expect(scroll).not.toHaveBeenCalled();
+  dragAt(window.innerHeight - 10);
+  dragAt(10);
+  expect(scroll.mock.calls).toEqual([[0, 16], [0, -16]]);
   fireEvent.drop(target, { dataTransfer });
   expect(titles()).toEqual(['Температура', 'Объём', 'Давление']);
   await waitFor(() => expect(teacherWorksApi.update).toHaveBeenCalled(), { timeout: 1500 });
-  expect(vi.mocked(teacherWorksApi.update).mock.calls[0][1].items.map((item) => item.taskId)).toEqual([initial.items[1].id, initial.items[2].id, initial.items[0].id]);
+  expect(vi.mocked(teacherWorksApi.update).mock.calls[0][2].items.map((item) => item.taskId)).toEqual([initial.items[1].id, initial.items[2].id, initial.items[0].id]);
 });
 
 it('opens the existing editor with title focus after creating from an import', () => {

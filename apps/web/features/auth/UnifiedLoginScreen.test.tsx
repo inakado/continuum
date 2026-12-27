@@ -1,13 +1,16 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/client";
 import { authApi } from "@/lib/auth/client";
+import * as sessionChanges from "@/lib/auth/session-change";
 import UnifiedLoginScreen from "./UnifiedLoginScreen";
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { authQueryKeys } from "@/lib/query/keys";
+import { useAuthLogout } from "./useAuthLogout";
 
-function showLogin() { return render(<QueryClientProvider client={new QueryClient()}><UnifiedLoginScreen /></QueryClientProvider>); }
+function showLogin(client = new QueryClient()) { return render(<QueryClientProvider client={client}><UnifiedLoginScreen /></QueryClientProvider>); }
 
 vi.mock("next/navigation", () => ({
   useRouter: vi.fn(),
@@ -16,6 +19,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/client", () => ({
   authApi: {
     signIn: vi.fn(),
+    getSession: vi.fn(),
+    signOut: vi.fn(),
   },
 }));
 
@@ -38,6 +43,125 @@ describe("UnifiedLoginScreen", () => {
     replaceMock.mockReset();
     vi.mocked(useRouter).mockReturnValue({ replace: replaceMock } as never);
     vi.mocked(authApi.signIn).mockReset();
+    vi.mocked(authApi.getSession).mockReset();
+    vi.mocked(authApi.signOut).mockReset();
+  });
+
+  const account = { user: { id: 'first', role: 'student' as const, name: 'Ученик', login: 'student1' } };
+  const other = { user: { ...account.user, id: 'second', login: 'student2' } };
+
+  async function failLogout() {
+    const cache = new QueryClient();
+    cache.setQueryData(authQueryKeys.session(), account);
+    vi.mocked(authApi.signOut).mockRejectedValueOnce(new Error('offline'));
+    const hook = renderHook(() => useAuthLogout(), {
+      wrapper: ({ children }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>,
+    });
+    await act(() => hook.result.current(account.user.id));
+    expect(authApi.signOut).toHaveBeenCalledWith(account.user.id);
+    hook.unmount();
+    expect(cache.getQueryCache().getAll()).toHaveLength(0);
+    expect(replaceMock).toHaveBeenCalledWith('/login?logout=unconfirmed');
+    window.history.replaceState({}, '', replaceMock.mock.calls[0][0]);
+    replaceMock.mockClear();
+    vi.mocked(authApi.signOut).mockClear();
+    showLogin(cache);
+  }
+
+  it('retries only on request and keeps the warning when another attempt fails', async () => {
+    await failLogout();
+    expect(screen.getByRole('alert')).toHaveTextContent(/не удалось подтвердить выход/i);
+    expect(authApi.getSession).not.toHaveBeenCalled();
+    expect(authApi.signOut).not.toHaveBeenCalled();
+    vi.mocked(authApi.getSession).mockResolvedValue(account);
+    vi.mocked(authApi.signOut).mockRejectedValueOnce(new Error('private detail'));
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить выход' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('student1');
+    expect(authApi.signOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Выйти из этого аккаунта' }));
+    expect(screen.getByRole('alert')).not.toHaveTextContent('private detail');
+    expect(replaceMock).not.toHaveBeenCalledWith('/login');
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить выход' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Выйти из этого аккаунта' }));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/login'));
+    expect(authApi.signOut).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps the warning on failure to check the current account', async () => {
+    await failLogout();
+    vi.mocked(authApi.getSession).mockRejectedValue(new Error('private detail'));
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить выход' }));
+    expect(screen.getByRole('alert')).not.toHaveTextContent('private detail');
+    expect(screen.getByRole('button', { name: 'Повторить выход' })).toBeEnabled();
+    expect(authApi.signOut).not.toHaveBeenCalled();
+  });
+
+  it('never signs out from a URL alone and verifies the account again after confirmation', async () => {
+    window.history.replaceState({}, '', '/login?logout=unconfirmed');
+    showLogin();
+    expect(authApi.getSession).not.toHaveBeenCalled();
+    expect(authApi.signOut).not.toHaveBeenCalled();
+    vi.mocked(authApi.getSession).mockResolvedValueOnce(account).mockResolvedValueOnce(other);
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить выход' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('student1');
+    expect(authApi.signOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Выйти из этого аккаунта' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/другой аккаунт/i);
+    expect(authApi.signOut).not.toHaveBeenCalled();
+  });
+
+  it.each(['before', 'during'])('invalidates the displayed confirmation on a session change %s the final check', async timing => {
+    let changed = () => {};
+    const observe = vi.spyOn(sessionChanges, 'observeSessionChanges').mockImplementation(onChange => {
+      changed = onChange;
+      return () => { changed = () => {}; };
+    });
+    try {
+      await failLogout();
+      const pending = Promise.withResolvers<typeof account>();
+      vi.mocked(authApi.getSession).mockResolvedValueOnce(account).mockReturnValueOnce(pending.promise);
+      await userEvent.click(screen.getByRole('button', { name: 'Повторить выход' }));
+      const confirm = screen.getByRole('button', { name: 'Выйти из этого аккаунта' });
+      if (timing === 'during') await userEvent.click(confirm);
+      act(() => changed());
+      await act(async () => pending.resolve(account));
+      expect(authApi.signOut).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).not.toHaveTextContent('student1');
+      expect(screen.getByRole('button', { name: 'Повторить выход' })).toBeEnabled();
+      expect(replaceMock).not.toHaveBeenCalled();
+    } finally {
+      observe.mockRestore();
+    }
+  });
+
+  it.each(['current', 'none'])('does not end a session or redirect after leaving a delayed account check (%s)', async outcome => {
+    window.history.replaceState({}, '', '/login?logout=unconfirmed');
+    const pending = Promise.withResolvers<typeof account | null>();
+    vi.mocked(authApi.getSession).mockResolvedValueOnce(account).mockReturnValueOnce(pending.promise);
+    const view = showLogin();
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить выход' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Выйти из этого аккаунта' }));
+    expect(authApi.getSession).toHaveBeenCalledTimes(2);
+    view.unmount();
+    await act(async () => pending.resolve(outcome === 'current' ? account : null));
+    expect(authApi.signOut).not.toHaveBeenCalled();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('locks retry while checking and completes without POST when there is no active session', async () => {
+    await failLogout();
+    const pending = Promise.withResolvers<null>();
+    vi.mocked(authApi.getSession).mockReturnValueOnce(pending.promise);
+    const retry = screen.getByRole('button', { name: 'Повторить выход' });
+    await userEvent.click(retry);
+    expect(retry).toBeDisabled();
+    await userEvent.click(retry);
+    expect(authApi.getSession).toHaveBeenCalledOnce();
+    await act(async () => { pending.resolve(null); });
+    expect(replaceMock).toHaveBeenCalledWith('/login');
+    expect(authApi.signOut).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it("redirects teacher to /teacher after successful login", async () => {

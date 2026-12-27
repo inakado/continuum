@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,15 +20,15 @@ let teacherCookie = '', otherTeacherCookie = '', studentCookie = '', noGrantCook
 async function login(login: string, password: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username: login, password }, asResponse: true, headers: new Headers({ origin }) });
   expect(response.status).toBe(200);
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function request(path: string, method = 'GET', body?: unknown, cookie = teacherCookie, requestOrigin = origin) {
-  const response = await fetch(`${base}${path}`, { method, headers: { cookie, origin: requestOrigin, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(`${base}${path}`, { method, headers: { ...sessionHeaders(cookie, method), origin: requestOrigin, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: response.status, data: await response.json(), headers: response.headers };
 }
 async function upload(bytes: Buffer, cookie = teacherCookie, requestOrigin = origin) {
   const query = new URLSearchParams({ type: 'interactive', filename: 'kin-01.zip', sizeBytes: String(bytes.length) });
-  const response = await fetch(`${base}/teacher/library/lessons/${lessonId}/artifacts/upload?${query}`, { method: 'PUT', headers: { cookie, origin: requestOrigin, 'Content-Type': 'application/zip' }, body: bytes });
+  const response = await fetch(`${base}/teacher/library/lessons/${lessonId}/artifacts/upload?${query}`, { method: 'PUT', headers: { ...sessionHeaders(cookie, 'PUT'), origin: requestOrigin, 'Content-Type': 'application/zip' }, body: bytes });
   const data = await response.json();
   return { status: response.status, data };
 }

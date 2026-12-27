@@ -85,17 +85,18 @@
 }
 
 .mobileReport { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--catalog-border); }
-.mobileReport > li { border-bottom: 1px solid var(--catalog-border); }
-.mobileRecipient { display: grid; gap: 8px; width: 100%; min-width: 0; padding: 14px 0; border: 0; border-radius: 0; background: transparent; color: var(--catalog-ink); font: inherit; text-align: left; cursor: pointer; }
-.mobileName { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.mobileName strong { font-size: 15px; font-weight: 550; line-height: 21px; overflow-wrap: anywhere; }
-.mobileName svg { flex-shrink: 0; color: var(--catalog-muted); }
+.mobileReport > li { position: relative; display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--catalog-border); }
+.mobileRecipient { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--catalog-ink); font: inherit; text-align: left; cursor: pointer; }
+.mobileRecipient::after { content: ""; position: absolute; inset: 0; }
+.mobileRecipient strong { font-size: 15px; font-weight: 550; line-height: 21px; overflow-wrap: anywhere; }
+.mobileRecipient svg { flex-shrink: 0; color: var(--catalog-muted); }
 .mobileClass { overflow-wrap: anywhere; font-size: 12px; color: var(--catalog-muted); }
 .mobileTest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--catalog-muted); font-size: 12px; line-height: 20px; }
 .mobileTest .testStatus { font-size: 12px; padding: 2px 6px; }
 .mobileFacts { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12px; color: var(--catalog-muted); line-height: 20px; }
 .mobileFacts b { font-weight: 500; color: var(--catalog-ink); margin-left: 3px; font-variant-numeric: tabular-nums; }
-.mobileRecipient:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
+.mobileReport .mobileRecipient:focus-visible { outline: none; }
+.mobileRecipient:focus-visible::after { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .mobileSolutions.mobileSolutions { position: fixed; inset: 0; transform: none; display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; padding: 0; background: var(--catalog-paper); color: var(--catalog-ink); }
 .mobileSolutions > h2 { padding: 20px 68px 20px 20px; border-bottom: 1px solid var(--catalog-border); font: 550 20px/26px var(--font-ui),sans-serif; }
 .mobileSolutions > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -106,7 +107,7 @@
 .mobileSolutionsBody article p { margin-top: 8px; color: var(--catalog-muted); font-size: 13px; line-height: 1.6; }
 .mobileClose { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-accent); cursor: pointer; }
 .srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
-@media (hover: hover) and (pointer: fine) { .mobileRecipient:hover { background: var(--catalog-hover); } }
+@media (hover: hover) and (pointer: fine) { .mobileReport > li:hover { background: var(--catalog-hover); } }
 
 @media (max-width: 760px) {
   .filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }

@@ -13,7 +13,7 @@ import { applyAssessmentPresentations } from '../common/assessment-presentation'
 const include = {
   assignments: { orderBy: { createdAt: 'asc' }, select: { id: true, classId: true, classTitle: true, academicYear: true } },
 } satisfies Prisma.AssessmentWorkVersionInclude;
-const recipientFields = { id: true, assignmentId: true, studentName: true, studentLogin: true, answers: true, startedAt: true, completedAt: true, points: true } satisfies Prisma.AssessmentRecipientSelect;
+const recipientFields = { id: true, assignmentId: true, studentName: true, studentLogin: true, answers: true, startedAt: true, completedAt: true, points: true, correctCount: true, incorrectCount: true } satisfies Prisma.AssessmentRecipientSelect;
 
 @Injectable()
 export class StatisticsReadService {

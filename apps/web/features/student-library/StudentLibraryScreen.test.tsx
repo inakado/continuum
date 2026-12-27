@@ -9,8 +9,13 @@ import { studentLibraryApi } from "./student-library.api";
 vi.mock("./student-library.api", () => ({ studentLibraryApi: { getLesson: vi.fn(), getArtifactView: vi.fn() } }));
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
-    <a href={String(href)} {...props}>
+  default: ({ href, children, onNavigate, onClick, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { onNavigate?: () => void }) => (
+    <a href={String(href)} {...props} onClick={(event) => {
+      onClick?.(event);
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      onNavigate?.();
+    }}>
       {children}
     </a>
   ),
@@ -109,6 +114,20 @@ it('offers only granted grades and selects a valid fallback for an unavailable g
   expect(screen.getByRole('combobox', { name: 'Класс материалов' })).toHaveValue('grade_10_11');
   fireEvent.change(screen.getByRole('combobox', { name: 'Класс материалов' }), { target: { value: 'grade_7' } });
   expect(screen.getByText('Материалов пока нет')).toBeVisible();
+});
+it('records the selected lesson and the current catalog URL on navigation', () => {
+  history.replaceState({ existing: true }, '', '/student?grade=grade_10_11');
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const initial = render(<StudentLibraryView library={catalog} />);
+  fireEvent.click(screen.getByRole('link', { name: /Равноускоренное/ }));
+  expect(history.state).toMatchObject({
+    existing: true,
+    continuumLessonReturn: { id: 'lesson-2', url: '/student?grade=grade_10_11', scrollY: window.scrollY },
+  });
+  initial.unmount();
+  render(<StudentLibraryView library={catalog} />);
+  expect(scroll).toHaveBeenCalledWith({ top: window.scrollY, behavior: 'instant' });
+  expect(screen.getByRole('link', { name: /Равноускоренное/ })).toHaveFocus();
 });
 it('returns to the referenced lesson with keyboard focus after opening a material', () => {
   history.replaceState(null, '', '/student?grade=grade_10_11#lesson-lesson-2');

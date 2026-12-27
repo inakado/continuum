@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/lib/auth/client';
 import { renderWithQueryClient } from '@/test/render-with-query-client';
 import RoleGuard from './RoleGuard';
+import Dialog from '@/components/ui/Dialog';
 
 vi.mock('next/navigation', () => ({ usePathname: vi.fn(), useRouter: vi.fn() }));
 vi.mock('@/lib/auth/client', () => ({
@@ -48,6 +49,52 @@ describe('RoleGuard', () => {
     renderWithQueryClient(<RoleGuard requiredRole="teacher">content</RoleGuard>);
 
     expect(await screen.findByText('Раздел недоступен')).toBeInTheDocument();
+    expect(screen.queryByText('content')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'В свой раздел' })).toHaveAttribute('href', '/');
+  });
+
+  it.each(['same', 'other', 'signed-out'])('protects the open page and portalled form during verification then restores only its owner (%s)', async (result) => {
+    const first = { user: { id: 'teacher-1', login: 'teacher1', name: 'Анна', role: 'teacher' as const } };
+    vi.mocked(usePathname).mockReturnValue('/teacher/students');
+    const check = Promise.withResolvers<typeof first>();
+    const next = result === 'signed-out' ? null : result === 'other' ? { user: { ...first.user, id: 'teacher-2' } } : first;
+    vi.mocked(authApi.getSession).mockResolvedValueOnce(first).mockReturnValueOnce(check.promise).mockResolvedValue(next);
+    function ProtectedForm() {
+      const [open, setOpen] = useState(false);
+      return <>
+        <input aria-label="Список" />
+        <button onClick={() => setOpen(true)}>Изменить</button>
+        <Dialog open={open} onOpenChange={setOpen} title="Изменение данных" description="Доступ ограничен">
+          <input aria-label="Имя" />
+        </Dialog>
+      </>;
+    }
+    renderWithQueryClient(<RoleGuard requiredRole="teacher"><ProtectedForm /></RoleGuard>);
+    const list = await screen.findByLabelText('Список');
+    fireEvent.change(list, { target: { value: 'Проверка' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
+    const name = await screen.findByLabelText('Имя');
+    fireEvent.change(name, { target: { value: 'Новое имя' } });
+    fireEvent(window, new Event('visibilitychange'));
+    await screen.findByText('Проверка доступа…');
+    expect(list).not.toBeVisible();
+    expect(name).not.toBeVisible();
+    await act(async () => { check.reject(new Error('network')); });
+    const retry = await screen.findByRole('button', { name: 'Повторить' });
+    expect(list).not.toBeVisible();
+    expect(name).not.toBeVisible();
+    fireEvent.click(retry);
+    if (result === 'same') {
+      await waitFor(() => expect(name).toBeVisible());
+      expect(name).toHaveValue('Новое имя');
+      expect(list).toBeVisible();
+      expect(list).toHaveValue('Проверка');
+    } else {
+      await waitFor(() => expect(list).not.toBeInTheDocument());
+      expect(name).not.toBeInTheDocument();
+      if (next) expect(await screen.findByLabelText('Список')).toHaveValue('');
+      else expect(replace).toHaveBeenCalledWith('/login');
+    }
   });
 
   it('does not present an API failure as a missing session', async () => {
@@ -56,6 +103,13 @@ describe('RoleGuard', () => {
     renderWithQueryClient(<RoleGuard requiredRole="teacher">content</RoleGuard>);
 
     expect(await screen.findByText('Сервис временно недоступен')).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText('content')).not.toBeInTheDocument();
+    vi.mocked(authApi.getSession).mockResolvedValue({
+      user: { id: 'teacher-1', login: 'teacher1', name: 'Анна', role: 'teacher' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByText('content')).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
 

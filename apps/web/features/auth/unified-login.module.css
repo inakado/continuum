@@ -66,6 +66,16 @@
   gap: 12px;
 }
 
+.logoutNotice {
+  padding: 14px;
+  border-radius: 18px;
+  background: rgb(12 20 35 / 90%);
+  color: #f4f6fb;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .inputWrap {
   position: relative;
   display: grid;

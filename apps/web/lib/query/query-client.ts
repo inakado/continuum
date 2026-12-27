@@ -18,6 +18,8 @@ export function createQueryClient() {
         },
       },
       mutations: {
+        // Do not resume a write on reconnect after its screen or account has changed.
+        networkMode: "always",
         retry: false,
       },
     },

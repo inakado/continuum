@@ -128,6 +128,7 @@
   color: var(--catalog-on-accent);
   box-shadow: 0 0 0 2px var(--catalog-paper);
 }
+.unreadBadge::before { content: attr(data-count); }
 .menuCount {
   margin-inline-start: auto;
   min-width: 22px;

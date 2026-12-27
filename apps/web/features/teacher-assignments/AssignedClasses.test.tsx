@@ -58,7 +58,7 @@ it('keeps confirmation semantics and reports removal of the last assignment', as
   await screen.findByText(/Учеников: 2/);
   await user.click(screen.getByRole('button', { name: 'Удалить назначение' }));
   await waitFor(() => expect(removed).toHaveBeenCalledWith(true));
-  expect(teacherAssignmentsApi.revoke).toHaveBeenCalledWith({ id: id(3), input: { expectedRecipientsHash: preview.recipientsHash } }, expect.anything());
+  expect(teacherAssignmentsApi.revoke).toHaveBeenCalledWith(null, { id: id(3), input: { expectedRecipientsHash: preview.recipientsHash } }, expect.anything());
 });
 
 it('distinguishes equal class names by year and dismisses outside without opening a destructive preview', async () => {

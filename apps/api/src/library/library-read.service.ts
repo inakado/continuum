@@ -11,6 +11,8 @@ import type {
 import { LessonArtifactType as DbLessonArtifactType, PublicationStatus } from '@prisma/client';
 import { ObjectStorageService } from '../infra/storage/object-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { lessonPdfSource, lessonPdfUrl, pdfFields } from './lesson-pdf';
+import { readSectionForDeletion } from './section-deletion';
 import { mapLessonDetail, mapLibrarySection } from './library.mapper';
 import { assertInteractiveSize, interactiveHash, interactivePackageError, parseInteractiveArchive, readInteractiveBytes } from './interactive-archive';
 
@@ -38,6 +40,11 @@ export class LibraryReadService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(ObjectStorageService) private readonly storage: ObjectStorageService,
   ) {}
+
+  sectionDeletionPreview(id: string) {
+    return this.prisma.$transaction(async (tx) => (await readSectionForDeletion(tx, id)).preview,
+      { isolationLevel: 'RepeatableRead' });
+  }
 
   async getTeacherLibrary(_teacherId: string): Promise<TeacherLibrary> {
     const sections = await this.prisma.section.findMany({
@@ -145,29 +152,35 @@ export class LibraryReadService {
     return mapLessonDetail(lesson);
   }
 
-  async getTeacherArtifactView(
-    _teacherId: string,
-    artifactId: string,
-  ): Promise<LessonArtifactViewResult> {
-    const artifact = await this.prisma.lessonArtifact.findFirst({
+  private async teacherFile(artifactId: string) {
+    const artifact = await this.prisma.lessonArtifact.findUnique({
       where: { id: artifactId },
-      select: { asset: { select: { objectKey: true, contentType: true } } },
+      select: { type: true, asset: { select: pdfFields } },
     });
     if (!artifact) throw this.lessonNotFound();
-
-    return {
-      url: await this.storage.getPresignedGetUrl(
-        artifact.asset.objectKey,
-        300,
-        artifact.asset.contentType,
-      ),
-    };
+    return artifact;
   }
 
-  async getStudentArtifactView(
-    studentId: string,
-    artifactId: string,
-  ): Promise<LessonArtifactViewResult> {
+  async getTeacherArtifactView(_teacherId: string, artifactId: string): Promise<LessonArtifactViewResult> {
+    const { type, asset } = await this.teacherFile(artifactId);
+    if (type === 'interactive') {
+      return { url: await this.storage.getPresignedGetUrl(asset.objectKey, 300, asset.contentType) };
+    }
+    return { url: lessonPdfUrl('teacher', artifactId) };
+  }
+
+  async getTeacherPdf(artifactId: string) {
+    const { type, asset } = await this.teacherFile(artifactId);
+    if (type === 'interactive') throw this.lessonNotFound();
+    return lessonPdfSource(this.storage, asset);
+  }
+
+  async getStudentArtifactView(studentId: string, artifactId: string): Promise<LessonArtifactViewResult> {
+    await this.getStudentPdf(studentId, artifactId);
+    return { url: lessonPdfUrl('student', artifactId) };
+  }
+
+  async getStudentPdf(studentId: string, artifactId: string) {
     const grants = await this.prisma.accessGrant.findMany({
       where: { studentId },
       select: { gradeBand: true },
@@ -192,17 +205,10 @@ export class LibraryReadService {
           },
         },
       },
-      select: { asset: { select: { objectKey: true, contentType: true } } },
+      select: { asset: { select: pdfFields } },
     });
     if (!artifact) throw this.lessonNotFound();
-
-    return {
-      url: await this.storage.getPresignedGetUrl(
-        artifact.asset.objectKey,
-        300,
-        artifact.asset.contentType,
-      ),
-    };
+    return lessonPdfSource(this.storage, artifact.asset);
   }
 
   async getTeacherInteractive(_teacherId: string, artifactId: string): Promise<InteractiveLessonDocument> {

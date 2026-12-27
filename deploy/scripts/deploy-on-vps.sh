@@ -127,7 +127,7 @@ export CONTINUUM_API_IMAGE="$image"
 activation_started=yes
 if [ -n "$pending" ]; then
   if [ -n "$old_container" ]; then "${compose[@]}" stop api; fi
-  "${compose[@]}" run --rm -T --no-deps api sh -lc 'pnpm --filter @continuum/api exec prisma migrate deploy'
+  "${compose[@]}" run --rm -T --no-deps api sh -lc 'cd /app/apps/api && exec ./node_modules/.bin/prisma migrate deploy'
 fi
 "${compose[@]}" up -d --no-build --pull never --no-deps api
 ln -sfn "$prepared" "$state/web-next"

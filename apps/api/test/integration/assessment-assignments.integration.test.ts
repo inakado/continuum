@@ -1,9 +1,11 @@
 import { isolatedArchive, fixtureId, fixturePrefix } from './assessment-archive.fixture';
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { AssignmentRosterService } from '../../src/assessment-assignments/assignment-roster.service';
 import { IdentityProvisioningService } from '../../src/auth/identity-provisioning.service';
 import { createBetterAuth } from '../../src/auth/better-auth.factory';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -25,7 +27,7 @@ let cookie = '', other = '';
 let refs: { taskId: string; version: number }[] = [];
 async function login(username: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username, password: 'Local-assign-123' }, asResponse: true, headers: new Headers({ origin }) });
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function student(teacherId: string, classId?: string) {
   const username = `assign-s-${randomUUID()}`;
@@ -36,7 +38,7 @@ async function student(teacherId: string, classId?: string) {
   return record;
 }
 async function api(path: string, method = 'GET', body?: object | Buffer, session = cookie, requestOrigin = origin) {
-  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { cookie: session, origin: requestOrigin, ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/zip' : 'application/json' } : {}) }, body: body ? Buffer.isBuffer(body) ? body : JSON.stringify(body) : undefined });
+  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { ...sessionHeaders(session, method), origin: requestOrigin, ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/zip' : 'application/json' } : {}) }, body: body ? Buffer.isBuffer(body) ? body : JSON.stringify(body) : undefined });
   return { status: response.status, data: await response.json() };
 }
 async function work() {
@@ -158,8 +160,14 @@ it('releases all five canonical answer types only to the completed recipient, wi
     archive.addBuffer(Buffer.from('PRIVATE_SOLUTION_SENTINEL'),`tasks/${task.id}/solution.md`);
   }
   const bytes=(async()=>{const chunks:Buffer[]=[];for await(const part of archive.outputStream)chunks.push(Buffer.from(part));return Buffer.concat(chunks);})();archive.end();
-  const preview=await api('/teacher/assessment-bank/imports/preview','POST',await bytes);expect(preview.data.issues).toEqual([]);
-  const imported=await api(`/teacher/assessment-bank/imports/${preview.data.id}/confirm`,'POST');expect(imported.status).toBe(201);
+  const preview = await api('/teacher/assessment-bank/imports/preview', 'POST', await isolatedArchive(await bytes));
+  expect(preview.data.issues).toEqual([]);
+  const stableIds = definitions.map(task => fixtureId(task.id));
+  expect(preview.data.items).toMatchObject(stableIds.map(stableId => ({ stableId, status: 'new', version: 1 })));
+  expect(await db.assessmentBankTask.count({ where: { stableId: { in: stableIds } } })).toBe(0);
+  const imported = await api(`/teacher/assessment-bank/imports/${preview.data.id}/confirm`, 'POST');
+  expect(imported.status).toBe(201);
+  expect(imported.data).toMatchObject({ added: definitions.length, updated: 0, unchanged: 0 });
   const workId=randomUUID();await api('/teacher/assessment-works','POST',{id:workId,title:'Все типы',gradeBand:'grade_10_11'});
   await api(`/teacher/assessment-works/${workId}`,'PATCH',{title:'Все типы',gradeBand:'grade_10_11',instructions:'',items:imported.data.taskIds.map((taskId:string)=>({taskId,version:1})),expectedRevision:1,requestId:randomUUID()});
   const prepare=(await api(`${root}/works/${workId}/prepare`)).data;
@@ -182,6 +190,22 @@ it('releases all five canonical answer types only to the completed recipient, wi
   expect((await api(`${studentRoot}/${peer.id}`,'GET',undefined,students[1].cookie)).data).not.toHaveProperty('answerKeys');
   expect((await api(path,'GET',undefined,students[1].cookie)).status).toBe(404);
   for(const row of (await api(studentRoot,'GET',undefined,students[0].cookie)).data)expect(row).not.toHaveProperty('answerKeys');
+});
+
+it('loads class, profiles and accounts in one snapshot and reuses an existing assignment transaction', async () => {
+  const roster = new AssignmentRosterService(db);
+  const start = vi.spyOn(db, '$transaction');
+  try {
+    const prepared = await roster.classes(teachers[0], undefined, undefined, [classes[0]]);
+    expect(prepared[0].students.some(row => row.id === students[0].id)).toBe(true);
+    expect(start).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isolationLevel: 'RepeatableRead' }));
+    start.mockClear();
+    const inWrite = await db.$transaction(tx => roster.classes(teachers[0], undefined, tx, [classes[0]]), { isolationLevel: 'Serializable' });
+    expect(inWrite).toEqual(prepared);
+    expect(start).toHaveBeenCalledTimes(1);
+  } finally {
+    start.mockRestore();
+  }
 });
 
 it('concurrent retries assign one immutable version and preserve the original request outcome', async () => {

@@ -3,11 +3,10 @@ import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { unlink } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
 import { ReviewerMeSchema, ReviewerAssignmentsPageSchema, ReviewerSolutionsPageSchema, ReviewerListQuerySchema } from '../../packages/shared/src/contracts/reviewer.ts';
-import { apiClient, checkConnection, downloadSolution, keychain, normalizeApiPrefix, normalizeOrigin, profileName, readJson, sha256, uuid, writeJson } from './client.mjs';
-import { cleanupPublished } from './cleanup-reviewed.mjs';
-import { publish, publicationStatus, uploadDraft } from './commands.mjs';
+import { apiClient, checkConnection, keychain, normalizeApiPrefix, normalizeOrigin, profileName, uuid, writeJson } from './client.mjs';
+import { changeProfile, ensureNewProfile, readProfile } from './profile.mjs';
+import { reviewerWorkspace } from './workspace.mjs';
 
 const help = `Continuum — локальный проверяющий (Node.js 24+, macOS)
 node cli.mjs doctor --origin https://example.ru [--dev] [--api-prefix /api]  (проверка без ключа)
@@ -20,6 +19,7 @@ node cli.mjs upload-draft --manifest /path/source.json --feedback /path/feedback
 node cli.mjs publish --input /path/publication.json
 node cli.mjs publish --request UUID  (получить квитанцию и повторить локальную очистку)
 
+Файлы разбора и публикации сохраняйте рядом с source.json текущего download.
 Каждая команда поддерживает --profile. --points null сохраняет черновик без балла.
 Ключ вводит человек только при connect в скрытом запросе macOS. Не вводите ключ в чате или argv.
 Публикация требует явного JSON со списком конкретных ревизий; инструкция — REVIEWER-CLIENT.md.`;
@@ -45,28 +45,29 @@ async function main() {
   if (command === 'connect') {
     const origin = normalizeOrigin(required(options, 'origin'), options.dev);
     const apiPrefix = normalizeApiPrefix(options['api-prefix'] ?? (options.dev ? '' : '/api'));
-    try { await readJson(configPath); throw new Error('Профиль уже подключён. Сначала disconnect; для другого сайта используйте другое имя профиля.'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    await checkConnection(origin, apiPrefix);
-    console.log(`Подключение к ${origin}${apiPrefix}. Введите ключ в следующем скрытом запросе macOS, не в чате.`);
-    keychain('connect', profile);
-    try {
-      const me = ReviewerMeSchema.parse(await apiClient(origin, keychain('read', profile), fetch, apiPrefix)('/reviewer/v1/me'));
-      await writeJson(configPath, { version: 1, origin, apiPrefix, dev: Boolean(options.dev) });
-      console.log(JSON.stringify({ connected: true, profile, ...me }, null, 2));
-    } catch (error) { keychain('disconnect', profile); throw error; }
+    await changeProfile(configPath, async () => {
+      await ensureNewProfile(configPath);
+      await checkConnection(origin, apiPrefix);
+      console.log(`Подключение к ${origin}${apiPrefix}. Введите ключ в следующем скрытом запросе macOS, не в чате.`);
+      keychain('connect', profile);
+      try {
+        const me = ReviewerMeSchema.parse(await apiClient(origin, keychain('read', profile), fetch, apiPrefix)('/reviewer/v1/me'));
+        await writeJson(configPath, { version: 1, origin, apiPrefix, dev: Boolean(options.dev) });
+        console.log(JSON.stringify({ connected: true, profile, ...me }, null, 2));
+      } catch (error) { keychain('disconnect', profile); throw error; }
+    });
     return;
   }
   if (command === 'disconnect') {
-    keychain('disconnect', profile);
-    await unlink(configPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    await changeProfile(configPath, async () => {
+      keychain('disconnect', profile);
+      await unlink(configPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    });
     console.log('Ключ удалён с этого Mac. Для отзыва серверного ключа используйте кабинет. Локальные работы сохранены.');
     return;
   }
-  const config = await readJson(configPath).catch(() => { throw new Error('Нет профиля. Человек должен выполнить connect в терминале.'); });
-  const origin = normalizeOrigin(config.origin, config.dev === true);
-  const apiPrefix = normalizeApiPrefix(config.apiPrefix);
-  const dataRoot = join(root, 'data', profile, sha256(origin + apiPrefix).slice(0, 16));
-  const api = apiClient(origin, keychain('read', profile), fetch, apiPrefix);
+  const { origin, apiPrefix, api } = await readProfile(configPath, () => keychain('read', profile));
+  const files = reviewerWorkspace({ root, profile, origin, apiPrefix, api });
   let result;
   if (command === 'status') result = ReviewerMeSchema.parse(await api('/reviewer/v1/me'));
   else if (command === 'assignments' || command === 'solutions') {
@@ -74,19 +75,14 @@ async function main() {
     const params = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
     result = command === 'assignments' ? ReviewerAssignmentsPageSchema.parse(await api(`/reviewer/v1/assignments?${params}`)) : ReviewerSolutionsPageSchema.parse(await api(`/reviewer/v1/assignments/${uuid(required(options, 'assignment'))}/solutions?${params}`));
   } else if (command === 'download') {
-    const id = uuid(required(options, 'solution'));
-    const directory = join(dataRoot, id, randomUUID());
-    result = { manifestPath: await downloadSolution(api, id, directory, origin, apiPrefix) };
+    result = await files.download(required(options, 'solution'));
   } else if (command === 'upload-draft') {
     const value = required(options, 'points');
     const points = value === 'null' ? null : /^\d+$/.test(value) ? Number(value) : NaN;
-    result = await uploadDraft(api, { origin, apiPrefix, manifestPath: resolve(required(options, 'manifest')), feedbackPath: options.feedback && resolve(options.feedback), pdfPath: options.pdf && resolve(options.pdf), points, operationPath: options.operation ? resolve(options.operation) : undefined });
+    result = await files.upload({ manifestPath: resolve(required(options, 'manifest')), feedbackPath: options.feedback && resolve(options.feedback), pdfPath: options.pdf && resolve(options.pdf), points, operationPath: options.operation ? resolve(options.operation) : undefined });
   } else if (command === 'publish') {
     if (Boolean(options.input) === Boolean(options.request)) throw new Error('Укажите либо --input для публикации, либо --request для её квитанции.');
-    if (options.request) {
-      const publication = await publicationStatus(api, options.request);
-      result = { ...publication, cleanup: await cleanupPublished({ root: dataRoot, origin, apiPrefix, publication }) };
-    } else result = await publish(api, resolve(options.input), { root: dataRoot, origin, apiPrefix });
+    result = options.request ? await files.receipt(options.request) : await files.publishSelection(resolve(options.input));
   } else throw new Error('Неизвестная команда. Используйте --help.');
   console.log(JSON.stringify(result, null, 2));
 }

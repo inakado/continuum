@@ -28,11 +28,11 @@
 
 - В monorepo используются `eslint`, `@typescript-eslint/*` и `eslint-plugin-boundaries`.
 - Workspace lint запускается через `pnpm lint`.
-- Архитектурные импорт-границы проверяются отдельной командой `pnpm lint:boundaries`.
+- Команда `pnpm lint:boundaries` проверяет файлы и контрольные примеры допустимых и запрещённых импортов. Код в `apps/api/src` и `apps/web` не должен импортировать исходники друг друга. `packages/shared/src` не импортирует приложения. Общие контракты доступны обоим приложениям.
 - CI использует эти проверки как обязательный quality gate.
-- Для frontend feature-layer дополнительно enforced:
-  - запрет cross-import между `apps/web/features/student-*` и `apps/web/features/teacher-*`;
-  - role-specific layout не должен зависеть от feature-кода другой роли.
+- Для интерфейсов действуют дополнительные ограничения.
+  - Прямые импорты между `apps/web/features/student-*` и `apps/web/features/teacher-*` запрещены.
+  - В `apps/web/app/student` и `apps/web/app/teacher` маршруты и layout не зависят от feature-кода другой роли.
 
 ### Contracts and boundary validation
 

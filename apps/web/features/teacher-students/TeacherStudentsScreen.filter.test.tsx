@@ -6,6 +6,7 @@ import type { SchoolClass, TeacherStudent } from "@continuum/shared";
 import TeacherStudentsScreen from "./TeacherStudentsScreen";
 
 const data = vi.hoisted(() => ({ classes: [] as SchoolClass[], students: [] as TeacherStudent[] }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/ContinuumHeader", () => ({ default: () => null }));
 vi.mock("./use-teacher-students", () => {
   const mutation = () => ({ isPending: false, error: null, mutate: vi.fn() });

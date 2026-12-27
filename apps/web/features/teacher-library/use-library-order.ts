@@ -1,20 +1,29 @@
 "use client";
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TeacherLibrary } from '@continuum/shared';
 import { ApiError } from '@/lib/api/client';
 import { teacherLibraryQueryKeys } from '@/lib/query/keys';
 import { teacherLibraryApi } from './teacher-library.api';
+import { assertWriteOnline } from '@/lib/api/write-outcome';
+import { libraryWrite } from './library-write';
 import { libraryOrderScopeKey, moveLibraryItem, projectLibraryOrder, type LibraryOrderChange, type LibraryOrderScope } from './library-order';
 
 export function useLibraryOrder(data: TeacherLibrary | undefined) {
+  const reorderSectionsRequest = useWriteAction(teacherLibraryApi.reorderSections);
+  const reorderLessonsRequest = useWriteAction(teacherLibraryApi.reorderLessons);
   const client = useQueryClient();
   const mutation = useMutation({
+    ...libraryWrite,
     mutationFn: (change: LibraryOrderChange) => {
       const body = { expectedIds: change.expectedIds, orderedIds: change.orderedIds };
-      return change.kind === 'sections' ? teacherLibraryApi.reorderSections({ ...body, gradeBand: change.gradeBand }) : teacherLibraryApi.reorderLessons(change.sectionId, body);
+      return change.kind === 'sections' ? reorderSectionsRequest({ ...body, gradeBand: change.gradeBand }) : reorderLessonsRequest(change.sectionId, body);
     },
-    onMutate: () => client.cancelQueries({ queryKey: teacherLibraryQueryKeys.all() }),
+    onMutate: () => {
+      assertWriteOnline();
+      return client.cancelQueries({ queryKey: teacherLibraryQueryKeys.all() });
+    },
     onSettled: () => client.invalidateQueries({ queryKey: teacherLibraryQueryKeys.all() }),
   });
   function move(scope: LibraryOrderScope, id: string, position: number) {

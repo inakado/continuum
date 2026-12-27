@@ -1,4 +1,5 @@
 "use client";
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FeedbackChange } from '@continuum/shared';
 import { feedbackApi, feedbackKeys } from '@/lib/feedback/api';
@@ -11,10 +12,11 @@ function Attachment({ id }: { id: string }) {
 }
 
 export default function TeacherFeedbackScreen() {
+  const changeRequest = useWriteAction(feedbackApi.change);
   const client = useQueryClient();
   const list = useQuery({ queryKey: feedbackKeys.inbox, queryFn: feedbackApi.list, refetchInterval: 5000, refetchOnWindowFocus: 'always' });
   const mutation = useMutation({
-    mutationFn: ({ id, change }: { id: string; change: FeedbackChange }) => feedbackApi.change(id, change),
+    mutationFn: ({ id, change }: { id: string; change: FeedbackChange }) => changeRequest(id, change),
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: feedbackKeys.inbox }),
       client.invalidateQueries({ queryKey: feedbackKeys.unread }),

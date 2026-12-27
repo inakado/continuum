@@ -56,7 +56,9 @@ class InitialDeployTests(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertTrue((root/'deploy/runtime/current.json').is_file())
         self.assertFalse((root/'deploy/runtime/previous.json').exists())
-        self.assertIn('prisma migrate deploy',(root/'docker.log').read_text())
+        commands = (root/'docker.log').read_text()
+        self.assertIn('cd /app/apps/api && exec ./node_modules/.bin/prisma migrate deploy', commands)
+        self.assertNotIn('pnpm --filter', commands)
 
     def test_nonempty_database_is_refused_before_build_or_migration(self):
         root, result=self.run_initial(table_count='1')

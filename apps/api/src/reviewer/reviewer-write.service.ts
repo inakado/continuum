@@ -122,7 +122,7 @@ export class ReviewerWriteService {
     });
   }
   async publication(principal: ReviewerPrincipal, id: string) {
-    const row = await this.db.reviewerWriteReceipt.findFirst({ where: { id, route: 'publish' } });
+    const row = await this.db.reviewerWriteReceipt.findFirst({ where: { id, userId: principal.userId, route: 'publish' } });
     if (!row) throw unavailable();
     const result = ReviewerPublicationResultSchema.parse(row.result);
     await Promise.all(result.items.map((item) => this.reads.owned(principal, item.solutionId)));

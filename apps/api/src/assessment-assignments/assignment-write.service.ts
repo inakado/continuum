@@ -39,7 +39,7 @@ export class AssignmentWriteService {
       if (input.selection.kind === 'draft' && current.revision !== input.selection.expectedRevision) throw new ConflictException('Работа изменилась. Проверьте актуальную редакцию перед назначением.');
       const version = input.selection.kind === 'draft'
         ? await this.writes.freezeInTransaction(tx, teacherId, workId, input.selection.expectedRevision)
-        : await this.works.version(teacherId, workId, input.selection.number);
+        : await this.works.version(teacherId, workId, input.selection.number, tx);
       const choices = await this.roster.classes(teacherId, version.id, tx, input.classes.map((item) => item.id));
       let addedCount = 0;
       for (const selected of input.classes) {

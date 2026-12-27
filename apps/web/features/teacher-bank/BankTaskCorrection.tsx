@@ -1,9 +1,11 @@
 "use client";
+import { useWriteAction } from '@/lib/api/write-owner';
 import { TaskDisclosureSummary } from '@/components/assessment/TaskDisclosure';
 
 import { useRef, useState, type RefObject } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import * as Dialog from '@radix-ui/react-dialog';
+import { SessionDialogPortal } from '@/components/ui/SessionDialogPortal';
 import { Upload } from 'lucide-react';
 import type { AssessmentImportPreview, AssessmentTaskView } from '@continuum/shared';
 import { ApiError } from '@/lib/api/client';
@@ -21,6 +23,7 @@ function CorrectionPreview({ data }: { data: AssessmentTaskView }) {
 }
 
 export default function BankTaskCorrection({ task, onClose, trigger }: { task: AssessmentTaskView; onClose: () => void; trigger: RefObject<HTMLButtonElement | null> }) {
+  const discardRequest = useWriteAction(teacherBankApi.discard);
   const [preview, setPreview] = useState<AssessmentImportPreview | null>(null);
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState(false);
@@ -42,7 +45,7 @@ export default function BankTaskCorrection({ task, onClose, trigger }: { task: A
     if (!/\.zip$/i.test(file.name) || file.size > 25 * 1024 * 1024) { setError('Выберите ZIP размером до 25 МБ.'); return; }
     flight.current = true;
     try {
-      if (preview?.id) await teacherBankApi.discard(preview.id);
+      if (preview?.id) await discardRequest(preview.id);
       setPreview(null); correction.reset(); setFilename(file.name);
       const result = await upload.mutateAsync(file);
       setPreview(result); setSide('after');
@@ -53,7 +56,7 @@ export default function BankTaskCorrection({ task, onClose, trigger }: { task: A
   async function close() {
     if (flight.current) return;
     setClosing(true); setError('');
-    try { if (preview?.id) await teacherBankApi.discard(preview.id); onClose(); }
+    try { if (preview?.id) await discardRequest(preview.id); onClose(); }
     catch (reason) { setError(apiErrorMessage(reason)); setClosing(false); }
   }
   async function commit() {
@@ -65,7 +68,7 @@ export default function BankTaskCorrection({ task, onClose, trigger }: { task: A
   }
 
   return <Dialog.Root open onOpenChange={(open) => { if (!open) void close(); }}>
-    <Dialog.Portal><Dialog.Overlay className={styles.overlay} /><Dialog.Content className={styles.dialog} data-comparing={Boolean(valid && !correction.data)} data-saved={Boolean(correction.data)} onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
+    <SessionDialogPortal><Dialog.Overlay className={styles.overlay} /><Dialog.Content className={styles.dialog} data-comparing={Boolean(valid && !correction.data)} data-saved={Boolean(correction.data)} onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}>
       {correction.data ? <>
         <header className={styles.receipt}>
           <span className={styles.source}>{taskSourceLabel(task.task.source)}</span>
@@ -98,6 +101,6 @@ export default function BankTaskCorrection({ task, onClose, trigger }: { task: A
       </>}
       {correction.error instanceof ApiError && correction.error.status === 409 && regrading && <button type="button" className={styles.secondary} onClick={() => { setConfirmed(false); correction.reset(); void impact.refetch(); }}>Обновить пересчёт</button>}
       {error && <p className={styles.error} role="alert">{error}</p>}
-    </Dialog.Content></Dialog.Portal>
+    </Dialog.Content></SessionDialogPortal>
   </Dialog.Root>;
 }

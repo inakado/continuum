@@ -133,3 +133,59 @@ describe('LibraryWriteService', () => {
     );
   });
 });
+
+describe('uncertain upload transaction outcome', () => {
+  const input = { type: 'pdf', filename: 'lesson.pdf', contentType: 'application/pdf', sizeBytes: 5 } as const;
+  function setup(outcome: 'committed' | 'rolled back' | 'unknown') {
+    const prisma = makePrisma();
+    prisma.lesson.findFirst.mockResolvedValue({ id: sectionId });
+    const lost = new Error('transaction acknowledgement lost');
+    const asset = { findUnique: vi.fn().mockResolvedValue(outcome === 'committed' ? { id: 'live' } : null) };
+    const queue = { createMany: vi.fn() };
+    const lock = vi.fn().mockResolvedValue([{ id: sectionId }]);
+    const database = {
+      ...prisma, libraryAssetDeletion: queue,
+      $transaction: vi.fn().mockRejectedValueOnce(lost).mockImplementation(async read => {
+        if (outcome === 'unknown') throw new Error('offline');
+        return read({ $queryRaw: lock, asset });
+      }),
+    };
+    const storage = {
+      putObject: vi.fn(),
+      getObjectMeta: vi.fn().mockResolvedValue({ exists: true, contentType: input.contentType, contentLength: 5 }),
+      getObjectStream: vi.fn().mockResolvedValue({ stream: Readable.from(['%PDF-']) }),
+      deleteObject: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new LibraryWriteService(database as unknown as PrismaService, storage as unknown as ObjectStorageService);
+    const upload = () => service.uploadArtifact(teacherId, sectionId, input, '5', Readable.from(['%PDF-']));
+    return { storage, asset, lock, queue, upload, lost };
+  }
+
+  it.each(['committed', 'unknown'] as const)('does not remove a possibly referenced file when the outcome is %s', async outcome => {
+    const { storage, queue, upload, lost } = setup(outcome);
+    await expect(upload()).rejects.toBe(lost);
+    expect(storage.deleteObject).not.toHaveBeenCalled();
+    expect(queue.createMany).not.toHaveBeenCalled();
+  });
+  it('checks the exact uploaded key after waiting for the lesson lock, then removes a confirmed orphan', async () => {
+    const { storage, asset, lock, upload, lost } = setup('rolled back');
+    await expect(upload()).rejects.toBe(lost);
+    const { key } = storage.putObject.mock.calls[0][0];
+    expect(lock).toHaveBeenCalledWith(expect.anything(), sectionId);
+    expect(lock.mock.invocationCallOrder[0]).toBeLessThan(asset.findUnique.mock.invocationCallOrder[0]);
+    expect(asset.findUnique).toHaveBeenCalledWith({ where: { objectKey: key }, select: { id: true } });
+    expect(storage.deleteObject).toHaveBeenCalledWith(key);
+  });
+  it('schedules a retry when storage fails to remove an orphan', async () => {
+    const { storage, queue, upload, lost } = setup('rolled back');
+    storage.deleteObject.mockRejectedValueOnce(new Error('offline'));
+    await expect(upload()).rejects.toBe(lost);
+    const { key } = storage.putObject.mock.calls[0][0];
+    expect(queue.createMany).toHaveBeenCalledWith({ data: [{ objectKey: key }], skipDuplicates: true });
+  });
+  it('marks new files as private and non-cacheable even on direct storage reads', async () => {
+    const { storage, upload, lost } = setup('rolled back');
+    await expect(upload()).rejects.toBe(lost);
+    expect(storage.putObject).toHaveBeenCalledWith(expect.objectContaining({ cacheControl: 'private, no-store' }));
+  });
+});

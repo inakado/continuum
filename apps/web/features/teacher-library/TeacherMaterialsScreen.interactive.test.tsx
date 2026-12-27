@@ -32,7 +32,7 @@ describe('интерактивный материал преподавателя
     view();
     expect(await screen.findByRole('link', { name: 'Предпросмотр' })).toHaveAttribute('href', '/teacher/materials/interactive/interactive-id');
     fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
-    await waitFor(() => expect(teacherLibraryApi.publishLesson).toHaveBeenCalledWith(lesson.id, expect.anything()));
+    await waitFor(() => expect(teacherLibraryApi.publishLesson).toHaveBeenCalledWith(null, lesson.id, expect.anything()));
     expect(screen.queryByText(/Публикация и просмотр учениками появятся/)).not.toBeInTheDocument();
   });
   it('shows the rejected package reason and preserves the existing preview after a failed replacement', async () => {
@@ -43,6 +43,6 @@ describe('интерактивный материал преподавателя
     fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Контрольная сумма HTML не совпадает.');
     expect(screen.getByRole('link', { name: 'Предпросмотр' })).toHaveAttribute('href', '/teacher/materials/interactive/interactive-id');
-    expect(teacherLibraryApi.uploadArtifact).toHaveBeenCalledWith({ lessonId: lesson.id, type: 'interactive', file }, expect.anything());
+    expect(teacherLibraryApi.uploadArtifact).toHaveBeenCalledWith(null, { lessonId: lesson.id, type: 'interactive', file }, expect.anything());
   });
 });

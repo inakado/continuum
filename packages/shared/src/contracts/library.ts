@@ -138,6 +138,17 @@ export const ResourceIdParamsSchema = z.object({
 export const DeleteLibraryInputSchema = z.strictObject({
   expectedIds: z.array(z.uuid()).max(10000).refine((ids) => new Set(ids).size === ids.length),
 });
+const SectionRevisionSchema = z.string().regex(/^[0-9a-f]{64}$/);
+export const SectionDeletionPreviewSchema = z.strictObject({
+  section: LibrarySectionSchema,
+  revision: SectionRevisionSchema,
+  versionCount: z.number().int().nonnegative(),
+});
+export type SectionDeletionPreview = z.infer<typeof SectionDeletionPreviewSchema>;
+export const DeleteLibrarySectionInputSchema = DeleteLibraryInputSchema.extend({
+  expectedRevision: SectionRevisionSchema,
+});
+export type DeleteLibrarySectionInput = z.infer<typeof DeleteLibrarySectionInputSchema>;
 export const DeleteLibraryResultSchema = z.strictObject({ id: z.uuid() });
 export const DeleteLibraryPdfParamsSchema = ResourceIdParamsSchema.extend({ type: z.enum(['pdf', 'tasks_pdf']) });
 export type DeleteLibraryInput = z.infer<typeof DeleteLibraryInputSchema>;

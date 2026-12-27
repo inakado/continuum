@@ -1,7 +1,8 @@
 import { realpath, unlink, lstat, readFile, readdir, rmdir } from 'node:fs/promises';
 import { join, dirname, basename, relative, sep } from 'node:path';
-import { ReviewerSolutionSchema, ReviewerReviewSchema, ReviewerPublicationResultSchema } from '../../packages/shared/src/contracts/reviewer.ts';
-import { readJson, sha256, writeJson } from './client.mjs';
+import { ReviewerReviewSchema, ReviewerPublicationResultSchema } from '../../packages/shared/src/contracts/reviewer.ts';
+import { readJson, sha256, validateManifest, verifyLocalFile } from './client.mjs';
+import { writeReceipt } from './receipts.mjs';
 
 // Only a managed job with a matching published revision can lose its local files.
 export async function cleanupReviewed({ root, directory, operationPath, pdfPath, feedbackPath, publication }) {
@@ -14,7 +15,7 @@ export async function cleanupReviewed({ root, directory, operationPath, pdfPath,
   if (!inside(content)) throw new Error('Разбор находится вне папки проверки.');
   const marker = await readJson(join(job, 'managed.json'));
   if (marker.owner !== 'continuum-reviewer-pilot-v1') throw new Error('Это не управляемая папка проверки.');
-  const manifest = await readJson(join(job, 'source.json')), source = ReviewerSolutionSchema.parse(manifest.source);
+  const { source, files } = validateManifest(await readJson(join(job, 'source.json')));
   const operation = await readJson(operationPath), input = operation.input, review = operation.review;
   const matchingFormat = input?.format === 'inline'
     ? Boolean(feedbackPath && review && review.reportId === null && marker.feedback === relative(job, content))
@@ -23,11 +24,11 @@ export async function cleanupReviewed({ root, directory, operationPath, pdfPath,
   ReviewerReviewSchema.parse(review);
   const published = ReviewerPublicationResultSchema.parse(publication);
   if (!published.items.some(item => item.solutionId === source.id && item.reviewId === review.id && item.reviewRevision === review.revision && item.points === review.points)) throw new Error('Нет подтверждённой публикации именно этой ревизии. Файлы сохранены.');
-  const candidates = [...manifest.photos, ...manifest.images].map(item => {
-    if (!/^(photos|images)\/[A-Za-z0-9_./-]+$/.test(item.path) || item.path.split('/').some(part => !part || part === '..' || part === '.')) throw new Error('Небезопасный путь очистки.');
-    return { path: join(job, item.path), hash: item.sha256 };
-  }).concat({ path: content, hash: input.sha256 });
-  if (marker.evaluationHash) candidates.push({ path: join(job, 'evaluation.json'), hash: marker.evaluationHash });
+  const candidates = files.map(file => ({ ...file, path: join(job, file.path) }));
+  candidates.push({ path: content, hash: input.sha256 });
+  // A file added after the first attempt has no matching hash and must also block cleanup.
+  const evaluationHash = Object.hasOwn(operation, 'evaluationHash') ? operation.evaluationHash : marker.evaluationHash;
+  candidates.push({ path: join(job, 'evaluation.json'), hash: evaluationHash });
   const builds = [];
   for (const entry of await readdir(job, { withFileTypes: true })) {
     if (!entry.name.startsWith('.review-build-')) continue;
@@ -43,14 +44,13 @@ export async function cleanupReviewed({ root, directory, operationPath, pdfPath,
   const remaining = [];
   for (const item of candidates) {
     try {
-      const path = await realpath(item.path);
-      if (!inside(path) || (await lstat(item.path)).isSymbolicLink()) throw new Error('Небезопасный путь очистки.');
-      if (sha256(await readFile(path)) !== item.hash) throw new Error('Локальный файл изменился. Файлы сохранены.');
-      remaining.push(path);
+      if (!inside(item.path)) throw new Error('Небезопасный путь очистки.');
+      await verifyLocalFile(item.path, item);
+      remaining.push(item.path);
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   const receiptPath = join(job, 'receipt.json');
-  await writeJson(receiptPath, { version: 1, solutionId: source.id, sourceRevision: source.sourceRevision, review, publicationId: published.id, publishedAt: published.publishedAt, ...(feedbackPath ? { feedbackSha256: input.sha256 } : { pdfSha256: input.sha256 }), cleanedAt: new Date().toISOString() });
+  await writeReceipt(receiptPath, { version: 1, solutionId: source.id, sourceRevision: source.sourceRevision, review, publicationId: published.id, publishedAt: published.publishedAt, ...(feedbackPath ? { feedbackSha256: input.sha256 } : { pdfSha256: input.sha256 }), cleanedAt: new Date().toISOString() });
   for (const path of remaining) await unlink(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
   for (const directory of builds) await rmdir(directory).catch(error => { if (error.code !== 'ENOENT') throw error; });
   return { removedFiles: remaining.length, receiptPath };

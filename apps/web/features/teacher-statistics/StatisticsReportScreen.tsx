@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
+import { statisticsQueryKeys } from '@/lib/query/keys';
+import { downloadStatisticsCsv } from './statistics-csv';
 import { LayoutGroup, MotionConfig, motion } from 'framer-motion';
 import type { AssessmentStatistics } from '@continuum/shared';
 import WorksShell from '@/features/teacher-works/WorksShell';
@@ -17,7 +20,7 @@ import StatisticsDetailsDrawer from './StatisticsDetailsDrawer';
 import styles from './teacher-statistics.module.css';
 
 const views = [{ id: 'tasks', label: 'По заданиям' }, { id: 'students', label: 'По ученикам' }, { id: 'classes', label: 'Сравнение классов' }] as const;
-export function StatisticsReportView({ data }: { data: AssessmentStatistics }) {
+export function StatisticsReportView({ data, onDownload = downloadStatisticsCsv }: { data: AssessmentStatistics; onDownload?: typeof downloadStatisticsCsv }) {
   const context = useStatisticsFilters();
   const indicatorGroup = useId();
   const classId = data.classes.some((group) => group.id === context.classId) ? context.classId : '';
@@ -50,17 +53,23 @@ export function StatisticsReportView({ data }: { data: AssessmentStatistics }) {
     </div>
     <section ref={body} tabIndex={-1} aria-label={views.find((view) => view.id === filters.view)?.label}>
       {filters.view === 'tasks' && <StatisticsTasks data={data} distributions={scope.distributions} filters={filters} onCondition={(taskId) => setDetail({ kind: 'task', taskId })} onGroup={openGroup} />}
-      {filters.view === 'students' && <StatisticsStudents data={data} students={students} summary={scope.summary} filters={filters} onCondition={(taskId) => setDetail({ kind: 'task', taskId })} onAnswer={(taskId, recipient) => setDetail({ kind: 'answer', taskId, recipient })} />}
+      {filters.view === 'students' && <StatisticsStudents data={data} onDownload={onDownload} students={students} summary={scope.summary} filters={filters} onCondition={(taskId) => setDetail({ kind: 'task', taskId })} onAnswer={(taskId, recipient) => setDetail({ kind: 'answer', taskId, recipient })} />}
       {filters.view === 'classes' && <StatisticsClasses data={data} filters={filters} onGroup={openGroup} />}
     </section>
     {detail && <StatisticsDetailsDrawer data={data} selection={detail} filters={filters} onSelect={setDetail} close={() => setDetail(null)} />}
   </div>;
 }
 export default function StatisticsReportScreen({ id }: { id: string }) {
+  const cache = useQueryClient();
   const query = useStatistics(id);
+  const onDownload: typeof downloadStatisticsCsv = (data, students, taskId) => {
+    // A mutation can clear the query before React repaints the old export button.
+    const current = cache.getQueryState(statisticsQueryKeys.report(id));
+    if (current?.status === 'success' && current.data === data) downloadStatisticsCsv(data, students, taskId);
+  };
   return <WorksShell active="statistics" mainClassName={styles.reportMain}>
     {query.isPending && <p role="status">Загружаем статистику…</p>}
     {query.error && <div role="alert"><p>{apiErrorMessage(query.error)}</p><button className={ui.secondary} onClick={() => void query.refetch()}>Повторить</button></div>}
-    {query.data && !query.error && <StatisticsReportView data={query.data} />}
+    {query.data && !query.error && <StatisticsReportView data={query.data} onDownload={onDownload} />}
   </WorksShell>;
 }

@@ -18,8 +18,8 @@ export default function SingleStudentForm({ onClose }: { onClose: () => void }) 
       finally { create.reset(); }
     }}>
       <div className={styles.fields}><label>Фамилия<input name="lastName" autoComplete="off" maxLength={100} /></label><label>Имя<input name="firstName" autoComplete="off" maxLength={100} /></label><label>Отчество<input name="middleName" autoComplete="off" maxLength={100} /></label></div>
-      <div className={styles.fields}><label>Логин<input name="login" autoComplete="off" autoCapitalize="none" minLength={3} maxLength={64} pattern="[a-zA-Z0-9._-]+" required /></label><label>Начальный пароль<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label></div>
-      <p className={styles.hint}>Логин латиницей, пароль — от 8 символов. Выбрать класс и доступ к материалам можно в списке учеников.</p>
+      <div className={styles.fields}><label>Логин<input name="login" autoComplete="off" autoCapitalize="none" minLength={3} maxLength={64} pattern="[a-zA-Z0-9._\-]+" required /></label><label>Начальный пароль<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label></div>
+      <p className={styles.hint}>Логин — от 3 до 64 символов. Допустимы латинские буквы, цифры, точка, дефис и подчёркивание. Пароль — от 8 символов. Выбрать класс и доступ к материалам можно в списке учеников.</p>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.footer}><button className={styles.secondary} disabled={create.isPending} type="button" onClick={onClose}>Отмена</button><button className={styles.primary} disabled={create.isPending}>{create.isPending ? "Создаём…" : "Создать ученика"}</button></div>
     </form>

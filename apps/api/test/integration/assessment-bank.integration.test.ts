@@ -1,5 +1,6 @@
 import { isolatedArchive, fixtureId, fixturePrefix } from './assessment-archive.fixture';
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -12,7 +13,7 @@ import { ObjectStorageService } from '../../src/infra/storage/object-storage.ser
 import { resolveObjectStorageConfig } from '../../src/infra/storage/object-storage.config';
 import { parseAssessmentArchive } from '../../src/assessment-bank/assessment-archive';
 import { StoredAssessmentImportSchema, StoredAssessmentTaskSchema } from '../../src/assessment-bank/assessment-bank.mapper';
-import { AssessmentDuplicateHintsSchema } from '@continuum/shared';
+import { AssessmentDuplicateHintsSchema, AssessmentImportResultSchema, type AssessmentImportPreview } from '@continuum/shared';
 import { Prisma } from '@prisma/client';
 import { assessmentDuplicateQuery } from '../../src/assessment-bank/assessment-duplicate-read.service';
 
@@ -32,14 +33,14 @@ const api = async (path: string, method = 'GET', body?: Buffer | object, session
   if ((method === 'GET') && (path === root || path.startsWith(`${root}?`) || path === `${root}/export`)) {
     const url = new URL(path, base); if (!url.searchParams.has('search') && !url.searchParams.has('source')) url.searchParams.set('search', fixturePrefix); path = url.pathname + url.search;
   }
-  const response = await fetch(`${base}${path}`, { method, headers: { origin: requestOrigin, cookie: session, ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/zip' : 'application/json' } : {}) }, body: body && (Buffer.isBuffer(body) ? body : JSON.stringify(body)) });
+  const response = await fetch(`${base}${path}`, { method, headers: { origin: requestOrigin, ...sessionHeaders(session, method), ...(body ? { 'Content-Type': Buffer.isBuffer(body) ? 'application/zip' : 'application/json' } : {}) }, body: body && (Buffer.isBuffer(body) ? body : JSON.stringify(body)) });
   const type = response.headers.get('content-type') ?? '';
   return { status: response.status, data: type.includes('json') ? await response.json() : Buffer.from(await response.arrayBuffer()), cache: response.headers.get('cache-control'), corsOrigin: response.headers.get('access-control-allow-origin'), corsCredentials: response.headers.get('access-control-allow-credentials') };
 };
 async function login(username: string, password: string) {
   const response = await createBetterAuth(prisma).api.signInUsername({ body: { username, password }, asResponse: true, headers: new Headers({ origin }) });
   expect(response.status).toBe(200);
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function changedPackage() {
   const parsed = await parseAssessmentArchive(pilot);
@@ -76,6 +77,28 @@ async function duplicatePackage(items: { id: string; statement: string; provider
   return Buffer.concat(chunks);
 }
 
+async function confirmNewTasks(preview: AssessmentImportPreview, session = cookie) {
+  expect(preview.issues).toEqual([]);
+  const ids = preview.items.map(item => item.stableId);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(ids.every(id => id.startsWith(`${fixturePrefix}-`))).toBe(true);
+  expect(await prisma.assessmentBankTask.count({ where: { stableId: { in: ids } } })).toBe(0);
+  const confirmed = await api(`${root}/imports/${preview.id}/confirm`, 'POST', undefined, session);
+  expect(confirmed.status).toBe(201);
+  const result = AssessmentImportResultSchema.parse(confirmed.data);
+  expect(result).toMatchObject({ added: ids.length, updated: 0, unchanged: 0 });
+  expect(result.taskIds).toHaveLength(ids.length);
+  return result.taskIds;
+}
+
+async function deleteFixtureTask(id: string, stableId: string) {
+  const task = await prisma.assessmentBankTask.findUniqueOrThrow({ where: { id } });
+  expect(task).toMatchObject({ teacherId: teachers[0], stableId });
+  const path = `${root}/tasks/${id}`;
+  const view = (await api(path)).data;
+  expect((await api(path, 'DELETE', { expectedVersion: view.version, expectedLifecycleRevision: view.lifecycleRevision })).status).toBe(200);
+}
+
 describe('assessment bank: real HTTP, PostgreSQL and private S3', () => {
   beforeAll(async () => {
     await prisma.$connect();
@@ -87,7 +110,7 @@ describe('assessment bank: real HTTP, PostgreSQL and private S3', () => {
       const session = await login(username, 'Local-bank-test-123');
       if (i === 0) cookie = session; else otherCookie = session;
     }
-    const created = await fetch(`${base}/teacher/classes/students`, { method: 'POST', headers: { cookie, origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId: randomUUID(), newClass: { title: 'Банк-тест', grade: 11, academicYear: 2026 }, students: [{ lastName: 'Проверка', firstName: 'Ученик', middleName: '' }] }) });
+    const created = await fetch(`${base}/teacher/classes/students`, { method: 'POST', headers: { ...sessionHeaders(cookie, 'POST'), origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId: randomUUID(), newClass: { title: `Банк-тест ${fixturePrefix}`, grade: 11, academicYear: 2026 }, students: [{ lastName: 'Проверка', firstName: 'Ученик', middleName: '' }] }) });
     const student = (await created.json()).credentials[0];
     studentCookie = await login(student.login, student.password);
   }, 30000);
@@ -280,16 +303,19 @@ describe('assessment bank: real HTTP, PostgreSQL and private S3', () => {
   }, 30000);
 
   it('filters exam and provider before pagination/export and scopes source options to current accessible versions', async () => {
-    const provider = 'Фильтры & + источник';
+    const provider = `Фильтры & + источник ${fixturePrefix}`;
+    const otherGrade = `Только 8 класс ${fixturePrefix}`;
+    const deletedSource = `Удалённый источник ${fixturePrefix}`;
+    const foreignSource = `Чужой источник ${fixturePrefix}`;
     const source = { provider, exam: 'none' };
-    const make = (id: string, metadata: object, gradeBand = 'grade_10_11') => ({ id, title: id, gradeBand, topicPath: ['Фильтры'], source: metadata, type: 'short_number', maxPoints: 1, grading: { answer: '1', absoluteTolerance: 0 } });
+    const make = (id: string, metadata: object, gradeBand = 'grade_10_11') => ({ id: fixtureId(id), title: id, gradeBand, topicPath: ['Фильтры'], source: metadata, type: 'short_number', maxPoints: 1, grading: { answer: '1', absoluteTolerance: 0 } });
     const tasks = [
       ...Array.from({ length: 51 }, (_, index) => make(`filter-${index}`, source)),
       make('filter-legacy-ege', { provider, examYear: 2026, examTaskNumber: 7 }),
       make('filter-explicit-ege', { provider, exam: 'ege', examYear: 2026, examTaskNumber: 7 }),
       make('filter-unknown', { provider }), make('filter-year-only', { provider, examYear: 2026 }),
-      make('filter-other-grade', { provider: 'Только 8 класс', exam: 'none' }, 'grade_8'),
-      make('filter-deleted', { provider: 'Удалённый источник', exam: 'none' }),
+      make('filter-other-grade', { provider: otherGrade, exam: 'none' }, 'grade_8'),
+      make('filter-deleted', { provider: deletedSource, exam: 'none' }),
     ];
     const pack = async (items: typeof tasks) => {
       const zip = new ZipFile();
@@ -303,79 +329,90 @@ describe('assessment bank: real HTTP, PostgreSQL and private S3', () => {
       return Buffer.concat(chunks);
     };
     const preview = await api(`${root}/imports/preview`, 'POST', await pack(tasks));
-    expect(preview.data.issues).toEqual([]);
-    expect((await api(`${root}/imports/${preview.data.id}/confirm`, 'POST')).status).toBe(201);
+    const imported = await confirmNewTasks(preview.data);
+    expect(imported).toHaveLength(tasks.length);
     const query = new URLSearchParams({ gradeBand: 'grade_10_11', source: provider, exam: 'none' });
     const first = await api(`${root}?${query}`);
     expect(first.data.total).toBe(51); expect(first.data.tasks).toHaveLength(50);
     expect(first.data.tasks.every((task: { source: { provider: string; exam: string } }) => task.source.provider === provider && task.source.exam === 'none')).toBe(true);
     expect((await api(`${root}?${query}&page=2`)).data.tasks).toHaveLength(1);
     const ege = await api(`${root}?${new URLSearchParams({ source: provider, exam: 'ege' })}`);
-    expect(ege.data.tasks.map((task: { stableId: string }) => task.stableId).sort()).toEqual(['filter-explicit-ege', 'filter-legacy-ege']);
+    expect(ege.data.tasks.map((task: { stableId: string }) => task.stableId).sort()).toEqual(['filter-explicit-ege', 'filter-legacy-ege'].map(fixtureId));
     expect((await api(`${root}?${new URLSearchParams({ source: provider })}`)).data.total).toBe(55);
     expect((await api(`${root}?${query}&topic=Фильтры&type=short_text`)).data.total).toBe(0);
     const exported = await api(`${root}/export?${query}`);
     expect((await parseAssessmentArchive(exported.data)).tasks).toHaveLength(51);
-    const deleted = (await api(`${root}?source=${encodeURIComponent('Удалённый источник')}`)).data.tasks[0];
-    const view = (await api(`${root}/tasks/${deleted.id}`)).data;
-    expect((await api(`${root}/tasks/${deleted.id}`, 'DELETE', { expectedVersion: view.version, expectedLifecycleRevision: view.lifecycleRevision })).status).toBe(200);
-    const foreign = await api(`${root}/imports/preview`, 'POST', await pack([make('foreign-source', { provider: 'Чужой источник' })]), otherCookie);
-    expect((await api(`${root}/imports/${foreign.data.id}/confirm`, 'POST', undefined, otherCookie)).status).toBe(201);
-    const options = (await api(`${root}?gradeBand=grade_10_11&exam=none&source=absent`)).data;
-    expect(options.total).toBe(0); expect(options.sources).toContain(provider);
-    for (const absent of ['Только 8 класс', 'Удалённый источник']) expect(options.sources).not.toContain(absent);
+    const stableId = fixtureId('filter-deleted');
+    const deletedId = imported[tasks.findIndex(task => task.id === stableId)];
+    const deleted = await api(`${root}?${new URLSearchParams({ source: deletedSource })}`);
+    expect(deleted.data.tasks).toEqual([expect.objectContaining({ id: deletedId, stableId })]);
+    await deleteFixtureTask(deletedId, stableId);
+    const foreign = await api(`${root}/imports/preview`, 'POST', await pack([make('foreign-source', { provider: foreignSource })]), otherCookie);
+    await confirmNewTasks(foreign.data, otherCookie);
+    const options = (await api(`${root}?gradeBand=grade_10_11&exam=none&source=${fixtureId('absent')}`)).data;
+    expect(options.total).toBe(0); expect(options.sources).toEqual(expect.arrayContaining([provider, foreignSource]));
+    for (const absent of [otherGrade, deletedSource]) expect(options.sources).not.toContain(absent);
     expect((await api(`${root}?exam=oge`)).status).toBe(400);
     expect((await api(`${root}?source=`)).status).toBe(400);
     expect((await api(`${root}?${query}`, 'GET', undefined, studentCookie)).status).toBe(403);
   }, 30000);
 
   it('finds advisory source/text matches without blocking confirmation and isolates previews', async () => {
-    const original = [{ id: 'hint-bank', statement: 'Частица массы m. Найдите силу 42 Н.', provider: 'Школково', externalId: 'hint-42' }];
+    const externalId = fixtureId('hint-42');
+    const statement = `Совсем другое условие 17. ${fixturePrefix}`;
+    const original = [{ id: fixtureId('hint-bank'), statement: `Частица массы m. Найдите силу 42 Н. ${fixturePrefix}`, provider: 'Школково', externalId }];
     const stored = await api(`${root}/imports/preview`, 'POST', await duplicatePackage(original));
-    const confirmed = await api(`${root}/imports/${stored.data.id}/confirm`, 'POST');
-    const bankId = confirmed.data.taskIds[0];
+    const [bankId] = await confirmNewTasks(stored.data);
     const preview = await api(`${root}/imports/preview`, 'POST', await duplicatePackage([
-      { id: 'hint-source', statement: 'Совсем другое условие 17.', provider: '  ШКОЛКОВО ', externalId: 'HINT-42' },
-      { id: 'hint-text', statement: 'Частица  массы m.\nНайдите силу 42 Н.' },
-      { id: 'hint-inside', statement: 'Совсем другое условие 17.' },
-      { id: 'hint-unique', statement: 'Новое условие: сила 43 Н.' },
+      { id: fixtureId('hint-source'), statement, provider: '  ШКОЛКОВО ', externalId: externalId.toUpperCase() },
+      { id: fixtureId('hint-text'), statement: `Частица  массы m.\nНайдите силу 42 Н. ${fixturePrefix}` },
+      { id: fixtureId('hint-inside'), statement },
+      { id: fixtureId('hint-unique'), statement: `Новое условие: сила 43 Н. ${fixturePrefix}` },
     ]));
     const response = await api(`${root}/imports/${preview.data.id}/duplicates`);
     expect(response.status).toBe(200); expect(response.cache).toBe('no-store');
     const hints = AssessmentDuplicateHintsSchema.parse(response.data);
     expect(hints.status).toBe('complete');
-    expect(hints.tasks.find((task) => task.stableId === 'hint-source')!.matches).toEqual(expect.arrayContaining([
+    expect(hints.tasks.find((task) => task.stableId === fixtureId('hint-source'))!.matches).toEqual(expect.arrayContaining([
       expect.objectContaining({ target: expect.objectContaining({ location: 'bank', taskId: bankId, version: 1 }), reasons: ['source'] }),
-      expect.objectContaining({ target: expect.objectContaining({ location: 'package', stableId: 'hint-inside' }), reasons: ['statement'] }),
+      expect.objectContaining({ target: expect.objectContaining({ location: 'package', stableId: fixtureId('hint-inside') }), reasons: ['statement'] }),
     ]));
-    expect(hints.tasks.find((task) => task.stableId === 'hint-text')!.matches[0].reasons).toEqual(['statement']);
-    expect(hints.tasks.some((task) => task.stableId === 'hint-unique')).toBe(false);
+    expect(hints.tasks.find((task) => task.stableId === fixtureId('hint-text'))!.matches[0].reasons).toEqual(['statement']);
+    expect(hints.tasks.some((task) => task.stableId === fixtureId('hint-unique'))).toBe(false);
     expect((await api(`${root}/imports/${preview.data.id}/duplicates`, 'GET', undefined, otherCookie)).status).toBe(404);
     expect((await api(`${root}/imports/${preview.data.id}/duplicates`, 'GET', undefined, studentCookie)).status).toBe(403);
-    expect((await api(`${root}/imports/${preview.data.id}/confirm`, 'POST')).data.added).toBe(4);
+    expect(await confirmNewTasks(preview.data)).toHaveLength(4);
     const same = await api(`${root}/imports/preview`, 'POST', await duplicatePackage(original));
     const self = AssessmentDuplicateHintsSchema.parse((await api(`${root}/imports/${same.data.id}/duplicates`)).data);
-    expect(self.tasks.flatMap((item) => item.matches).some((match) => match.target.stableId === 'hint-bank')).toBe(false);
-    const view = (await api(`${root}/tasks/${bankId}`)).data;
-    await api(`${root}/tasks/${bankId}`, 'DELETE', { expectedVersion: view.version, expectedLifecycleRevision: view.lifecycleRevision });
+    expect(self.tasks.flatMap((item) => item.matches).some((match) => match.target.stableId === fixtureId('hint-bank'))).toBe(false);
+    await deleteFixtureTask(bankId, fixtureId('hint-bank'));
     const after = AssessmentDuplicateHintsSchema.parse((await api(`${root}/imports/${same.data.id}/duplicates`)).data);
     expect(after.tasks.flatMap((item) => item.matches).some((match) => match.target.location === 'bank' && match.target.taskId === bankId)).toBe(false);
   }, 30000);
 
   it('caps common-condition hints and checks 500 package records in one bounded request', async () => {
-    const seed = (await parseAssessmentArchive(await duplicatePackage([{ id: 'hint-template', statement: 'Шаблон теста скорости.' }]))).tasks[0];
-    const records = Array.from({ length: 2000 }, (_, index) => ({ id: randomUUID(), taskId: randomUUID(), stableId: `hint-db-${index}` }));
+    const seed = (await parseAssessmentArchive(await duplicatePackage([{ id: fixtureId('hint-template'), statement: 'Шаблон теста скорости.' }]))).tasks[0];
+    const provider = `Benchmark ${fixturePrefix}`;
+    const statement = (index: number) => `Условие банка ${index} — 8888. ${fixturePrefix}`;
+    const records = Array.from({ length: 2000 }, (_, index) => ({ id: randomUUID(), taskId: randomUUID(), stableId: fixtureId(`hint-db-${index}`) }));
     await prisma.assessmentBankTask.createMany({ data: records.map((record) => ({ id: record.taskId, stableId: record.stableId, teacherId: teachers[0] })) });
     await prisma.assessmentTaskVersion.createMany({ data: records.map((record, index) => ({ id: record.id, taskId: record.taskId, version: 1, contentHash: seed.hash, title: record.stableId, gradeBand: 'grade_10_11', type: 'short_number', topicPath: ['Дубли'], searchText: record.stableId,
-      data: { task: { ...seed.task, id: record.stableId, source: { provider: 'Benchmark', externalId: String(index) } }, statement: `Условие банка ${index} — 8888.`, solution: null, hash: seed.hash, images: [] } as Prisma.InputJsonValue,
+      data: { task: { ...seed.task, id: record.stableId, source: { provider, externalId: String(index) } }, statement: statement(index), solution: null, hash: seed.hash, images: [] } as Prisma.InputJsonValue,
     })) });
-    await prisma.$executeRaw`UPDATE assessment_bank_tasks b SET latest_version_id = v.id FROM assessment_task_versions v WHERE v.task_id = b.id AND b.teacher_id = ${teachers[0]}::uuid AND b.stable_id LIKE 'hint-db-%'`;
-    const plan = await prisma.$queryRaw<{ 'QUERY PLAN': string }[]>`EXPLAIN (COSTS OFF) SELECT id FROM assessment_task_versions WHERE (lower(btrim(normalize(data#>>'{task,source,provider}', NFC))) = 'benchmark' AND lower(btrim(normalize(data#>>'{task,source,externalId}', NFC))) = '1999') OR md5(btrim(regexp_replace(normalize(data->>'statement', NFC), '[[:space:]]+', ' ', 'g'))) = md5('Условие банка 1999 — 8888.')`;
+    const linked = await prisma.$executeRaw`UPDATE assessment_bank_tasks b SET latest_version_id = v.id FROM assessment_task_versions v WHERE v.task_id = b.id AND b.teacher_id = ${teachers[0]}::uuid AND b.id = ANY(${records.map(record => record.taskId)}::uuid[])`;
+    expect(linked).toBe(2000);
+    // Previous runs remove their rows. Refresh estimates for this fixture before asserting both plans.
+    await prisma.$executeRaw`ANALYZE assessment_bank_tasks, assessment_task_versions`;
+    const plan = await prisma.$queryRaw<{ 'QUERY PLAN': string }[]>`EXPLAIN (COSTS OFF) SELECT id FROM assessment_task_versions WHERE (lower(btrim(normalize(data#>>'{task,source,provider}', NFC))) = ${provider.toLowerCase()} AND lower(btrim(normalize(data#>>'{task,source,externalId}', NFC))) = '1999') OR md5(btrim(regexp_replace(normalize(data->>'statement', NFC), '[[:space:]]+', ' ', 'g'))) = md5(${statement(1999)}::text)`;
     const explanation = plan.map((row) => row['QUERY PLAN']).join('\n');
     expect(explanation).toContain('assessment_task_versions_source_hint_idx');
     expect(explanation).toContain('assessment_task_versions_statement_hint_idx');
-    const preview = await api(`${root}/imports/preview`, 'POST', await duplicatePackage(Array.from({ length: 500 }, (_, index) => ({ id: `hint-batch-${index}`, statement: index < 8 ? 'Общее условие 9999.' : `Уникальное условие ${index} — 9999.` }))));
+    const preview = await api(`${root}/imports/preview`, 'POST', await duplicatePackage(Array.from({ length: 500 }, (_, index) => ({
+      id: fixtureId(`hint-batch-${index}`),
+      statement: index < 8 ? `Общее условие 9999. ${fixturePrefix}` : `Уникальное условие ${index} — 9999. ${fixturePrefix}`,
+    }))));
     const imported = StoredAssessmentImportSchema.parse((await prisma.assessmentBankImport.findUniqueOrThrow({ where: { id: preview.data.id } })).data);
+    expect(imported).toHaveLength(500);
     const actualPlan = await prisma.$queryRaw<{ 'QUERY PLAN': string }[]>(Prisma.sql`EXPLAIN (COSTS OFF) ${assessmentDuplicateQuery(teachers[0], imported.map(({ task, statement }) => ({ stable_id: task.id, title: task.title, source: task.source, statement })))}`);
     const actualExplanation = actualPlan.map((row) => row['QUERY PLAN']).join('\n');
     expect(actualExplanation).toContain('assessment_task_versions_source_hint_idx');

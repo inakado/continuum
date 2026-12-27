@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sessionHeaders, signedCookie } from './session.fixture';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -19,10 +20,10 @@ let snapshot: object, image: Buffer;
 const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n');
 async function login(username: string) {
   const response = await createBetterAuth(db).api.signInUsername({ body: { username, password }, asResponse: true, headers: new Headers({ origin }) });
-  return response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  return signedCookie(response);
 }
 async function api(path: string, method = 'GET', body?: object | Buffer, cookie = teacher, requestOrigin = origin, token = '', type = 'application/json') {
-  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { origin: requestOrigin, cookie, 'content-type': type, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) });
+  const response = await fetch(`http://localhost:3000${path}`, { method, headers: { origin: requestOrigin, ...sessionHeaders(cookie, method), 'content-type': type, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) });
   return { status: response.status, data: response.headers.get('content-type')?.includes('json') ? await response.json() : Buffer.from(await response.arrayBuffer()) };
 }
 async function pupil(classId: string) {
@@ -71,7 +72,7 @@ afterAll(async () => {
   await db.assessmentReview.deleteMany({ where: { solution: { recipient: scope } } });
   await db.assessmentRecipient.deleteMany({ where: scope });
   await db.assessmentAssignment.deleteMany({ where: scope });
-  await db.assessmentAssignmentRevocation.deleteMany({ where: { teacherId } });
+  await db.assessmentAssignmentRevocation.deleteMany({ where: { workId: { in: workIds } } });
   await db.assessmentAssignmentRequest.deleteMany({ where: { workId: { in: workIds } } });
   await db.assessmentWorkVersion.deleteMany({ where: { workId: { in: workIds } } });
   await db.assessmentWork.deleteMany({ where: { id: { in: workIds } } });
@@ -79,7 +80,9 @@ afterAll(async () => {
   await db.schoolClass.deleteMany({ where: { id: { in: classIds } } });
   await db.apikey.deleteMany({ where: { referenceId: { in: users } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
+  const remainingReceipts = await db.assessmentAssignmentRevocation.count({ where: { workId: { in: workIds } } });
   await db.$disconnect();
+  expect(remainingReceipts).toBe(0);
 }, 30000);
 
 it('requires trusted Origin, strict body and the exact current recipients', async () => {

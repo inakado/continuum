@@ -48,7 +48,7 @@ export default memo(function ContinuumHeader({ homeHref, beforeLogout, subject =
           ]}>
           <span className={styles.avatar} data-feedback={profileMenu ? true : undefined} aria-hidden="true">
             <UserRound size={profileMenu ? 21 : 24} strokeWidth={1.6} />
-            {unread > 0 && <span className={styles.unreadBadge}>{unread > 9 ? '9+' : unread}</span>}
+            {unread > 0 && <span className={styles.unreadBadge} data-count={unread > 9 ? '9+' : unread} />}
           </span>
           <span className={styles.profileName}>{displayName}</span>
           <ChevronDown aria-hidden="true" size={20} strokeWidth={1.6} />

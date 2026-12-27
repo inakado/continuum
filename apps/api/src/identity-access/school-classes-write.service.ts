@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ConflictException, GoneException, Inject, Injectable } from '@nestjs/common';
-import type { BulkCreateStudentsInput, BulkCreateStudentsResult, RosterStudent, SchoolClassInput, UpdateSchoolClassInput } from '@continuum/shared';
+import type { BulkCreateStudentsInput, BulkCreateStudentsResult, DeleteSchoolClassInput, RosterStudent, SchoolClassInput, UpdateSchoolClassInput } from '@continuum/shared';
 import { IdentityProvisioningService } from '../auth/identity-provisioning.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { classTransaction, grantClassLibrary, hasDbCode, isLoginConflict, managedClass, managedStudent } from './school-class-policy';
+import { classRosterChanged, classTransaction, confirmedClassStudents, grantClassLibrary, hasDbCode, isLoginConflict, managedClass, managedStudent } from './school-class-policy';
 import { reserveStudentLogin, studentLoginBase } from './student-login';
 
 const requestUsed = () => new ConflictException({ code: 'REQUEST_ALREADY_USED', message: 'Этот запрос уже выполнен с другими данными. Начните новое добавление.' });
-const randomPassword = () => randomBytes(12).toString('base64url');
+// A letter keeps CSV formula protection and spreadsheet type inference from changing the random value.
+const randomPassword = () => 's' + randomBytes(12).toString('base64url');
 
 @Injectable()
 export class SchoolClassesWriteService {
@@ -132,19 +133,28 @@ export class SchoolClassesWriteService {
     throw error;
   }
 
-  async deleteClass(_teacherId: string, id: string, deleteStudents: boolean) {
+  async deleteClass(_teacherId: string, id: string, input: DeleteSchoolClassInput) {
     return classTransaction(this.prisma, async (tx) => {
-      await managedClass(tx, id, false);
+      // Serialize deletion with new class references. Every retry compares the original confirmation.
+      await tx.$queryRaw`SELECT id FROM school_classes WHERE id = ${id}::uuid FOR UPDATE`;
+      const schoolClass = await managedClass(tx, id, false);
       let deletedStudentsCount = 0;
-      if (deleteStudents) {
-        const students = await tx.studentProfile.findMany({ where: { classId: id, deletedAt: null }, select: { userId: true } });
-        const userIds = students.map((student) => student.userId);
+      if (input.deleteStudents) {
+        const userIds = await confirmedClassStudents(tx, schoolClass, input.expected);
         await tx.studentPasswordReset.deleteMany({ where: { studentId: { in: userIds } } });
         const result = await tx.user.deleteMany({ where: { id: { in: userIds }, role: 'student' } });
+        if (result.count !== userIds.length) throw classRosterChanged();
         deletedStudentsCount = result.count;
       }
       await tx.studentProfile.updateMany({ where: { classId: id }, data: { classId: null } });
-      await tx.schoolClass.delete({ where: { id } });
+      try {
+        await tx.schoolClass.delete({ where: { id } });
+      } catch (error) {
+        // A transfer committed while FOR UPDATE waited can be newer than our serializable snapshot.
+        // The final class FK check still sees it. Roll back the entire deletion.
+        if (hasDbCode(error, 'P2003')) throw classRosterChanged();
+        throw error;
+      }
       return { id, deletedStudentsCount };
     });
   }

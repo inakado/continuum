@@ -12,6 +12,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Suites share a live API and database, including unfiltered catalog metadata.
+    fileParallelism: false,
     include: ["test/integration/**/*.test.ts"],
   },
 });

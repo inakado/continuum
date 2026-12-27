@@ -1,5 +1,6 @@
 "use client";
 
+import { useWriteAction } from '@/lib/api/write-owner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import type { AssessmentBankDeletion } from '@continuum/shared';
@@ -11,9 +12,10 @@ import styles from './teacher-bank.module.css';
 export type BankDeletion = AssessmentBankDeletion & { title: string; query: string };
 
 export default function BankDeletionNotice({ deletion, onRestored, onDismiss }: { deletion: BankDeletion; onRestored: () => void; onDismiss: () => void }) {
+  const restoreRequest = useWriteAction(teacherBankApi.restore);
   const cache = useQueryClient();
   const restore = useMutation({
-    mutationFn: () => teacherBankApi.restore(deletion.id, { expectedVersion: deletion.version, expectedDeletionRevision: deletion.deletionRevision }),
+    mutationFn: () => restoreRequest(deletion.id, { expectedVersion: deletion.version, expectedDeletionRevision: deletion.deletionRevision }),
     retry: false,
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: teacherBankQueryKeys.all() }); onRestored(); },
   });

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Header, Inject, Param, Patch, Post, Req,
 import {
   BulkCreateStudentsInputSchema, ResourceIdParamsSchema, SchoolClassInputSchema, UpdateSchoolClassInputSchema,
   DeleteSchoolClassInputSchema,
-  type BulkCreateStudentsInput, type ResourceIdParams, type SchoolClassInput, type UpdateSchoolClassInput,
+  type BulkCreateStudentsInput, type DeleteSchoolClassInput, type ResourceIdParams, type SchoolClassInput, type UpdateSchoolClassInput,
 } from '@continuum/shared';
 import { Role } from '@prisma/client';
 import type { AuthRequest } from '../auth/auth.request';
@@ -40,7 +40,7 @@ export class TeacherClassesController {
 
   @Delete(':id')
   deleteClass(@Req() request: AuthRequest, @Param(new ZodValidationPipe(ResourceIdParamsSchema)) params: ResourceIdParams,
-    @Body(new ZodValidationPipe(DeleteSchoolClassInputSchema)) input: { deleteStudents: boolean }) {
-    return this.writes.deleteClass(request.user.id, params.id, input.deleteStudents);
+    @Body(new ZodValidationPipe(DeleteSchoolClassInputSchema)) input: DeleteSchoolClassInput) {
+    return this.writes.deleteClass(request.user.id, params.id, input);
   }
 }

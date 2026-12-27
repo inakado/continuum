@@ -49,7 +49,8 @@
 .count { padding-left: 8px; font-variant-numeric: tabular-nums; }
 .controls { margin-left: auto; gap: 4px; }
 .gallery button { display: grid; place-items: center; color: inherit; border: 0; background: transparent; border-radius: 5px; width: 44px; height: 44px; cursor: pointer; }
-.gallery button:focus-visible { outline: 2px solid white; outline-offset: -3px; }
+.gallery button:focus-visible,
+.slides:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 .gallery button:disabled { opacity: .3; cursor: default; }
 @media (hover: hover) { .gallery button:enabled:hover { background: rgb(255 255 255 / 12%); } }
 .gallery button svg { width: 22px; height: 22px; stroke-width: 1.65; }

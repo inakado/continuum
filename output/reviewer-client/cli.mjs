@@ -8,9 +8,8 @@ var __export = (target, all) => {
 // scripts/reviewer/cli.mjs
 import { parseArgs } from "node:util";
 import { homedir } from "node:os";
-import { join as join4, resolve } from "node:path";
-import { unlink as unlink3 } from "node:fs/promises";
-import { randomUUID as randomUUID2 } from "node:crypto";
+import { join as join5, resolve } from "node:path";
+import { unlink as unlink4 } from "node:fs/promises";
 
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -19908,9 +19907,9 @@ async function readJson(path) {
   if (bytes.length > 2 * 1024 * 1024) throw new Error("JSON \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0431\u043E\u043B\u044C\u0448\u043E\u0439.");
   return JSON.parse(bytes.toString("utf8"));
 }
-async function saveOperation(path, input2) {
+async function saveOperation(path, input2, evaluationHash = null) {
   await privateDirectory(dirname(path));
-  const operation = { version: 1, requestId: randomUUID(), reportId: randomUUID(), input: input2 };
+  const operation = { version: 1, requestId: randomUUID(), reportId: randomUUID(), input: input2, evaluationHash };
   try {
     const file2 = await open2(path, "wx", 384);
     try {
@@ -19946,6 +19945,10 @@ function validateSource(value, id) {
   }
   return source;
 }
+function photoPath(photo) {
+  const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[photo.contentType];
+  return `photos/${photo.id}.${extension}`;
+}
 async function downloadSolution(api, id, directory, origin, apiPrefix = "/api") {
   uuid3(id);
   await privateWorkspace(directory);
@@ -19958,8 +19961,7 @@ async function downloadSolution(api, id, directory, origin, apiPrefix = "/api") 
   for (const photo of source.photos) {
     const bytes = await readBounded(await api(photo.downloadPath, { raw: true }), 10 * 1024 * 1024);
     if (bytes.length !== photo.sizeBytes || sha256(bytes) !== photo.sha256) throw new Error("SHA-256 \u0444\u043E\u0442\u043E \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442. \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u0435 \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0437\u0430\u043D\u043E\u0432\u043E.");
-    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[photo.contentType];
-    const path = `photos/${photo.id}.${extension}`;
+    const path = photoPath(photo);
     await privateDirectory(join(directory, "photos"));
     await writeFile(join(directory, path), bytes, { mode: 384 });
     manifest.photos.push({ id: photo.id, path, sha256: photo.sha256 });
@@ -19974,50 +19976,154 @@ async function downloadSolution(api, id, directory, origin, apiPrefix = "/api") 
   await writeJson(join(directory, "managed.json"), { owner: "continuum-reviewer-pilot-v1", solutionId: source.id, sourceRevision: source.sourceRevision });
   return join(directory, "source.json");
 }
+function validateManifest(manifest) {
+  if (manifest?.version !== 1 || !Array.isArray(manifest.photos) || !Array.isArray(manifest.images)) throw new Error("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 manifest.");
+  const source = validateSource(manifest.source, uuid3(manifest.source?.id));
+  if (manifest.photos.length !== source.photos.length || manifest.images.length !== source.images.length) throw new Error("\u041D\u0435\u043F\u043E\u043B\u043D\u044B\u0439 manifest.");
+  const photos = source.photos.map((photo, index) => {
+    const file2 = manifest.photos[index];
+    if (file2?.id !== photo.id || file2.path !== photoPath(photo) || file2.sha256 !== photo.sha256) throw new Error("\u0421\u043F\u0438\u0441\u043E\u043A \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0439 \u0432 manifest \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 \u0440\u0435\u0448\u0435\u043D\u0438\u0435\u043C.");
+    return { path: file2.path, hash: photo.sha256, sizeBytes: photo.sizeBytes };
+  });
+  const images = source.images.map((image, index) => {
+    const file2 = manifest.images[index];
+    if (file2?.name !== image.name || file2.path !== image.name || !/^[a-f0-9]{64}$/.test(file2.sha256)) throw new Error("\u0421\u043F\u0438\u0441\u043E\u043A \u0440\u0438\u0441\u0443\u043D\u043A\u043E\u0432 \u0432 manifest \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 \u0443\u0441\u043B\u043E\u0432\u0438\u0435\u043C.");
+    return { path: image.name, hash: file2.sha256 };
+  });
+  return { source, files: [...photos, ...images] };
+}
+async function verifyLocalFile(path, { hash: hash2, sizeBytes }) {
+  const info = await lstat(path);
+  if (!info.isFile() || await realpath(path) !== path) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u0444\u0430\u0439\u043B\u0430 manifest.");
+  if (sizeBytes !== void 0 && info.size !== sizeBytes || sha256(await readFile(path)) !== hash2) throw new Error("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0444\u0430\u0439\u043B \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 manifest. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
+}
 async function loadManifest(path, origin, apiPrefix = "/api") {
   const manifest = await readJson(path);
-  if (manifest.version !== 1 || manifest.origin !== origin || manifest.apiPrefix !== apiPrefix) throw new Error("Manifest \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0441\u0430\u0439\u0442\u0430, API prefix \u0438\u043B\u0438 \u0444\u043E\u0440\u043C\u0430\u0442\u0430.");
-  const source = validateSource(manifest.source, uuid3(manifest.source?.id));
-  if (manifest.photos?.length !== source.photos.length || manifest.images?.length !== source.images.length) throw new Error("\u041D\u0435\u043F\u043E\u043B\u043D\u044B\u0439 manifest.");
-  for (const file2 of [...manifest.photos, ...manifest.images]) {
-    if (typeof file2.path !== "string" || !/^(photos|images)\/[a-zA-Z0-9_./-]+$/.test(file2.path) || file2.path.split("/").some((part) => !part || part === ".." || part === ".")) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0443\u0442\u044C.");
-    if (sha256(await readFile(join(dirname(path), file2.path))) !== file2.sha256) throw new Error("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C \u043F\u043E\u0441\u043B\u0435 \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F.");
-  }
+  if (manifest.origin !== origin || manifest.apiPrefix !== apiPrefix) throw new Error("Manifest \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0441\u0430\u0439\u0442\u0430 \u0438\u043B\u0438 API prefix.");
+  const { source, files } = validateManifest(manifest);
+  const directory = await realpath(dirname(path));
+  for (const file2 of files) await verifyLocalFile(join(directory, file2.path), file2);
   return source;
 }
 
+// scripts/reviewer/profile.mjs
+import { lstat as lstat2, mkdir as mkdir2, open as open3, rmdir, stat } from "node:fs/promises";
+import { dirname as dirname2 } from "node:path";
+async function changeProfile(configPath, operation) {
+  await privateDirectory(dirname2(configPath));
+  const lock = configPath + ".busy";
+  try {
+    await mkdir2(lock, { mode: 448 });
+  } catch (error62) {
+    if (error62.code === "EEXIST") throw new Error("\u041F\u0440\u043E\u0444\u0438\u043B\u044C \u0437\u0430\u043D\u044F\u0442. \u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 connect \u0438\u043B\u0438 disconnect. \u041F\u043E\u0441\u043B\u0435 \u0430\u0432\u0430\u0440\u0438\u0439\u043D\u043E\u0433\u043E \u0432\u044B\u0445\u043E\u0434\u0430 \u0441\u043C. \u0438\u043D\u0441\u0442\u0440\u0443\u043A\u0446\u0438\u044E Reviewer.");
+    throw error62;
+  }
+  try {
+    return await operation();
+  } finally {
+    await rmdir(lock);
+  }
+}
+async function ensureNewProfile(configPath) {
+  try {
+    await lstat2(configPath);
+  } catch (error62) {
+    if (error62.code === "ENOENT") return;
+    throw error62;
+  }
+  throw new Error("\u041F\u0440\u043E\u0444\u0438\u043B\u044C \u0443\u0436\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 disconnect. \u0414\u043B\u044F \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0441\u0430\u0439\u0442\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0435 \u0438\u043C\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F.");
+}
+async function readProfile(configPath, readKey, fetcher = fetch) {
+  const file2 = await open3(configPath, "r").catch((error62) => {
+    if (error62.code === "ENOENT") throw new Error("\u041D\u0435\u0442 \u043F\u0440\u043E\u0444\u0438\u043B\u044F. \u0427\u0435\u043B\u043E\u0432\u0435\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C connect \u0432 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043B\u0435.");
+    throw error62;
+  });
+  try {
+    const before = await file2.stat({ bigint: true });
+    const config2 = await readJson(file2).catch(() => {
+      throw new Error("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435.");
+    });
+    const origin = normalizeOrigin(config2.origin, config2.dev === true);
+    const apiPrefix = normalizeApiPrefix(config2.apiPrefix);
+    const key = await readKey();
+    const after = await stat(configPath, { bigint: true }).catch(() => null);
+    if (!after || before.dev !== after.dev || before.ino !== after.ino || before.mtimeNs !== after.mtimeNs) {
+      throw new Error("\u041F\u0440\u043E\u0444\u0438\u043B\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0417\u0430\u043F\u0440\u043E\u0441 \u043E\u0442\u043C\u0435\u043D\u0451\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443.");
+    }
+    return { origin, apiPrefix, api: apiClient(origin, key, fetcher, apiPrefix) };
+  } finally {
+    await file2.close();
+  }
+}
+
+// scripts/reviewer/workspace.mjs
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { lstat as lstat5, realpath as realpath3 } from "node:fs/promises";
+import { join as join4, relative as relative3, sep as sep2 } from "node:path";
+
 // scripts/reviewer/cleanup-reviewed.mjs
-import { realpath as realpath2, unlink as unlink2, lstat as lstat2, readFile as readFile2, readdir, rmdir } from "node:fs/promises";
-import { join as join2, dirname as dirname2, basename, relative, sep } from "node:path";
+import { realpath as realpath2, unlink as unlink3, lstat as lstat4, readFile as readFile2, readdir, rmdir as rmdir2 } from "node:fs/promises";
+import { join as join2, dirname as dirname3, basename, relative, sep } from "node:path";
+
+// scripts/reviewer/receipts.mjs
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { link, lstat as lstat3, unlink as unlink2, writeFile as writeFile2 } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
+async function checkReceipt(path, matches) {
+  const info = await lstat3(path).catch((error62) => {
+    if (error62.code !== "ENOENT") throw error62;
+  });
+  if (!info) return false;
+  if (info.isFile() && info.size <= 2 * 1024 * 1024 && matches(await readJson(path).catch(() => null))) return true;
+  throw new Error("\u041F\u0443\u0442\u044C \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u0438 \u0437\u0430\u043D\u044F\u0442 \u0434\u0440\u0443\u0433\u0438\u043C \u0444\u0430\u0439\u043B\u043E\u043C. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
+}
+async function writeReceipt(path, receipt) {
+  const temporary = `${path}.${randomUUID2()}.tmp`;
+  await writeFile2(temporary, `${JSON.stringify(receipt, null, 2)}
+`, { mode: 384, flag: "wx" });
+  try {
+    await link(temporary, path);
+  } catch (error62) {
+    if (error62.code !== "EEXIST") throw error62;
+    const matching = await checkReceipt(path, (previous) => {
+      const expected = receipt.cleanedAt && typeof previous?.cleanedAt === "string" ? { ...receipt, cleanedAt: previous.cleanedAt } : receipt;
+      return isDeepStrictEqual(previous, expected);
+    });
+    if (!matching) throw error62;
+  } finally {
+    await unlink2(temporary);
+  }
+}
+
+// scripts/reviewer/cleanup-reviewed.mjs
 async function cleanupReviewed({ root, directory, operationPath, pdfPath, feedbackPath, publication }) {
   const base = await realpath2(root), job = await realpath2(directory);
   const inside = (path) => path.startsWith(job + sep);
-  if ((await lstat2(directory)).isSymbolicLink() || !job.startsWith(base + sep)) throw new Error("\u041E\u0447\u0438\u0441\u0442\u043A\u0430 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u043D\u0443\u0442\u0440\u0438 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u043E\u0439 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A.");
+  if ((await lstat4(directory)).isSymbolicLink() || !job.startsWith(base + sep)) throw new Error("\u041E\u0447\u0438\u0441\u0442\u043A\u0430 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u043D\u0443\u0442\u0440\u0438 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u043E\u0439 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043E\u043A.");
   if (!inside(await realpath2(operationPath))) throw new Error("\u0424\u0430\u0439\u043B \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u0438 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432\u043D\u0435 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
   const file2 = feedbackPath ?? pdfPath;
-  const content = join2(await realpath2(dirname2(file2)), basename(file2));
+  const content = join2(await realpath2(dirname3(file2)), basename(file2));
   if (!inside(content)) throw new Error("\u0420\u0430\u0437\u0431\u043E\u0440 \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u0441\u044F \u0432\u043D\u0435 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
   const marker = await readJson(join2(job, "managed.json"));
   if (marker.owner !== "continuum-reviewer-pilot-v1") throw new Error("\u042D\u0442\u043E \u043D\u0435 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.");
-  const manifest = await readJson(join2(job, "source.json")), source = ReviewerSolutionSchema.parse(manifest.source);
+  const { source, files } = validateManifest(await readJson(join2(job, "source.json")));
   const operation = await readJson(operationPath), input2 = operation.input, review = operation.review;
   const matchingFormat = input2?.format === "inline" ? Boolean(feedbackPath && review && review.reportId === null && marker.feedback === relative(job, content)) : Boolean(pdfPath && review?.reportId && review.reportId === operation.reportId);
   if (marker.solutionId !== source.id || marker.sourceRevision !== source.sourceRevision || input2?.solutionId !== source.id || input2.sourceRevision !== source.sourceRevision || !matchingFormat || review.sourceRevision !== source.sourceRevision || review.points !== input2.points || !/^[a-f0-9]{64}$/.test(input2.sha256)) throw new Error("\u041D\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u043E\u0439 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438\u043C\u0435\u043D\u043D\u043E \u044D\u0442\u043E\u0433\u043E \u0440\u0430\u0437\u0431\u043E\u0440\u0430 \u0438 \u043D\u0430\u0431\u043E\u0440\u0430 \u0444\u043E\u0442\u043E. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
   ReviewerReviewSchema.parse(review);
   const published = ReviewerPublicationResultSchema.parse(publication);
   if (!published.items.some((item) => item.solutionId === source.id && item.reviewId === review.id && item.reviewRevision === review.revision && item.points === review.points)) throw new Error("\u041D\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0451\u043D\u043D\u043E\u0439 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438 \u0438\u043C\u0435\u043D\u043D\u043E \u044D\u0442\u043E\u0439 \u0440\u0435\u0432\u0438\u0437\u0438\u0438. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
-  const candidates = [...manifest.photos, ...manifest.images].map((item) => {
-    if (!/^(photos|images)\/[A-Za-z0-9_./-]+$/.test(item.path) || item.path.split("/").some((part) => !part || part === ".." || part === ".")) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043E\u0447\u0438\u0441\u0442\u043A\u0438.");
-    return { path: join2(job, item.path), hash: item.sha256 };
-  }).concat({ path: content, hash: input2.sha256 });
-  if (marker.evaluationHash) candidates.push({ path: join2(job, "evaluation.json"), hash: marker.evaluationHash });
+  const candidates = files.map((file3) => ({ ...file3, path: join2(job, file3.path) }));
+  candidates.push({ path: content, hash: input2.sha256 });
+  const evaluationHash = Object.hasOwn(operation, "evaluationHash") ? operation.evaluationHash : marker.evaluationHash;
+  candidates.push({ path: join2(job, "evaluation.json"), hash: evaluationHash });
   const builds = [];
   for (const entry of await readdir(job, { withFileTypes: true })) {
     if (!entry.name.startsWith(".review-build-")) continue;
     if (!entry.isDirectory() || entry.isSymbolicLink()) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u0430\u044F \u043F\u0430\u043F\u043A\u0430 TeX.");
-    const directory2 = join2(job, entry.name), files = await readdir(directory2, { withFileTypes: true });
-    if (files.some((file3) => !file3.isFile() || file3.isSymbolicLink() || !/^review\.(tex|aux|log|pdf|out|fls|fdb_latexmk|synctex\.gz)$/.test(file3.name))) throw new Error("\u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u044B \u0432 \u043F\u0430\u043F\u043A\u0435 TeX. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
-    for (const file3 of files) {
+    const directory2 = join2(job, entry.name), files2 = await readdir(directory2, { withFileTypes: true });
+    if (files2.some((file3) => !file3.isFile() || file3.isSymbolicLink() || !/^review\.(tex|aux|log|pdf|out|fls|fdb_latexmk|synctex\.gz)$/.test(file3.name))) throw new Error("\u041F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u0444\u0430\u0439\u043B\u044B \u0432 \u043F\u0430\u043F\u043A\u0435 TeX. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
+    for (const file3 of files2) {
       const path = join2(directory2, file3.name);
       candidates.push({ path, hash: sha256(await readFile2(path)) });
     }
@@ -20026,20 +20132,19 @@ async function cleanupReviewed({ root, directory, operationPath, pdfPath, feedba
   const remaining = [];
   for (const item of candidates) {
     try {
-      const path = await realpath2(item.path);
-      if (!inside(path) || (await lstat2(item.path)).isSymbolicLink()) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043E\u0447\u0438\u0441\u0442\u043A\u0438.");
-      if (sha256(await readFile2(path)) !== item.hash) throw new Error("\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0444\u0430\u0439\u043B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0441\u044F. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
-      remaining.push(path);
+      if (!inside(item.path)) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043E\u0447\u0438\u0441\u0442\u043A\u0438.");
+      await verifyLocalFile(item.path, item);
+      remaining.push(item.path);
     } catch (error62) {
       if (error62.code !== "ENOENT") throw error62;
     }
   }
   const receiptPath = join2(job, "receipt.json");
-  await writeJson(receiptPath, { version: 1, solutionId: source.id, sourceRevision: source.sourceRevision, review, publicationId: published.id, publishedAt: published.publishedAt, ...feedbackPath ? { feedbackSha256: input2.sha256 } : { pdfSha256: input2.sha256 }, cleanedAt: (/* @__PURE__ */ new Date()).toISOString() });
-  for (const path of remaining) await unlink2(path).catch((error62) => {
+  await writeReceipt(receiptPath, { version: 1, solutionId: source.id, sourceRevision: source.sourceRevision, review, publicationId: published.id, publishedAt: published.publishedAt, ...feedbackPath ? { feedbackSha256: input2.sha256 } : { pdfSha256: input2.sha256 }, cleanedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  for (const path of remaining) await unlink3(path).catch((error62) => {
     if (error62.code !== "ENOENT") throw error62;
   });
-  for (const directory2 of builds) await rmdir(directory2).catch((error62) => {
+  for (const directory2 of builds) await rmdir2(directory2).catch((error62) => {
     if (error62.code !== "ENOENT") throw error62;
   });
   return { removedFiles: remaining.length, receiptPath };
@@ -20050,7 +20155,7 @@ async function cleanupPublished({ root, origin, apiPrefix = "/api", publication 
     const parent = join2(root, item.solutionId);
     let jobs;
     try {
-      if ((await lstat2(parent)).isSymbolicLink()) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0440\u0435\u0448\u0435\u043D\u0438\u044F.");
+      if ((await lstat4(parent)).isSymbolicLink()) throw new Error("\u041D\u0435\u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0440\u0435\u0448\u0435\u043D\u0438\u044F.");
       jobs = await readdir(parent, { withFileTypes: true });
     } catch (error62) {
       if (error62.code !== "ENOENT") retained.push({ solutionId: item.solutionId, reason: "\u041F\u0430\u043F\u043A\u0430 \u0440\u0435\u0448\u0435\u043D\u0438\u044F \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u0434\u043B\u044F \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0439 \u043E\u0447\u0438\u0441\u0442\u043A\u0438." });
@@ -20080,15 +20185,22 @@ async function cleanupPublished({ root, origin, apiPrefix = "/api", publication 
 }
 
 // scripts/reviewer/commands.mjs
-import { readFile as readFile3, stat } from "node:fs/promises";
-import { dirname as dirname3, join as join3, relative as relative2 } from "node:path";
+import { readFile as readFile3, stat as stat2 } from "node:fs/promises";
+import { dirname as dirname4, join as join3, relative as relative2 } from "node:path";
+function localDraftPath(directory, value) {
+  const path = relative2(directory, value);
+  if (!path || path.startsWith("..") || path.startsWith("/")) throw new Error("\u0420\u0430\u0437\u0431\u043E\u0440 \u0438 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u0434\u043E\u043B\u0436\u043D\u044B \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u044C\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 source.json.");
+  if (path.toLowerCase() === "receipt.json") throw new Error("\u0418\u043C\u044F receipt.json \u0437\u0430\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0434\u043B\u044F \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u0438 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438.");
+  return path;
+}
 async function uploadDraft(api, { manifestPath, pdfPath, feedbackPath, points, origin, apiPrefix = "/api", operationPath }) {
-  await privateWorkspace(dirname3(manifestPath));
+  await privateWorkspace(dirname4(manifestPath));
   const source = await loadManifest(manifestPath, origin, apiPrefix);
   if (points !== null && (!Number.isSafeInteger(points) || points < 0 || points > source.maxPoints)) throw new Error("\u0411\u0430\u043B\u043B\u044B \u0434\u043E\u043B\u0436\u043D\u044B \u0431\u044B\u0442\u044C \u0446\u0435\u043B\u044B\u043C \u0447\u0438\u0441\u043B\u043E\u043C \u043E\u0442 0 \u0434\u043E \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C\u0430 \u043B\u0438\u0431\u043E null.");
   if (Boolean(feedbackPath) === Boolean(pdfPath)) throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u043E\u0434\u0438\u043D \u0444\u0430\u0439\u043B \u0440\u0430\u0437\u0431\u043E\u0440\u0430.");
   const contentPath = feedbackPath ?? pdfPath;
-  const info = await stat(contentPath);
+  const localContent = localDraftPath(dirname4(manifestPath), contentPath);
+  const info = await stat2(contentPath);
   if (!info.isFile() || info.size > (feedbackPath ? 128 * 1024 : reviewerPolicy.reportMaxBytes)) throw new Error("\u0424\u0430\u0439\u043B \u0440\u0430\u0437\u0431\u043E\u0440\u0430 \u043F\u0440\u0435\u0432\u044B\u0448\u0430\u0435\u0442 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u044B\u0439 \u0440\u0430\u0437\u043C\u0435\u0440.");
   const bytes = await readFile3(contentPath);
   const feedback = feedbackPath ? ReviewFeedbackSchema.parse(JSON.parse(bytes.toString("utf8"))) : void 0;
@@ -20096,23 +20208,21 @@ async function uploadDraft(api, { manifestPath, pdfPath, feedbackPath, points, o
   if (reason) throw new Error(reason);
   if (!feedback && (bytes.length < 8 || bytes.subarray(0, 5).toString() !== "%PDF-")) throw new Error("\u0424\u0430\u0439\u043B \u043D\u0435 \u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F PDF.");
   const input2 = { origin, apiPrefix, solutionId: source.id, sourceRevision: source.sourceRevision, expectedReviewRevision: source.review?.revision ?? 0, points, sha256: sha256(bytes), ...feedback ? { format: "inline" } : {} };
-  const path = operationPath ?? join3(dirname3(manifestPath), `draft-${sha256(JSON.stringify(input2)).slice(0, 20)}.json`);
-  const markerPath = join3(dirname3(manifestPath), "managed.json");
+  const path = operationPath ?? join3(dirname4(manifestPath), `draft-${sha256(JSON.stringify(input2)).slice(0, 20)}.json`);
+  const localOperation = localDraftPath(dirname4(manifestPath), path);
+  const markerPath = join3(dirname4(manifestPath), "managed.json");
   const marker = await readJson(markerPath);
-  const local = (value) => {
-    const path2 = relative2(dirname3(manifestPath), value);
-    if (!path2 || path2.startsWith("..") || path2.startsWith("/")) throw new Error("\u0420\u0430\u0437\u0431\u043E\u0440 \u0438 \u043E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u0434\u043E\u043B\u0436\u043D\u044B \u043D\u0430\u0445\u043E\u0434\u0438\u0442\u044C\u0441\u044F \u0432 \u043F\u0430\u043F\u043A\u0435 source.json.");
-    return path2;
-  };
   if (marker.owner !== "continuum-reviewer-pilot-v1" || marker.solutionId !== source.id || marker.sourceRevision !== source.sourceRevision) throw new Error("\u041D\u0443\u0436\u043D\u0430 \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0435\u043C\u0430\u044F \u043F\u0430\u043F\u043A\u0430 download.");
-  const evaluationPath = join3(dirname3(manifestPath), "evaluation.json");
+  const evaluationPath = join3(dirname4(manifestPath), "evaluation.json");
   const evaluationHash = await readFile3(evaluationPath).then(sha256).catch((error62) => {
     if (error62.code === "ENOENT") return null;
     throw error62;
   });
-  const localOperation = local(path), localContent = local(contentPath);
-  const operation = await saveOperation(path, input2);
-  await writeJson(markerPath, { ...marker, operation: localOperation, pdf: feedback ? void 0 : localContent, feedback: feedback ? localContent : void 0, evaluationHash });
+  const operation = await saveOperation(path, input2, evaluationHash);
+  if (!Object.hasOwn(operation, "evaluationHash")) {
+    operation.evaluationHash = marker.operation === localOperation ? marker.evaluationHash ?? null : null;
+  }
+  await writeJson(markerPath, { ...marker, operation: localOperation, pdf: feedback ? void 0 : localContent, feedback: feedback ? localContent : void 0, evaluationHash: operation.evaluationHash });
   if (!feedback) {
     await api(`/reviewer/v1/reports/${operation.reportId}`, { method: "PUT", body: { solutionId: source.id, sourceRevision: source.sourceRevision } });
     const report = ReviewerReportSchema.parse(await api(`/reviewer/v1/reports/${operation.reportId}/file`, { method: "PUT", body: bytes, contentType: "application/pdf" }));
@@ -20124,15 +20234,85 @@ async function uploadDraft(api, { manifestPath, pdfPath, feedbackPath, points, o
   await writeJson(path, { ...operation, review, publicationItem });
   return { operationPath: path, review, publicationItem };
 }
+function matchesPublication(result, { requestId, items }) {
+  if (result.id !== requestId || !result.items.length || result.items.length > reviewerPolicy.publicationMax) return false;
+  const revisions = new Map(result.items.map((item) => [item.reviewId, item.reviewRevision]));
+  const solutions = new Set(result.items.map((item) => item.solutionId));
+  if (revisions.size !== result.items.length || solutions.size !== result.items.length) return false;
+  return !items || items.length === revisions.size && items.every((item) => revisions.get(item.reviewId) === item.reviewRevision);
+}
+function confirmedPublication(value, input2) {
+  const result = ReviewerPublicationResultSchema.parse(value);
+  if (!matchesPublication(result, input2)) throw new Error(`\u0414\u0430\u043D\u043D\u044B\u0435 \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u0438 \u043D\u0435 \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u044E\u0442 \u0441 \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u043C. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0447\u0435\u0440\u0435\u0437 publish --request ${input2.requestId}.`);
+  return result;
+}
 async function publish(api, path, cleanup) {
   const input2 = ReviewerPublicationSchema.parse(await readJson(path));
-  const result = ReviewerPublicationResultSchema.parse(await api("/reviewer/v1/publications", { method: "POST", body: input2 }));
-  await writeJson(`${path}.receipt.json`, result);
+  const receiptPath = `${path}.receipt.json`;
+  await checkReceipt(receiptPath, (previous) => ReviewerPublicationResultSchema.safeParse(previous).success && matchesPublication(previous, input2));
+  const result = confirmedPublication(await api("/reviewer/v1/publications", { method: "POST", body: input2 }), input2);
+  try {
+    await writeReceipt(receiptPath, result);
+  } catch {
+    throw new Error(`\u041F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u044F \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430, \u043D\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u044E \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C. \u0424\u0430\u0439\u043B\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0447\u0435\u0440\u0435\u0437 publish --request ${input2.requestId}.`);
+  }
   if (cleanup) return { ...result, cleanup: await cleanupPublished({ ...cleanup, publication: result }) };
   return result;
 }
 async function publicationStatus(api, id) {
-  return ReviewerPublicationResultSchema.parse(await api(`/reviewer/v1/publications/${uuid3(id)}`));
+  return confirmedPublication(await api(`/reviewer/v1/publications/${uuid3(id)}`), { requestId: id });
+}
+
+// scripts/reviewer/workspace.mjs
+var wrongPath = () => new Error("\u041D\u0443\u0436\u043D\u0430 \u043F\u0430\u043F\u043A\u0430 \u0442\u0435\u043A\u0443\u0449\u0435\u0433\u043E \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u043F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044F. \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u0435 \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0447\u0435\u0440\u0435\u0437 download.");
+async function checkPath(base, path) {
+  const parts = relative3(base, path).split(sep2);
+  if (!parts[0] || parts[0] === "..") throw wrongPath();
+  let current = base;
+  for (const part of parts) {
+    current = join4(current, part);
+    const info = await lstat5(current).catch((error62) => {
+      if (error62.code !== "ENOENT") throw error62;
+    });
+    if (!info) return;
+    if (info.isSymbolicLink() || info.isFile() && info.nlink !== 1) throw wrongPath();
+  }
+}
+function reviewerWorkspace({ root, profile, origin, apiPrefix, api }) {
+  async function ownerDirectory() {
+    const { userId } = ReviewerMeSchema.parse(await api("/reviewer/v1/me"));
+    const base = await realpath3(root);
+    const path = join4(base, "data-v2", profileName(profile), sha256(origin + apiPrefix).slice(0, 16), userId);
+    await checkPath(base, path);
+    return path;
+  }
+  return {
+    async download(solutionId) {
+      const id = uuid3(solutionId);
+      const base = await ownerDirectory();
+      const directory = join4(base, id, randomUUID3());
+      await checkPath(base, directory);
+      return { manifestPath: await downloadSolution(api, id, directory, origin, apiPrefix) };
+    },
+    async upload(options) {
+      const base = await ownerDirectory();
+      const { manifestPath, feedbackPath, pdfPath, operationPath } = options;
+      for (const path of [manifestPath, feedbackPath, pdfPath, operationPath]) {
+        if (path) await checkPath(base, path);
+      }
+      return uploadDraft(api, { ...options, origin, apiPrefix });
+    },
+    async publishSelection(path) {
+      const base = await ownerDirectory();
+      await checkPath(base, path);
+      return publish(api, path, { root: base, origin, apiPrefix });
+    },
+    async receipt(requestId) {
+      const base = await ownerDirectory();
+      const publication = await publicationStatus(api, requestId);
+      return { ...publication, cleanup: await cleanupPublished({ root: base, origin, apiPrefix, publication }) };
+    }
+  };
 }
 
 // scripts/reviewer/cli.mjs
@@ -20147,6 +20327,7 @@ node cli.mjs upload-draft --manifest /path/source.json --feedback /path/feedback
 node cli.mjs publish --input /path/publication.json
 node cli.mjs publish --request UUID  (\u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u044E \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u0443\u044E \u043E\u0447\u0438\u0441\u0442\u043A\u0443)
 
+\u0424\u0430\u0439\u043B\u044B \u0440\u0430\u0437\u0431\u043E\u0440\u0430 \u0438 \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0439\u0442\u0435 \u0440\u044F\u0434\u043E\u043C \u0441 source.json \u0442\u0435\u043A\u0443\u0449\u0435\u0433\u043E download.
 \u041A\u0430\u0436\u0434\u0430\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u0430 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442 --profile. --points null \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442 \u0447\u0435\u0440\u043D\u043E\u0432\u0438\u043A \u0431\u0435\u0437 \u0431\u0430\u043B\u043B\u0430.
 \u041A\u043B\u044E\u0447 \u0432\u0432\u043E\u0434\u0438\u0442 \u0447\u0435\u043B\u043E\u0432\u0435\u043A \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u0440\u0438 connect \u0432 \u0441\u043A\u0440\u044B\u0442\u043E\u043C \u0437\u0430\u043F\u0440\u043E\u0441\u0435 macOS. \u041D\u0435 \u0432\u0432\u043E\u0434\u0438\u0442\u0435 \u043A\u043B\u044E\u0447 \u0432 \u0447\u0430\u0442\u0435 \u0438\u043B\u0438 argv.
 \u041F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u044F \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u044F\u0432\u043D\u043E\u0433\u043E JSON \u0441\u043E \u0441\u043F\u0438\u0441\u043A\u043E\u043C \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0445 \u0440\u0435\u0432\u0438\u0437\u0438\u0439; \u0438\u043D\u0441\u0442\u0440\u0443\u043A\u0446\u0438\u044F \u2014 REVIEWER-CLIENT.md.`;
@@ -20163,8 +20344,8 @@ async function main() {
   }
   if (positionals.length !== 1) throw new Error("\u041B\u0438\u0448\u043D\u0438\u0435 \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u044B. \u041A\u043B\u044E\u0447 \u043D\u0435\u043B\u044C\u0437\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0442\u044C \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u043E\u043C.");
   const profile = profileName(options.profile ?? "default");
-  const root = join4(homedir(), "Library", "Application Support", "Continuum Reviewer");
-  const configPath = join4(root, "profiles", `${profile}.json`);
+  const root = join5(homedir(), "Library", "Application Support", "Continuum Reviewer");
+  const configPath = join5(root, "profiles", `${profile}.json`);
   if (command === "doctor") {
     const origin2 = normalizeOrigin(required2(options, "origin"), options.dev);
     const apiPrefix2 = normalizeApiPrefix(options["api-prefix"] ?? (options.dev ? "" : "/api"));
@@ -20174,40 +20355,34 @@ async function main() {
   if (command === "connect") {
     const origin2 = normalizeOrigin(required2(options, "origin"), options.dev);
     const apiPrefix2 = normalizeApiPrefix(options["api-prefix"] ?? (options.dev ? "" : "/api"));
-    try {
-      await readJson(configPath);
-      throw new Error("\u041F\u0440\u043E\u0444\u0438\u043B\u044C \u0443\u0436\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 disconnect; \u0434\u043B\u044F \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0441\u0430\u0439\u0442\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0435 \u0438\u043C\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F.");
-    } catch (error62) {
-      if (error62.code !== "ENOENT") throw error62;
-    }
-    await checkConnection(origin2, apiPrefix2);
-    console.log(`\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u043A ${origin2}${apiPrefix2}. \u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043B\u044E\u0447 \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u0441\u043A\u0440\u044B\u0442\u043E\u043C \u0437\u0430\u043F\u0440\u043E\u0441\u0435 macOS, \u043D\u0435 \u0432 \u0447\u0430\u0442\u0435.`);
-    keychain("connect", profile);
-    try {
-      const me = ReviewerMeSchema.parse(await apiClient(origin2, keychain("read", profile), fetch, apiPrefix2)("/reviewer/v1/me"));
-      await writeJson(configPath, { version: 1, origin: origin2, apiPrefix: apiPrefix2, dev: Boolean(options.dev) });
-      console.log(JSON.stringify({ connected: true, profile, ...me }, null, 2));
-    } catch (error62) {
-      keychain("disconnect", profile);
-      throw error62;
-    }
+    await changeProfile(configPath, async () => {
+      await ensureNewProfile(configPath);
+      await checkConnection(origin2, apiPrefix2);
+      console.log(`\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u043A ${origin2}${apiPrefix2}. \u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043B\u044E\u0447 \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u0441\u043A\u0440\u044B\u0442\u043E\u043C \u0437\u0430\u043F\u0440\u043E\u0441\u0435 macOS, \u043D\u0435 \u0432 \u0447\u0430\u0442\u0435.`);
+      keychain("connect", profile);
+      try {
+        const me = ReviewerMeSchema.parse(await apiClient(origin2, keychain("read", profile), fetch, apiPrefix2)("/reviewer/v1/me"));
+        await writeJson(configPath, { version: 1, origin: origin2, apiPrefix: apiPrefix2, dev: Boolean(options.dev) });
+        console.log(JSON.stringify({ connected: true, profile, ...me }, null, 2));
+      } catch (error62) {
+        keychain("disconnect", profile);
+        throw error62;
+      }
+    });
     return;
   }
   if (command === "disconnect") {
-    keychain("disconnect", profile);
-    await unlink3(configPath).catch((error62) => {
-      if (error62.code !== "ENOENT") throw error62;
+    await changeProfile(configPath, async () => {
+      keychain("disconnect", profile);
+      await unlink4(configPath).catch((error62) => {
+        if (error62.code !== "ENOENT") throw error62;
+      });
     });
     console.log("\u041A\u043B\u044E\u0447 \u0443\u0434\u0430\u043B\u0451\u043D \u0441 \u044D\u0442\u043E\u0433\u043E Mac. \u0414\u043B\u044F \u043E\u0442\u0437\u044B\u0432\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u043D\u043E\u0433\u043E \u043A\u043B\u044E\u0447\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u043A\u0430\u0431\u0438\u043D\u0435\u0442. \u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u0440\u0430\u0431\u043E\u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.");
     return;
   }
-  const config2 = await readJson(configPath).catch(() => {
-    throw new Error("\u041D\u0435\u0442 \u043F\u0440\u043E\u0444\u0438\u043B\u044F. \u0427\u0435\u043B\u043E\u0432\u0435\u043A \u0434\u043E\u043B\u0436\u0435\u043D \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C connect \u0432 \u0442\u0435\u0440\u043C\u0438\u043D\u0430\u043B\u0435.");
-  });
-  const origin = normalizeOrigin(config2.origin, config2.dev === true);
-  const apiPrefix = normalizeApiPrefix(config2.apiPrefix);
-  const dataRoot = join4(root, "data", profile, sha256(origin + apiPrefix).slice(0, 16));
-  const api = apiClient(origin, keychain("read", profile), fetch, apiPrefix);
+  const { origin, apiPrefix, api } = await readProfile(configPath, () => keychain("read", profile));
+  const files = reviewerWorkspace({ root, profile, origin, apiPrefix, api });
   let result;
   if (command === "status") result = ReviewerMeSchema.parse(await api("/reviewer/v1/me"));
   else if (command === "assignments" || command === "solutions") {
@@ -20215,19 +20390,14 @@ async function main() {
     const params = new URLSearchParams(Object.entries(query).map(([key, value]) => [key, String(value)]));
     result = command === "assignments" ? ReviewerAssignmentsPageSchema.parse(await api(`/reviewer/v1/assignments?${params}`)) : ReviewerSolutionsPageSchema.parse(await api(`/reviewer/v1/assignments/${uuid3(required2(options, "assignment"))}/solutions?${params}`));
   } else if (command === "download") {
-    const id = uuid3(required2(options, "solution"));
-    const directory = join4(dataRoot, id, randomUUID2());
-    result = { manifestPath: await downloadSolution(api, id, directory, origin, apiPrefix) };
+    result = await files.download(required2(options, "solution"));
   } else if (command === "upload-draft") {
     const value = required2(options, "points");
     const points = value === "null" ? null : /^\d+$/.test(value) ? Number(value) : NaN;
-    result = await uploadDraft(api, { origin, apiPrefix, manifestPath: resolve(required2(options, "manifest")), feedbackPath: options.feedback && resolve(options.feedback), pdfPath: options.pdf && resolve(options.pdf), points, operationPath: options.operation ? resolve(options.operation) : void 0 });
+    result = await files.upload({ manifestPath: resolve(required2(options, "manifest")), feedbackPath: options.feedback && resolve(options.feedback), pdfPath: options.pdf && resolve(options.pdf), points, operationPath: options.operation ? resolve(options.operation) : void 0 });
   } else if (command === "publish") {
     if (Boolean(options.input) === Boolean(options.request)) throw new Error("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u043B\u0438\u0431\u043E --input \u0434\u043B\u044F \u043F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u0438, \u043B\u0438\u0431\u043E --request \u0434\u043B\u044F \u0435\u0451 \u043A\u0432\u0438\u0442\u0430\u043D\u0446\u0438\u0438.");
-    if (options.request) {
-      const publication = await publicationStatus(api, options.request);
-      result = { ...publication, cleanup: await cleanupPublished({ root: dataRoot, origin, apiPrefix, publication }) };
-    } else result = await publish(api, resolve(options.input), { root: dataRoot, origin, apiPrefix });
+    result = options.request ? await files.receipt(options.request) : await files.publishSelection(resolve(options.input));
   } else throw new Error("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u0430. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 --help.");
   console.log(JSON.stringify(result, null, 2));
 }

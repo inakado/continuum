@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { fileExists, readFile, repoRoot, walkFiles } from "./_shared.mjs";
 
 const sourceRoot = "apps/api/src";
@@ -30,8 +31,7 @@ function normalizeRoute(prefix, suffix) {
   return `/${parts.join("/")}`;
 }
 
-function parseController(filePath) {
-  const text = readFile(filePath);
+export function parseController(filePath, text) {
   const controllerMatch = /@Controller\s*\(([^)]*)\)/.exec(text);
   if (!controllerMatch) {
     return [];
@@ -42,30 +42,37 @@ function parseController(filePath) {
   const lines = text.split(/\r?\n/);
   let pendingRoute = null;
 
+  function missingHandler(route) {
+    return new Error(`${filePath}:${route.line} — не найден обработчик ${route.method} ${route.path}`);
+  }
+
   for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index].trim();
-    const routeMatch = /^@(Get|Post|Put|Patch|Delete)\s*\(([^)]*)\)/.exec(line);
-    if (routeMatch) {
+    let line = lines[index].trim();
+    // Nest decorators can share a line with each other and the handler.
+    while (line.startsWith("@")) {
+      const decorator = /^@(\w+)\s*(?:\(([^()]*)\)\s*)?/.exec(line);
+      if (!decorator) break;
+      line = line.slice(decorator[0].length);
+      const method = httpMethods.get(decorator[1]);
+      if (!method) continue;
+
+      if (pendingRoute) throw missingHandler(pendingRoute);
+      if (decorator[2] === undefined) {
+        throw new Error(`${filePath}:${index + 1} — не удалось разобрать маршрут ${method}`);
+      }
       pendingRoute = {
-        method: httpMethods.get(routeMatch[1]),
-        path: normalizeRoute(prefix, extractStringArgument(routeMatch[2])),
+        method,
+        path: normalizeRoute(prefix, extractStringArgument(decorator[2])),
         line: index + 1,
       };
-      continue;
     }
 
-    if (!pendingRoute) {
-      continue;
-    }
-
-    if (line.startsWith("@")) {
+    if (!pendingRoute || !line || line.startsWith("//")) {
       continue;
     }
 
     const methodMatch = /^(?:public\s+|private\s+|protected\s+)?(?:async\s+)?(\w+)\s*\(/.exec(line);
-    if (!methodMatch) {
-      continue;
-    }
+    if (!methodMatch) throw missingHandler(pendingRoute);
 
     routes.push({
       ...pendingRoute,
@@ -75,6 +82,7 @@ function parseController(filePath) {
     pendingRoute = null;
   }
 
+  if (pendingRoute) throw missingHandler(pendingRoute);
   return routes;
 }
 
@@ -84,7 +92,7 @@ function escapeTableCell(value) {
 
 function render() {
   const controllerFiles = walkFiles(sourceRoot, (relativePath) => relativePath.endsWith("controller.ts"));
-  const routes = controllerFiles.flatMap(parseController).sort((a, b) => {
+  const routes = controllerFiles.flatMap((filePath) => parseController(filePath, readFile(filePath))).sort((a, b) => {
     const pathCompare = a.path.localeCompare(b.path);
     if (pathCompare !== 0) {
       return pathCompare;
@@ -155,4 +163,6 @@ function writeOrCheck(content) {
   process.exitCode = 1;
 }
 
-writeOrCheck(render());
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  writeOrCheck(render());
+}

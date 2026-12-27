@@ -92,6 +92,7 @@ it('corrects bank, draft, frozen, statistics and student views; keeps answers/re
   const input = { taskId, expectedVersion: 1 };
   const [corrected, repeated] = await Promise.all([writes.confirm(users[0], importId, input), writes.confirm(users[0], importId, input)]);
   expect(corrected).toEqual(repeated); expect(corrected.correction).toEqual({ taskId, sourceVersion: 1 });
+  await expect(writes.confirm(users[0], importId)).rejects.toMatchObject({ status: 409 });
   expect(await db.assessmentTaskVersion.count({ where: { taskId } })).toBe(2);
   const detail = StudentWorkDetailSchema.parse(await students.detail(users[2], f.recipients[0].id));
   expect(detail.items[0].statement).toContain('Исправленное условие'); expect(detail.answers[taskId]).toEqual({ type: 'short_number', value: '-12' });
@@ -198,6 +199,7 @@ it('previews and applies partial grading atomically, preserves answers/photos/sn
   const input = { ...request, expectedImpactHash: impact.hash };
   const [result, replay] = await Promise.all([writes.confirm(users[0], importId, input), writes.confirm(users[0], importId, input)]);
   expect(result).toEqual(replay);
+  await expect(writes.confirm(users[0], importId)).rejects.toMatchObject({ status: 409 });
   expect(await db.assessmentTaskVersion.count({ where: { taskId } })).toBe(2);
   expect((await students.detail(users[2], f.recipients[0].id)).taskResults?.[taskId].points).toBe(1);
   expect((await students.list(users[2])).find(item => item.id === f.recipients[0].id)?.result?.points).toBe(1);

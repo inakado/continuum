@@ -4,48 +4,48 @@ const username = process.env.AUTH_SMOKE_LOGIN || 'teacher1';
 const password = process.env.AUTH_SMOKE_PASSWORD || 'Pass123!';
 const protectedPath = process.env.AUTH_SMOKE_PROTECTED_PATH || '/me';
 
-const expectStatus = async (response, expected, step) => {
-  if (response.status !== expected) {
-    const body = await response.text();
-    throw new Error(`${step}: got ${response.status}, expected ${expected}; ${body.slice(0, 300)}`);
+const check = async (step, path, expected, options) => {
+  let response;
+  try {
+    response = await fetch(`${apiUrl}${path}`, { ...options, redirect: 'manual' });
+    if (path !== '/auth/sign-in/username' || response.status !== expected) await response.body?.cancel();
+  } catch {
+    throw new Error(`${step}: request failed`);
   }
+  if (response.status !== expected) throw new Error(`${step}: got ${response.status}, expected ${expected}`);
   console.log(`OK   ${step} (${response.status})`);
+  return response;
 };
 
-const signIn = await fetch(`${apiUrl}/auth/sign-in/username`, {
+const signIn = await check('username sign-in', '/auth/sign-in/username', 200, {
   method: 'POST',
   headers: { 'content-type': 'application/json', origin },
   body: JSON.stringify({ username, password }),
 });
-await expectStatus(signIn, 200, 'username sign-in');
 
+const owner = await signIn.json().then(data => data?.user?.id).catch(() => null);
+if (!owner) throw new Error('username sign-in: user id is missing');
 const cookies = signIn.headers
   .getSetCookie()
   .map((value) => value.split(';', 1)[0])
   .join('; ');
 if (!cookies) throw new Error('username sign-in: session cookie is missing');
 
-const session = await fetch(`${apiUrl}/auth/get-session`, { headers: { cookie: cookies } });
-await expectStatus(session, 200, 'session');
+await check('session', '/auth/get-session', 200, { headers: { cookie: cookies } });
+await check('role-protected route', protectedPath, 200, { headers: { cookie: cookies } });
 
-const protectedRoute = await fetch(`${apiUrl}${protectedPath}`, { headers: { cookie: cookies } });
-await expectStatus(protectedRoute, 200, 'role-protected route');
-
-const foreignSignOut = await fetch(`${apiUrl}/auth/sign-out`, {
+await check('foreign-origin sign-out', '/auth/sign-out', 403, {
   method: 'POST',
-  headers: { cookie: cookies, origin: 'https://evil.example' },
+  headers: { cookie: cookies, 'x-continuum-user-id': owner, origin: 'https://evil.example' },
 });
-await expectStatus(foreignSignOut, 403, 'foreign-origin sign-out');
 
-const signOut = await fetch(`${apiUrl}/auth/sign-out`, {
+await check('sign-out', '/auth/sign-out', 200, {
   method: 'POST',
-  headers: { cookie: cookies, origin },
+  headers: { cookie: cookies, 'x-continuum-user-id': owner, origin },
 });
-await expectStatus(signOut, 200, 'sign-out');
 
-const protectedAfterSignOut = await fetch(`${apiUrl}${protectedPath}`, {
+await check('protected route after sign-out', protectedPath, 401, {
   headers: { cookie: cookies },
 });
-await expectStatus(protectedAfterSignOut, 401, 'protected route after sign-out');
 
 console.log('Better Auth smoke passed.');

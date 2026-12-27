@@ -1,7 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import type { GradeBand, Prisma, SchoolClass } from '@prisma/client';
+import type { ClassDeletionSnapshot } from '@continuum/shared';
 import type { PrismaService } from '../prisma/prisma.service';
-import type { GradeBand } from '@prisma/client';
 import { isTransactionWriteConflict, retryTransaction } from '../prisma/transaction-retry';
 
 export const classGradeBand = (grade: number): GradeBand => grade >= 10 ? 'grade_10_11' : grade === 9 ? 'grade_9' : grade === 8 ? 'grade_8' : 'grade_7';
@@ -30,6 +30,27 @@ export async function managedClass(tx: Prisma.TransactionClient, id: string, wri
     throw new ConflictException({ code: 'CLASS_ARCHIVED', message: 'Сначала восстановите класс из архива.' });
   }
   return schoolClass;
+}
+
+export function classRosterChanged() {
+  return new ConflictException({ code: 'CLASS_ROSTER_CHANGED', message: 'Состав класса изменился. Проверьте список учеников.' });
+}
+
+export async function confirmedClassStudents(tx: Prisma.TransactionClient, schoolClass: SchoolClass, expected: ClassDeletionSnapshot) {
+  if (schoolClass.id !== expected.id || schoolClass.title !== expected.title ||
+      schoolClass.grade !== expected.grade || schoolClass.academicYear !== expected.academicYear ||
+      schoolClass.isArchived !== expected.isArchived) throw classRosterChanged();
+
+  const students = await tx.studentProfile.findMany({
+    where: { classId: schoolClass.id, deletedAt: null },
+    select: { userId: true, lifecycleRevision: true, user: { select: { isActive: true, role: true } } },
+  });
+  const confirmed = new Map(expected.students.map((item) => [item.id, item]));
+  if (students.length !== confirmed.size || students.some(({ userId, user, lifecycleRevision }) => {
+    const item = confirmed.get(userId);
+    return !item || user.role !== 'student' || item.isActive !== user.isActive || item.lifecycleRevision !== lifecycleRevision;
+  })) throw classRosterChanged();
+  return students.map(({ userId }) => userId);
 }
 
 export async function managedStudent(tx: Prisma.TransactionClient, id: string) {

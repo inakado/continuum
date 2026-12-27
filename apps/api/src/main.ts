@@ -1,5 +1,7 @@
 import 'reflect-metadata';
+import { EXPECTED_USER_HEADER } from '@continuum/shared';
 import { NestFactory } from '@nestjs/core';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
@@ -20,6 +22,10 @@ async function bootstrap() {
       contentSecurityPolicy: false,
     }),
   );
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cookieParser());
 
   const defaultWebPort = Number(process.env.WEB_PORT || 3001);
@@ -45,7 +51,7 @@ async function bootstrap() {
     origin: originSetting,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', EXPECTED_USER_HEADER],
   });
   const port = Number(process.env.API_PORT || 3000);
   await app.listen(port);
