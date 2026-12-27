@@ -89,13 +89,13 @@
 
 - `documents/research/2026-11-04-interactive-kinematics.md` — исследования учебной эффективности интерактива, разбор KIN-01 и предложение узкого сравнительного пилота; без изменения приложения.
 
-- `documents/exec-plans/active/2026-11-01-shared-teaching-data.md` — целевая общая учебная база, разграничение авторства/секретов, этапы безопасного перехода, совместные изменения и критерии приёмки; проектирование до изменения кода.
+- `documents/exec-plans/completed/2026-11-01-shared-teaching-data.md` — целевая общая учебная база, разграничение авторства/секретов, этапы безопасного перехода, совместные изменения и критерии приёмки; проектирование до изменения кода.
 
 - `documents/research/2026-11-01-data-access-audit.md` — полная матрица текущего доступа teacher/student/admin/агента, production-агрегаты и расхождения с требованием общей учебной базы; без изменения поведения.
 
 - `documents/exec-plans/active/2026-10-31-reviewer-pilot.md` — критерии ФИПИ для восьми расчётных задач и первый локальный PDF-разбор перед автоматизацией.
 
-- `documents/exec-plans/active/2026-10-31-grading-corrections.md` — точечное исправление ключа/шкалы с предварительным пересчётом, сохранением ответов и single-task ZIP.
+- `documents/exec-plans/completed/2026-10-31-grading-corrections.md` — точечное исправление ключа/шкалы с предварительным пересчётом, сохранением ответов и single-task ZIP.
 
 - `documents/research/2026-10-30-teacher-mobile-audit.md` — измерения реальных teacher-компонентов на телефоне, исправления пакета и следующие кандидаты материалов/списка работ.
 
@@ -175,7 +175,7 @@
 - `documents/exec-plans/completed/2026-10-19-bank-deletion.md` — удаление задач из банка с сохранением работ, исправление тёмного поля preview и локальная проверка.
 - `documents/exec-plans/completed/2026-10-19-library-deletion.md` — завершённое удаление PDF, занятий и разделов: подтверждения, очистка хранилища и проверенный production-выпуск.
 - `documents/exec-plans/completed/2026-10-24-library-implementation-history.md` — история перехода к библиотеке; невыполненные расширения перенесены в deferred roadmap.
-- `documents/exec-plans/active/2026-10-15-assessment-roadmap.md` — только оставшиеся выпуск, приёмка и отложенный ученический разбор; без журнала выполненных этапов.
+- `documents/exec-plans/active/2026-10-15-assessment-roadmap.md` — оставшаяся приёмка проверочных работ и подготовка ученического пилота.
 - `documents/exec-plans/active/2026-10-18-reviewer-api-contract.md` — оставшаяся пользовательская приёмка локального агента на двух физических компьютерах.
 - `documents/exec-plans/deferred-roadmap.md` — только будущие UX/LIB-улучшения и измеримый performance-этап PERF-01: основания, порядок, критерии и источники.
 - `documents/exec-plans/tech-debt-tracker.md` — открытый инженерный долг, риски совместной работы, зависимости и ограничения интерфейса.
@@ -202,7 +202,7 @@
 
 - `documents/exec-plans/completed/2026-10-28-cached-vps-release.md` — Git-доставка, изолированная сборка с кешем VPS и выпуск без передачи Docker-архива.
 
-- `documents/exec-plans/active/2026-10-31-reviewer-key-lifetime.md` — бессрочные ключи проверяющего, безопасный перенос действующих подключений и проверки.
+- `documents/exec-plans/completed/2026-10-31-reviewer-key-lifetime.md` — бессрочные ключи проверяющего, безопасный перенос действующих подключений и проверки.
 
 - `documents/research/2026-10-31-student-answer-feedback.md` — правильные ответы после завершения, текущий UI/API, согласованный вид, первичные референсы и история удалённого макета.
 
