@@ -191,6 +191,21 @@ describe('подтверждение удаления библиотеки', () 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(teacherLibraryApi.delete).not.toHaveBeenCalled();
   });
+  it('сохраняет тип, название и состав из открытого подтверждения при обновлении каталога', async () => {
+    const client = new QueryClient();
+    const action = (kind: 'pdf' | 'lesson') => <QueryClientProvider client={client}>
+      <LibraryDeleteAction target={kind === 'pdf' ? target : { kind, id: 'next', expectedIds: [] }}
+        title={kind === 'pdf' ? 'Силы.pdf' : 'Равновесие'} />
+    </QueryClientProvider>;
+    const { rerender } = render(action('pdf'));
+    fireEvent.click(screen.getByRole('button', { name: /Удалить конспект PDF/ }));
+    rerender(action('lesson'));
+    const dialog = screen.getByRole('dialog', { name: 'Удалить конспект PDF?' });
+    expect(dialog).toHaveTextContent('Все версии файла «Силы.pdf» будут удалены.');
+    vi.mocked(teacherLibraryApi.delete).mockResolvedValue({ id: target.id });
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить конспект PDF' }));
+    await waitFor(() => expect(teacherLibraryApi.delete).toHaveBeenCalledWith(null, target, expect.anything()));
+  });
   it('фокусирует отмену и не удаляет без подтверждения', async () => {
     view(); fireEvent.click(screen.getByRole('button', { name: /Удалить конспект PDF/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Все версии');

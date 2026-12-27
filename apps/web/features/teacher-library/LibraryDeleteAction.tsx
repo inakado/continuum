@@ -1,6 +1,6 @@
 "use client";
 import { useWriteAction } from '@/lib/api/write-owner';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -58,6 +58,29 @@ function SectionPreview({ section, preview }: { section: LibrarySection; preview
   return <p role="status">Занятий — {section.lessons.length}. Версий файлов — {preview.data.versionCount}.</p>;
 }
 
+function DeletionNotice({ item, conflict, error, children }: {
+  item: Pick<Snapshot, 'kind' | 'title'>;
+  conflict: boolean;
+  error: Error | null;
+  children: ReactNode;
+}) {
+  if (conflict) return <>
+    <Dialog.Title>Раздел изменился</Dialog.Title>
+    <Dialog.Description role="alert">Удаление отменено. Проверьте материалы.</Dialog.Description>
+  </>;
+  const { kind, title } = item;
+  const description = kind === 'section'
+    ? `«${title}», все занятия и файлы удалятся безвозвратно.`
+    : kind === 'lesson' ? `«${title}» и все его файлы будут удалены. Восстановить их нельзя.`
+      : `Все версии файла «${title}» будут удалены. Занятие и остальные материалы сохранятся.`;
+  return <>
+    <Dialog.Title>Удалить {nouns[kind]}?</Dialog.Title>
+    <Dialog.Description>{description}</Dialog.Description>
+    {children}
+    {error && <p className={styles.error} role="alert">{apiErrorMessage(error)}</p>}
+  </>;
+}
+
 export default function LibraryDeleteAction({ target, title, icon = false, disabled = false }: { target: DeletionTarget; title: string; icon?: boolean; disabled?: boolean }) {
   const deleteRequest = useWriteAction(teacherLibraryApi.delete);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -78,15 +101,11 @@ export default function LibraryDeleteAction({ target, title, icon = false, disab
     if (kind !== 'section') return mutation.mutate({ kind, id, expectedIds });
     if (preview.revision && !conflict) mutation.mutate({ kind, id, expectedIds, expectedRevision: preview.revision });
   }
-  const noun = nouns[snapshot?.kind ?? target.kind];
+  const item = snapshot ?? { kind: target.kind, title };
+  const noun = nouns[item.kind];
   const close = () => { if (!mutation.isPending) setSnapshot(null); };
-  const name = snapshot?.title ?? title;
-  const description = target.kind === 'section'
-    ? `«${name}», все занятия и файлы удалятся безвозвратно.`
-    : target.kind === 'lesson' ? `«${name}» и все его файлы будут удалены. Восстановить их нельзя.`
-      : `Все версии файла «${name}» будут удалены. Занятие и остальные материалы сохранятся.`;
   return <Dialog.Root open={snapshot !== null} onOpenChange={(open) => { if (open) { mutation.reset(); setSnapshot({ ...target, title, visit: target.kind === 'section' ? crypto.randomUUID() : undefined, expectedIds: [...target.expectedIds] }); } else close(); }}>
-    <Dialog.Trigger asChild><button data-library-delete type="button" className={icon ? styles.icon : styles.link} disabled={disabled || mutation.isPending} aria-label={`Удалить ${noun} «${title}»`}>
+    <Dialog.Trigger asChild><button data-library-delete type="button" className={icon ? styles.icon : styles.link} disabled={disabled || mutation.isPending} aria-label={`Удалить ${nouns[target.kind]} «${title}»`}>
       {icon ? <Trash2 aria-hidden="true" size={16} /> : target.kind === 'lesson' ? 'Удалить занятие' : 'Удалить'}
     </button></Dialog.Trigger>
     <SessionDialogPortal><Dialog.Overlay className={styles.overlay} /><Dialog.Content
@@ -97,12 +116,9 @@ export default function LibraryDeleteAction({ target, title, icon = false, disab
         if (document.activeElement !== document.body) event.preventDefault();
       }}
     >
-      <Dialog.Title>{conflict ? 'Раздел изменился' : `Удалить ${noun}?`}</Dialog.Title>
-      <Dialog.Description role={conflict ? 'alert' : undefined}>
-        {conflict ? 'Удаление отменено. Проверьте материалы.' : description}
-      </Dialog.Description>
-      {!conflict && preview.status}
-      {!conflict && mutation.error && <p className={styles.error} role="alert">{apiErrorMessage(mutation.error)}</p>}
+      <DeletionNotice item={item} conflict={conflict} error={mutation.error}>
+        {preview.status}
+      </DeletionNotice>
       <div className={styles.actions}>
         <button ref={cancel} autoFocus type="button" disabled={mutation.isPending} onClick={close}>{conflict ? 'Закрыть' : 'Отмена'}</button>
         {!conflict && <button type="button" className={styles.confirm} disabled={mutation.isPending || !preview.ready} onClick={submit}>
