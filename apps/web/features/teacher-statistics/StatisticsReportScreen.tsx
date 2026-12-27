@@ -19,7 +19,12 @@ import StatisticsClasses from './StatisticsClasses';
 import StatisticsDetailsDrawer from './StatisticsDetailsDrawer';
 import styles from './teacher-statistics.module.css';
 
-const views = [{ id: 'tasks', label: 'По заданиям' }, { id: 'students', label: 'По ученикам' }, { id: 'classes', label: 'Сравнение классов' }] as const;
+const views = [
+  { id: 'tasks', label: 'Задания', description: 'По заданиям' },
+  { id: 'students', label: 'Ученики', description: 'По ученикам' },
+  { id: 'classes', label: 'Классы', description: 'Сравнение классов' },
+] as const;
+
 export function StatisticsReportView({ data, onDownload = downloadStatisticsCsv }: { data: AssessmentStatistics; onDownload?: typeof downloadStatisticsCsv }) {
   const context = useStatisticsFilters();
   const navigation = useTeacherNavigation(context.view, 'local');
@@ -41,16 +46,16 @@ export function StatisticsReportView({ data, onDownload = downloadStatisticsCsv 
   const openGroup = (group: StatisticsGroup) => setDetail({ kind: 'group', group });
   return <div className={styles.report}>
     <Link href={filters.listHref} className={styles.breadcrumb}>← Статистика работ</Link>
-    <div className={styles.heading}><div><h1>{data.title}</h1><p>Версия {data.versionNumber} · Заданий: {data.tasks.length} · Учеников: {scope.summary.studentCount}<span> · Итог готов у {scope.summary.finalCount} из {scope.summary.studentCount}</span></p></div><Link href={`/teacher/works/assignments/${data.versionId}${classId ? `?class=${classId}` : ''}`} className={styles.textAction}>Выполнение работы →</Link></div>
+    <div className={styles.heading}><div><h1>{data.title}</h1><p>Версия {data.versionNumber} · Заданий: {data.tasks.length} · Учеников: {scope.summary.studentCount} <span>Итог готов у {scope.summary.finalCount} из {scope.summary.studentCount}</span></p></div><Link href={`/teacher/works/assignments/${data.versionId}${classId ? `?class=${classId}` : ''}`} className={styles.textAction}>Выполнение работы →</Link></div>
     <div className={styles.controls}>
-      <nav ref={navigation} aria-label="Представление статистики" className={styles.views}>{views.map((view) => <button key={view.id} aria-current={filters.view === view.id ? 'page' : undefined} onClick={() => {
+      <nav ref={navigation} aria-label="Представление статистики" className={styles.views}>{views.map((view) => <button key={view.id} title={view.description} aria-current={filters.view === view.id ? 'page' : undefined} onClick={() => {
         if (filters.view !== view.id) filters.update({ view: view.id, score: '', result: '', page: '1', ...(view.id === 'classes' && !task ? { task: data.tasks[0]?.id } : {}) });
       }}>
         {view.label}<span aria-hidden="true" />
       </button>)}</nav>
-      <label className={styles.classFilter}>Класс<WorkSelect aria-label="Класс" value={classId} onChange={(event) => filters.update({ class: event.target.value, page: '1' })}><option value="">Все назначенные классы</option>{data.classes.map((group) => <option key={group.id} value={group.id}>{group.title} · {group.academicYear}–{group.academicYear + 1}</option>)}</WorkSelect></label>
+      <label className={styles.classFilter}>Класс<WorkSelect aria-label="Класс" value={classId} onChange={(event) => filters.update({ class: event.target.value, page: '1' })}><option value="">Все классы</option>{data.classes.map((group) => <option key={group.id} value={group.id}>{group.title} · {group.academicYear}–{group.academicYear + 1}</option>)}</WorkSelect></label>
     </div>
-    <section ref={body} tabIndex={-1} aria-label={views.find((view) => view.id === filters.view)?.label}>
+    <section ref={body} tabIndex={-1} aria-label={views.find((view) => view.id === filters.view)?.description}>
       {filters.view === 'tasks' && <StatisticsTasks data={data} distributions={scope.distributions} filters={filters} onCondition={(taskId) => setDetail({ kind: 'task', taskId })} onGroup={openGroup} />}
       {filters.view === 'students' && <StatisticsStudents data={data} onDownload={onDownload} students={students} summary={scope.summary} filters={filters} onCondition={(taskId) => setDetail({ kind: 'task', taskId })} onAnswer={(taskId, recipient) => setDetail({ kind: 'answer', taskId, recipient })} />}
       {filters.view === 'classes' && <StatisticsClasses data={data} filters={filters} onGroup={openGroup} />}

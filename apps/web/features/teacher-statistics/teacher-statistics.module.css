@@ -6,6 +6,7 @@
 .heading > div { min-width: 0; }
 .heading h1 { margin: 0; font-size: 25px; font-weight: 600; line-height: 1.3; letter-spacing: -.02em; color: var(--catalog-heading); overflow-wrap: anywhere; }
 .heading p { margin: 7px 0 0; font-size: 13px; color: var(--catalog-muted); line-height: 1.6; }
+.heading p span::before { content: "· "; }
 .textAction { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; border: 0; padding: 8px 0; background: transparent; color: var(--catalog-accent); text-decoration: none; font: inherit; font-size: 13px; cursor: pointer; }
 .heading > .textAction { flex-shrink: 0; }
 .textAction:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -81,11 +82,7 @@
   scroll-padding-inline-start: calc(var(--matrix-name-width) + var(--matrix-class-width) + var(--matrix-label-width));
   scroll-padding-inline-end: var(--matrix-totals-width);
 }
-.matrixScroll[data-left] :is(.axisLabel, .axisGutter) { box-shadow: inset -2px 0 #aab5c8; }
 .matrixHint { display: none; }
-@media (min-width: 901px) {
-  .matrixScroll[data-right] .matrixTaskCell + .matrixTotal { box-shadow: inset 2px 0 #aab5c8; }
-}
 .tableScroll.matrixScroll {
   width: max-content;
   max-height: min(65dvh, 760px);
@@ -243,7 +240,6 @@
 @media (max-width: 900px) {
   .matrix .matrixTotal { position: static; }
   .matrixScroll { scroll-padding-inline-end: 0; }
-  .tableScroll.matrixScroll[data-right] { border-right-color: #8493ae; }
   .filters input, .filters select { font-size: 16px; }
 }
 @media (max-width: 760px) {
@@ -251,9 +247,10 @@
   .heading h1 { font-size: 22px; }
   .heading p { font-size: 12px; }
   .heading p span { display: block; }
+  .heading p span::before { content: none; }
   .controls { align-items: stretch; gap: 14px; }
   nav.views { width: 100%; justify-content: space-between; gap: 4px; }
-  .views button { flex: 1; min-width: 0; min-height: 52px; padding-inline: 10px; font-size: 13px; white-space: normal; line-height: 1.35; }
+  .views button { flex: 1; min-width: 0; min-height: 48px; padding-inline: 8px; font-size: 13px; }
   .classFilter { width: 100%; }
   .report .classFilter > span { flex: 1; }
   .report .classFilter select { width: 100%; max-width: none; font-size: 16px; }
@@ -284,7 +281,7 @@
   .drawer.drawer { width: 100vw; --drawer-gutter: 16px; border: 0; }
   .drawerControls button { width: 44px; }
   .drawer > h2 { font-size: 19px; }
-  .matrixHint:has(+ .matrixScroll:is([data-left], [data-right])) { display: block; margin: 0 0 8px; color: var(--catalog-muted); font-size: 12px; }
+  .matrixHint:has(+ .matrixScroll[data-overflow]) { display: block; margin: 0 0 8px; color: var(--catalog-muted); font-size: 12px; }
   .workList a { align-items: flex-start; }
   .workProgress { width: 100%; }
 }

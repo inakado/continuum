@@ -152,7 +152,7 @@ it('blocks a click in an already mounted report as soon as revocation is confirm
 it('exports all filtered students across pages, respecting class, search, task and score; disables empty export', () => {
   const students = [...Array.from({ length: 25 }, (_, index) => ({ ...data.students[0], id: id(100 + index), name: `Иванов ${String(index + 1).padStart(2, '0')}` })), ...data.students.slice(1)];
   render(<StatisticsReportView data={{ ...data, students }} />);
-  fireEvent.click(screen.getByRole('button', { name: 'По ученикам' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ученики' }));
   fireEvent.change(screen.getByRole('combobox', { name: 'Класс' }), { target: { value: id(3) } });
   fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск ученика' }), { target: { value: 'Иванов' } });
   fireEvent.change(screen.getByRole('combobox', { name: 'Задание' }), { target: { value: id(7) } });
@@ -251,7 +251,7 @@ it('keeps an unreviewed/no-photo group separate from zero and transfers its filt
 });
 it('uses the same score columns for class comparison and retains the two-part summary', () => {
   render(<StatisticsReportView data={data} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Сравнение классов' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Классы' }));
   const comparison = screen.getByRole('region', { name: 'Распределение баллов по классам' });
   expect(within(comparison).getByRole('row', { name: /11А/ })).toBeVisible();
   expect(within(comparison).getByRole('columnheader', { name: '3 балла' })).toBeVisible();
@@ -377,25 +377,21 @@ it('pages through one student’s answers and restores the original matrix cell'
   expect(location.search).toBe('?view=students');
 });
 
-it('marks only the remaining scroll edges and shows the selected task from the start', () => {
+it('only indicates actual overflow and opens a single task at the start of the matrix', () => {
   history.replaceState(null, '', '/teacher/statistics/test?view=students');
   render(<StatisticsReportView data={data} />);
   const pane = screen.getByRole('region', { name: 'Баллы учеников по заданиям' });
-  expect(pane).not.toHaveAttribute('data-left');
-  expect(pane).not.toHaveAttribute('data-right');
-  Object.defineProperties(pane, { scrollWidth: { value: 820 }, clientWidth: { value: 320 } });
-  fireEvent.scroll(pane);
-  expect(pane).toHaveAttribute('data-right');
-  expect(pane).not.toHaveAttribute('data-left');
+  expect(pane).not.toHaveAttribute('data-overflow');
+  Object.defineProperties(pane, {
+    scrollWidth: { value: 820 }, clientWidth: { value: 320, configurable: true },
+  });
   pane.scrollLeft = 220;
-  fireEvent.scroll(pane);
-  expect(pane).toHaveAttribute('data-left');
-  expect(pane).toHaveAttribute('data-right');
-  pane.scrollLeft = 499.6;
-  fireEvent.scroll(pane);
-  expect(pane).not.toHaveAttribute('data-right');
-  fireEvent.change(screen.getByRole('combobox', { name: 'Задание' }), { target: { value: id(8) } });
+  const selector = screen.getByRole('combobox', { name: 'Задание' });
+  fireEvent.change(selector, { target: { value: id(8) } });
   expect(pane.scrollLeft).toBe(0);
-  expect(pane).not.toHaveAttribute('data-left');
+  expect(pane).toHaveAttribute('data-overflow');
   expect(within(pane).getByRole('button', { name: 'Условие задания 2: Работа газа' })).toBeVisible();
+  Object.defineProperty(pane, 'clientWidth', { value: 820 });
+  fireEvent.change(selector, { target: { value: '' } });
+  expect(pane).not.toHaveAttribute('data-overflow');
 });
