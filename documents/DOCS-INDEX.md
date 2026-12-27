@@ -45,11 +45,11 @@
 
 ## Каталоги
 
-- [documents/ops/CONTINUUM-FOLLOWUP.md](ops/CONTINUUM-FOLLOWUP.md) — запуск продолжения в Persistent Mode, последовательная работа по рискам и подготовка слияния.
-- [documents/exec-plans/active/2026-12-27-continuum-followup-report.md](exec-plans/active/2026-12-27-continuum-followup-report.md) — состояние шести рисков, доказательства, повторные проверки и готовность к переносу.
-- [documents/ops/CONTINUUM-AUDIT.md](ops/CONTINUUM-AUDIT.md) — исходное задание ночной ревизии и правила изоляции стенда.
-- [documents/exec-plans/active/2026-12-27-continuum-audit.md](exec-plans/active/2026-12-27-continuum-audit.md) — журнал ревизии, поиск рабочей ветки, критерии проверки рисков и порядок продолжения.
-- [documents/exec-plans/active/2026-12-27-continuum-audit-report.md](exec-plans/active/2026-12-27-continuum-audit-report.md) — проверенные действия, подтверждённые дефекты, границы проверки и решения для переноса.
+- [documents/ops/CONTINUUM-FOLLOWUP.md](ops/CONTINUUM-FOLLOWUP.md) — запуск последовательной доработки в Persistent Mode по текущей версии и открытому долгу.
+- [documents/exec-plans/completed/2026-12-27-continuum-followup-report.md](exec-plans/completed/2026-12-27-continuum-followup-report.md) — итоги доработки, результаты CI и проверки образов, границы приёмки.
+- [documents/ops/CONTINUUM-AUDIT.md](ops/CONTINUUM-AUDIT.md) — задание для новой ночной ревизии и правила изоляции стенда.
+- [documents/exec-plans/completed/2026-12-27-continuum-audit.md](exec-plans/completed/2026-12-27-continuum-audit.md) — журнал ревизии, критерии проверки и история слияния.
+- [documents/exec-plans/completed/2026-12-27-continuum-audit-report.md](exec-plans/completed/2026-12-27-continuum-audit-report.md) — проверенные действия, подтверждённые дефекты, границы проверки и решения для переноса.
 
 - `documents/exec-plans/completed/2026-12-05-student-feedback.md` — перенос обращений в основные кабинеты.
 
