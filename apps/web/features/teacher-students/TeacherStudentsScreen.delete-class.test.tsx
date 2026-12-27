@@ -14,7 +14,7 @@ vi.mock('./teacher-students.api');
 
 const target: SchoolClass = { id: 'a', title: '11А', grade: 11, academicYear: 2026, studentCount: 2, isArchived: false };
 const other = { ...target, id: 'b', title: '11Б', studentCount: 1 };
-function student(id: string, classId: string, isActive = true): TeacherStudent {
+function student(id: string, classId: string | null, isActive = true): TeacherStudent {
   return { id, classId, name: 'Ученик ' + id, login: 'login-' + id, isActive, lifecycleRevision: 3, firstName: null, lastName: null, middleName: null, gradeBands: [] };
 }
 const pupils = [student('one', 'a'), student('two', 'a', false), student('three', 'b')];
@@ -95,6 +95,21 @@ it.each(['cancel', 'switch'])('does not delete after a late read on %s', async (
   else fireEvent.change(select(), { target: { value: other.id } });
   expect(screen.queryByRole('region', { name: 'Подтверждение удаления класса' })).not.toBeInTheDocument();
   await act(async () => deferred.resolve({ students: pupils }));
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it('closes deletion and shows only unassigned pupils when switching to Без класса', async () => {
+  getStudents.mockResolvedValue({ students: [...pupils, student('free', null)] });
+  await openPanel();
+  fireEvent.change(select(), { target: { value: 'none' } });
+  expect(screen.queryByRole('region', { name: 'Подтверждение удаления класса' })).not.toBeInTheDocument();
+  expect(screen.getByText('login-free')).toBeVisible();
+  expect(screen.queryByText('login-one')).not.toBeInTheDocument();
+  expect(screen.queryByText(/login-two/)).not.toBeInTheDocument();
+  expect(screen.queryByText('login-three')).not.toBeInTheDocument();
+  fireEvent.change(select(), { target: { value: 'all' } });
+  expect(screen.getByText('login-one')).toBeVisible();
+  expect(screen.getByText('login-free')).toBeVisible();
   expect(remove).not.toHaveBeenCalled();
 });
 
