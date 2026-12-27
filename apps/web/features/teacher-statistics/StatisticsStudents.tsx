@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { useMatrixScroll } from './use-matrix-scroll';
 import { Download } from 'lucide-react';
 import type { AssessmentStatistics, StatisticsStudent, StatisticsSummary } from '@continuum/shared';
 import SearchField from '@/components/ui/SearchField';
@@ -29,6 +30,7 @@ export default function StatisticsStudents({ data, students, summary, filters, o
   const classNames = new Map(data.classes.map(group => [group.id, group.title]));
   const page = Math.min(filters.page, Math.max(1, Math.ceil(rows.length / 20)));
   const shown = rows.slice((page - 1) * 20, page * 20);
+  const scroller = useMatrixScroll(shown.length > 0, task?.id);
   function changeResult(next: string) { filters.update({ score: /^\d+$/.test(next) ? next : '', result: next === 'pending' || next === 'scored' ? next : '', page: '1' }); }
   return <>
     <div className={`${styles.toolbar} ${styles.studentToolbar}`}>
@@ -38,9 +40,18 @@ export default function StatisticsStudents({ data, students, summary, filters, o
         {task && <WorkSelect aria-label="Полученный балл" value={bucket === null ? '' : String(bucket)} onChange={(event) => changeResult(event.target.value)}><option value="">Все результаты</option><option value="scored">Есть результат</option><option value="pending">Без результата</option>{Array.from({ length: task.maxPoints + 1 }, (_, points) => <option value={points} key={points}>{points} из {task.maxPoints}</option>)}</WorkSelect>}
       </div>
     </div>
-    {shown.length > 0 && <p className={styles.mobileHint}>Прокрутите таблицу вправо, чтобы увидеть остальные задания →</p>}
-    {shown.length ? <div className={`${styles.tableScroll} ${styles.matrixScroll}`} tabIndex={0} role="region" aria-label="Баллы учеников по заданиям">
-      <table className={styles.matrix} style={{ width: `calc(var(--matrix-name-width) + var(--matrix-class-width) + var(--matrix-label-width) + ${columns.length * 56 + totals.length * 84}px)` }}>
+    {shown.length > 0 && <p className={styles.matrixHint}>Задания и итоги можно листать ↔</p>}
+    {shown.length ? <div ref={scroller} className={`${styles.tableScroll} ${styles.matrixScroll}`}
+      style={{ '--matrix-totals-width': `${totals.length * 84}px` } as CSSProperties}
+      tabIndex={0} role="region" aria-label="Баллы учеников по заданиям">
+      <table className={styles.matrix}
+        onFocus={({ target }) => {
+          // Браузер может посчитать частично видимую кнопку уже открытой.
+          if (target.matches(':focus-visible') && target.parentElement?.classList.contains(styles.matrixTaskCell)) {
+            target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+          }
+        }}
+        style={{ width: `calc(var(--matrix-name-width) + var(--matrix-class-width) + var(--matrix-label-width) + ${columns.length * 56 + totals.length * 84}px)` }}>
         <MatrixHeader columns={columns} totals={totals} onCondition={onCondition} />
         <tbody>{shown.map((student) => <tr key={student.id} data-selected={selectedId === student.id || undefined}>
         <th scope="row">

@@ -376,3 +376,26 @@ it('pages through one student’s answers and restores the original matrix cell'
   expect(name).toHaveAttribute('aria-pressed', 'true');
   expect(location.search).toBe('?view=students');
 });
+
+it('marks only the remaining scroll edges and shows the selected task from the start', () => {
+  history.replaceState(null, '', '/teacher/statistics/test?view=students');
+  render(<StatisticsReportView data={data} />);
+  const pane = screen.getByRole('region', { name: 'Баллы учеников по заданиям' });
+  expect(pane).not.toHaveAttribute('data-left');
+  expect(pane).not.toHaveAttribute('data-right');
+  Object.defineProperties(pane, { scrollWidth: { value: 820 }, clientWidth: { value: 320 } });
+  fireEvent.scroll(pane);
+  expect(pane).toHaveAttribute('data-right');
+  expect(pane).not.toHaveAttribute('data-left');
+  pane.scrollLeft = 220;
+  fireEvent.scroll(pane);
+  expect(pane).toHaveAttribute('data-left');
+  expect(pane).toHaveAttribute('data-right');
+  pane.scrollLeft = 499.6;
+  fireEvent.scroll(pane);
+  expect(pane).not.toHaveAttribute('data-right');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Задание' }), { target: { value: id(8) } });
+  expect(pane.scrollLeft).toBe(0);
+  expect(pane).not.toHaveAttribute('data-left');
+  expect(within(pane).getByRole('button', { name: 'Условие задания 2: Работа газа' })).toBeVisible();
+});

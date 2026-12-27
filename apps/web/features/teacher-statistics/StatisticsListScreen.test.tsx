@@ -25,6 +25,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it('keeps list filters after remount/refresh and maps the school class to each version assignment', () => {
   const view = render(<StatisticsListScreen />);
+  expect(screen.getByRole('heading', { name: 'Статистика', level: 1 })).toBeInTheDocument();
+  expect(screen.queryByText('Результаты работ по заданиям, ученикам и классам')).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск работы' }), { target: { value: 'Магнит' } });
   expect(history.replaceState).toHaveBeenCalledOnce();
   expect(history.pushState).not.toHaveBeenCalled();
