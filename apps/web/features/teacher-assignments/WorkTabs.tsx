@@ -13,7 +13,7 @@ export default function WorkTabs({ active }: { active: 'works' | 'assignments' }
   const navigation = useTeacherNavigation(active, 'works');
   return <nav ref={navigation} className={styles.tabs} aria-label="Работы и назначения">
     {tabs.map(tab => <Link key={tab.id} href={tab.href} aria-current={active === tab.id ? 'page' : undefined}>
-      {tab.label}
+      <span className={styles[tab.id]}>{tab.label}</span>
       {active === tab.id && <span aria-hidden="true" />}
     </Link>)}
   </nav>;

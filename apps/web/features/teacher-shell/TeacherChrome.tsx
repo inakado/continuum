@@ -21,7 +21,7 @@ export default function TeacherChrome({ active, beforeLogout, hideSections = fal
   return <div className={styles.chrome}>
     <ContinuumHeader homeHref="/teacher" beforeLogout={beforeLogout} profileMenu={liveMenu} />
     <nav inert={hideSections} aria-hidden={hideSections || undefined} ref={navigation} className={styles.nav} aria-label="Разделы учителя">
-      {sections.map((section) => <Link key={section.id} href={section.href} aria-current={section.id === active ? 'page' : undefined}>
+      {sections.map((section) => <Link key={section.id} className={styles[section.id]} href={section.href} aria-current={section.id === active ? 'page' : undefined}>
         <SectionIcon name={section.icon} />{section.label}
         {section.id === active && <span className={styles.indicator} aria-hidden="true" />}
       </Link>)}
