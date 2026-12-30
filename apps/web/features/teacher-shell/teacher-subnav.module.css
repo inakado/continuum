@@ -26,6 +26,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The outline stays put when the web font replaces the fallback. */
+.works { min-inline-size: 9em; }
+.assignments { min-inline-size: 6em; }
+
 .tabs > :is(a, button):is(:hover, [aria-current]) { color: var(--catalog-ink); }
 nav.tabs > :is(a, button):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: -2px; }
 .tabs > :is(a, button) > span[aria-hidden] {
