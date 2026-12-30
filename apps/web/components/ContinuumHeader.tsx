@@ -10,7 +10,24 @@ import styles from "./continuum-header.module.css";
 
 export type ProfileMenuExtension = { label: string; href: string; unreadCount: number; displayName?: string };
 
-export default memo(function ContinuumHeader({ homeHref, beforeLogout, subject = 'Физика', profileMenu, headerAction }: { homeHref: string; beforeLogout?: () => Promise<boolean>; subject?: ReactNode; profileMenu?: ProfileMenuExtension; headerAction?: ReactNode }) {
+type HeaderProps = {
+  homeHref: string;
+  beforeLogout?: () => Promise<boolean>;
+  subject?: ReactNode;
+  profileMenu?: ProfileMenuExtension;
+  headerAction?: ReactNode;
+  lesson?: boolean;
+};
+
+function headerClasses(lesson?: boolean) {
+  return {
+    header: lesson ? `${styles.header} ${styles.lesson}` : styles.header,
+    profileButton: lesson ? `${styles.profileButton} ${styles.lessonProfile}` : styles.profileButton,
+  };
+}
+
+export default memo(function ContinuumHeader({ homeHref, beforeLogout, subject = 'Физика', profileMenu, headerAction, lesson }: HeaderProps) {
+  const classes = headerClasses(lesson);
   const session = useAuthSession();
   const logout = useAuthLogout();
   const logoutPending = useRef(false);
@@ -25,7 +42,7 @@ export default memo(function ContinuumHeader({ homeHref, beforeLogout, subject =
   }
 
   return (
-    <header className={styles.header}>
+    <header className={classes.header}>
       <div className={styles.identity}>
         <Link className={styles.brand} href={homeHref}>
           Континуум
@@ -34,7 +51,7 @@ export default memo(function ContinuumHeader({ homeHref, beforeLogout, subject =
         <div className={styles.subject}>{subject}</div>
       </div>
       <div className={styles.profile}>{headerAction}
-        <BloomActionMenu width={240} button={{ className: styles.profileButton, "aria-label": [`Профиль: ${displayName}`, notice].filter(Boolean).join(', ') }}
+        <BloomActionMenu width={240} button={{ className: classes.profileButton, "aria-label": [`Профиль: ${displayName}`, notice].filter(Boolean).join(', ') }}
           actions={[
             ...(profileMenu ? [{
               label: profileMenu.label, href: profileMenu.href, icon: <Inbox size={17} aria-hidden="true" />,

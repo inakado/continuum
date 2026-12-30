@@ -142,3 +142,37 @@
 @media (forced-colors: active) {
   .unreadBadge, .menuCount { outline: 1px solid CanvasText; }
 }
+
+/* Keep the reading controls and contents reachable in the same row. */
+.lessonProfile .profileName {
+  max-width: min(25vw, 320px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .lessonProfile .profileName { display: none; }
+}
+
+@media (max-width: 520px) {
+  .lesson { padding-inline: 12px; }
+  .lesson .brand {
+    display: block;
+    width: 44px;
+    height: 44px;
+    font-size: 0;
+    filter: contrast(1.06);
+    background: center / 40px no-repeat url('/android-chrome-192x192.png');
+  }
+  .lesson .divider { margin-inline: 9px 13px; }
+  .lesson .profile { gap: 8px; }
+  .lessonProfile { min-width: 44px; justify-content: center; }
+  .lessonProfile > svg { display: none; }
+}
+
+@media (max-width: 360px) {
+  .lesson { padding-inline: 6px; }
+  .lesson .divider { margin-inline: 4px 8px; }
+  .lesson .profile { gap: 0; }
+}
