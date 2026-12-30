@@ -2,7 +2,6 @@
 
 import { useId } from 'react';
 import { ChevronDown } from 'lucide-react';
-import LessonReadingScale from './LessonReadingScale';
 import { lessonSections } from './lesson-navigation';
 import { useLessonNavigation } from './useLessonNavigation';
 import styles from './lesson-navigation.module.css';
@@ -21,7 +20,6 @@ export default function LessonNavigation({ sections = lessonSections, title = '�
       <nav aria-label="Содержание занятия" className={styles.links}>
         {sections.map(({ id: section, title }) => <a key={section} href={`#${section}`} onClick={() => navigation.select(section)} aria-current={navigation.active === section ? 'location' : undefined}>{title}</a>)}
       </nav>
-      <div className={styles.scale}><LessonReadingScale articleId={articleId} /></div>
     </div>
   </>;
 }

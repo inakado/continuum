@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import type { InteractiveLessonDocument } from '@continuum/shared';
 import InteractiveLessonPlayer from './InteractiveLessonPlayer';
 
-vi.mock('@/components/ContinuumHeader', () => ({ default: ({ subject }: { subject: ReactNode }) => <header>{subject}</header> }));
+vi.mock('@/components/ContinuumHeader', () => ({ default: ({ subject, headerAction }: { subject: ReactNode; headerAction: ReactNode }) => <header>{subject}{headerAction}</header> }));
 const artifact: InteractiveLessonDocument = {
   artifactId: '00000000-0000-4000-a000-000000000001',
   manifest: { schemaVersion: 1, lessonId: 'kin-01', title: 'Кинематика', entrypoint: 'lesson.html', contentSha256: 'a'.repeat(64), sections: [{ id: 'intro', title: 'Начало' }], questions: [] },
@@ -23,4 +23,8 @@ it('mounts imported markup only in an opaque sandbox and places the host CSP bef
   expect(html.indexOf("connect-src 'none'")).toBeLessThan(html.indexOf(artifact.html));
   expect(html).toContain(artifact.html);
   expect(screen.getByRole('button', { name: 'Разделы занятия' })).toBeDisabled();
+  const scale = screen.getByRole('group', { name: 'Масштаб чтения' });
+  expect(screen.getByRole('banner')).toContainElement(scale);
+  expect(scale.closest('[popover]')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Увеличить масштаб текста' })).toBeDisabled();
 });

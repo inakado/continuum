@@ -45,6 +45,8 @@
 
 ## Каталоги
 
+- [documents/exec-plans/completed/2026-12-31-lesson-reading.md](exec-plans/completed/2026-12-31-lesson-reading.md) — шапка интерактивного занятия и проверка адаптивной вёрстки.
+
 - [documents/ops/CONTINUUM-FOLLOWUP.md](ops/CONTINUUM-FOLLOWUP.md) — запуск последовательной доработки в Persistent Mode по текущей версии и открытому долгу.
 - [documents/exec-plans/completed/2026-12-27-continuum-followup-report.md](exec-plans/completed/2026-12-27-continuum-followup-report.md) — итоги доработки, результаты CI и проверки образов, границы приёмки.
 - [documents/ops/CONTINUUM-AUDIT.md](ops/CONTINUUM-AUDIT.md) — задание для новой ночной ревизии и правила изоляции стенда.

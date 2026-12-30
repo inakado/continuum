@@ -15,7 +15,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function show() { return render(<article data-reading-scale="100"><LessonReadingScale /><p>Текст занятия</p></article>); }
 const smaller = () => screen.getByRole('button', { name: 'Уменьшить масштаб текста' });
 const larger = () => screen.getByRole('button', { name: 'Увеличить масштаб текста' });
-const reset = () => screen.getByRole('button', { name: 'Сбросить масштаб до 100%' });
+const reset = () => screen.getByRole('button', { name: /Сбросить масштаб текста/ });
 
 it('changes the article scale, respects both limits and resets the saved preference', () => {
   const view = show();
