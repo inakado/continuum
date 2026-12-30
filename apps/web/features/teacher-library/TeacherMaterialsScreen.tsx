@@ -1,28 +1,22 @@
 "use client";
 
-import type { ChangeEvent, FormEvent } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import type { FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   GradeBand,
-  LessonArtifact,
-  LessonArtifactType,
   LibrarySection,
   TeacherLibrary,
 } from "@continuum/shared";
 import {
   ArrowLeft,
+  CircleCheck,
   ChevronDown,
   ChevronRight,
-  FileArchive,
-  FileText,
   Pencil,
   Plus,
-  Upload,
 } from "lucide-react";
 import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
-import { ApiError } from '@/lib/api/client';
-import { teacherLibraryApi } from "./teacher-library.api";
+import TeacherGradeBar from '@/features/teacher-shell/TeacherGradeBar';
 import {
   useCreateLesson,
   useCreateSection,
@@ -31,22 +25,15 @@ import {
   useTeacherLibrary,
   useUpdateLesson,
   useUpdateSection,
-  useUploadLessonArtifact,
 } from "./use-teacher-library";
 import { latestArtifacts, usePublishLesson } from "./use-lesson-publication";
 import styles from "./teacher-library.module.css";
 import { useMaterialsNavigation } from "./use-materials-navigation";
+import LessonMaterialRow from "./LessonMaterialRow";
 import LibraryDeleteAction from './LibraryDeleteAction';
 import LibraryOrderHandle from './LibraryOrderHandle';
 import { useLibraryDrag, useLibraryOrder } from './use-library-order';
 import type { LibraryOrderScope } from './library-order';
-
-const gradeTabs: Array<{ code: GradeBand; label: string }> = [
-  { code: "grade_7", label: "7 класс" },
-  { code: "grade_8", label: "8 класс" },
-  { code: "grade_9", label: "9 класс" },
-  { code: "grade_10_11", label: "10–11 классы" },
-];
 
 const formatLabels: Array<{ key: keyof LibrarySection["lessons"][number]["formats"]; label: string }> = [
   { key: "pdf", label: "PDF" },
@@ -143,7 +130,7 @@ function SectionTitle({ section }: { section: LibrarySection }) {
 
   return (
     <div className={styles.sectionTitleLine}>
-      <h2>{section.title}</h2>
+      <h2 title={section.title}>{section.title}</h2>
       <button
         aria-label={`Переименовать раздел «${section.title}»`}
         className={styles.iconButton}
@@ -197,7 +184,13 @@ function SectionBlock({ section, open, catalogError, selectedLessonId, onToggle,
         </button>
         <SectionTitle section={section} />
         <span className={styles.sectionMeta}>
-          {section.status === "published" ? "Опубликован" : "Черновик"} · {lessonCount(section.lessons.length)}
+          {section.status === "published" ? (
+            <span className={styles.published} title="Опубликован">
+              <CircleCheck size={16} aria-hidden="true" />
+              <span>Опубликован</span>
+            </span>
+          ) : "Черновик"}
+          <span>{lessonCount(section.lessons.length)}</span>
         </span>
         {section.status === "draft" ? (
           <button
@@ -245,111 +238,6 @@ function SectionBlock({ section, open, catalogError, selectedLessonId, onToggle,
   );
 }
 
-type ArtifactSlotProps = {
-  artifact?: LessonArtifact;
-  publishing: boolean;
-  lessonId: string;
-  type: LessonArtifactType;
-  title: string;
-  versions?: LessonArtifact[];
-};
-
-function useArtifactOpen(artifact?: LessonArtifact) {
-  const [opening, setOpening] = useState(false);
-  const [openErrorId, setOpenErrorId] = useState<string | null>(null);
-  const isInteractive = artifact?.type === "interactive";
-
-  const open = async () => {
-    if (!artifact) return;
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    setOpenErrorId(null);
-    setOpening(true);
-    try {
-      const result = await teacherLibraryApi.getArtifactView(artifact.id);
-      if (tab) tab.location.replace(result.url);
-      else window.location.assign(result.url);
-    } catch {
-      tab?.close();
-      setOpenErrorId(artifact.id);
-    } finally {
-      setOpening(false);
-    }
-  };
-
-  const label = opening ? "Открываем…" : isInteractive ? "Скачать пакет" : "Открыть PDF";
-  const error = openErrorId === artifact?.id
-    ? isInteractive ? "Не удалось скачать пакет." : "Не удалось открыть PDF."
-    : null;
-  return { open, opening, label, error };
-}
-
-function uploadMessage(error: Error | null, interactive: boolean) {
-  if (!error) return null;
-  if (error instanceof ApiError && (interactive || error.code === 'REQUEST_NOT_SENT')) return error.message;
-  return "Не удалось загрузить файл.";
-}
-
-function ArtifactSlot({ artifact, lessonId, type, title, publishing, versions = [] }: ArtifactSlotProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const uploadArtifact = useUploadLessonArtifact(lessonId);
-  const busy = publishing || uploadArtifact.isPending;
-  const view = useArtifactOpen(artifact);
-  const isInteractive = type === "interactive";
-  const uploadError = uploadMessage(uploadArtifact.error, isInteractive);
-
-  const upload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    uploadArtifact.mutate({ lessonId, type, file });
-    event.target.value = "";
-  };
-
-  return (
-    <section className={styles.artifactSlot}>
-      <h3>{title}</h3>
-      {artifact ? (
-        <div className={styles.artifactFile}>
-          {isInteractive ? (
-            <FileArchive aria-hidden="true" size={32} strokeWidth={1.5} />
-          ) : (
-            <FileText aria-hidden="true" size={32} strokeWidth={1.5} />
-          )}
-          <div>
-            <strong>{artifact.filename}</strong>
-            <span>Версия {artifact.version}{artifact.status === "draft" ? " · черновик" : ""}</span>
-          </div>
-        </div>
-      ) : (
-        <div className={styles.artifactEmpty}>
-          <Upload aria-hidden="true" size={25} strokeWidth={1.5} />
-          <span>{isInteractive ? "Интерактивная лекция не добавлена" : "PDF-файл не добавлен"}</span>
-        </div>
-      )}
-      {isInteractive ? <p className={styles.artifactNote}>Загрузите пакет лекции, проверьте предпросмотр и опубликуйте занятие.</p> : null}
-      <div className={styles.artifactActions}>
-        <input
-          accept={isInteractive ? ".zip,application/zip,application/x-zip-compressed" : ".pdf,application/pdf"}
-          aria-label={`${title}: выберите файл`}
-          className={styles.visuallyHidden}
-          disabled={busy}
-          onChange={upload}
-          ref={inputRef}
-          type="file"
-        />
-        <button disabled={busy} onClick={() => inputRef.current?.click()} type="button">
-          {uploadArtifact.isPending ? "Загружаем…" : artifact ? "Заменить" : isInteractive ? "Загрузить пакет" : "Загрузить PDF"}
-        </button>
-        {artifact && isInteractive ? <Link className={styles.previewLink} href={`/teacher/materials/interactive/${artifact.id}`}>Предпросмотр</Link> : null}
-        {artifact ? <button disabled={view.opening} onClick={() => void view.open()} type="button">{view.label}</button> : null}
-        {artifact && type !== 'interactive' && <LibraryDeleteAction disabled={busy} target={{ kind: type, id: lessonId, expectedIds: versions.filter((file) => file.type === type).map((file) => file.id) }} title={artifact.filename} />}
-      </div>
-      {view.error && <p className={styles.formError} role="alert">{view.error} Попробуйте ещё раз.</p>}
-      {uploadError && <p className={styles.formError} role="alert">{uploadError}</p>}
-    </section>
-  );
-}
-
 function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null; sectionStatus: LibrarySection["status"] | null }) {
   const query = useTeacherLesson(lessonId);
   const updateLesson = useUpdateLesson();
@@ -366,8 +254,10 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
   </div>;
   if (!query.data) return <aside className={styles.inspectorEmpty}>{readError}</aside>;
 
-  const latest = latestArtifacts(query.data.artifacts);
-  const hasDraft = query.data.status === "draft" || Object.values(latest).some((artifact) => artifact.status === "draft");
+  const { artifacts, status } = query.data;
+  const latest = latestArtifacts(artifacts);
+  const hasDraft = status === "draft" || Object.values(latest).some((artifact) => artifact.status === "draft");
+  const stateLabel = status === "draft" ? "Черновик" : hasDraft ? "Есть изменения" : "Опубликовано";
 
   const saveTitle = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -406,7 +296,10 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
           </div>
         )}
         <div className={styles.inspectorState}>
-          <span>{query.data.status === "published" ? "Опубликовано" : "Черновик"}</span>
+          <span>
+            {!hasDraft && <CircleCheck size={15} aria-hidden="true" />}
+            {stateLabel}
+          </span>
           {hasDraft ? (
             <button
               disabled={publishLesson.isPending || publishLesson.uploading || sectionStatus !== "published"}
@@ -422,10 +315,23 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
       {query.isError && readError}
       {publishLesson.error && <p className={styles.formError} role="alert">{publishLesson.error}</p>}
 
-      <ArtifactSlot publishing={publishLesson.isPending} artifact={latest.pdf} lessonId={lessonId} title="Конспект PDF" type="pdf" versions={query.data.artifacts} />
-      <ArtifactSlot publishing={publishLesson.isPending} artifact={latest.interactive} lessonId={lessonId} title="Интерактивная лекция" type="interactive" />
-      <ArtifactSlot publishing={publishLesson.isPending} artifact={latest.tasks_pdf} lessonId={lessonId} title="Задачи PDF" type="tasks_pdf" versions={query.data.artifacts} />
-      <div className={styles.deleteLesson}><LibraryDeleteAction disabled={publishLesson.isPending} target={{ kind: 'lesson', id: lessonId, expectedIds: query.data.artifacts.map((file) => file.id) }} title={query.data.title} /></div>
+      <div className={styles.materialRows}>
+        {(["pdf", "interactive", "tasks_pdf"] as const).map(type => (
+          <LessonMaterialRow
+            key={type}
+            type={type}
+            artifact={latest[type]}
+            versions={artifacts}
+            lessonId={lessonId}
+            publishing={publishLesson.isPending}
+          />
+        ))}
+      </div>
+      <LibraryDeleteAction
+        disabled={publishLesson.isPending || publishLesson.uploading}
+        target={{ kind: "lesson", id: lessonId, expectedIds: artifacts.map(file => file.id) }}
+        title={query.data.title}
+      />
     </aside>
   );
 }
@@ -514,37 +420,21 @@ export default function TeacherMaterialsScreen() {
   };
   const drag = useLibraryDrag(move);
 
-
   return (
     <div className={styles.page} data-mobile-detail={detail || undefined}>
       <TeacherChrome active="materials" />
-      <nav aria-label="Классы" className={styles.gradeNav}>
-        {gradeTabs.map((grade) => (
-          <button
-            aria-current={selectedGrade === grade.code ? "page" : undefined}
-            key={grade.code}
-            onClick={() => {
-              navigation.update({ grade: grade.code, lesson: null, section: null });
-            }}
-            type="button"
-          >
-            {grade.label}
+      {!detail && (
+        <TeacherGradeBar active={selectedGrade} label="Классы"
+          onChange={grade => navigation.update({ grade, lesson: null, section: null })}>
+          <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
+            <Plus size={16} aria-hidden="true" />Добавить раздел
           </button>
-        ))}
-      </nav>
+        </TeacherGradeBar>
+      )}
 
       <main className={styles.workspace}>
         <div ref={navigation.catalog} className={styles.catalogPane} onKeyDown={(event) => { if (event.key === 'Escape') drag.end(); }}>
-          <div className={styles.intro}>
-            <div>
-              <h1 tabIndex={-1}>Материалы</h1>
-              <p>Создавайте и редактируйте учебные материалы для своих классов</p>
-            </div>
-            <button className={styles.primaryButton} onClick={() => sectionForm.edit()} type="button">
-              Добавить раздел
-            </button>
-          </div>
-
+          <h1 className={styles.catalogTitle} tabIndex={-1}>Материалы</h1>
           <p className={styles.visuallyHidden} id="library-order-help">Перетащите раздел или занятие за ручку слева. Нажмите на ручку для меню; с клавиатуры — стрелки ↑ ↓.</p>
           <div className={styles.orderInfo}>
             <span role="status" aria-live="polite">{order.message}</span>
@@ -565,7 +455,6 @@ export default function TeacherMaterialsScreen() {
             activeGrade.sections.length === 0 ? (
               <div className={styles.emptyState}>
                 <h2>В этом классе пока нет разделов</h2>
-                <button onClick={() => sectionForm.edit()} type="button">Добавить первый раздел</button>
               </div>
             ) : (
               <div className={styles.sections}>

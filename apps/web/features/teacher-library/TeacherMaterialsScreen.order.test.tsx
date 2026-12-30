@@ -15,6 +15,7 @@ vi.mock('./teacher-library.api', () => ({ teacherLibraryApi: {
 } }));
 let server: TeacherLibrary;
 beforeEach(() => {
+  window.history.replaceState(null, '');
   vi.resetAllMocks();
   const lesson = (id: string, title: string, sortOrder: number) => ({ id, title, sortOrder, description: null, status: 'published' as const, formats: { pdf: false, tasks: false, interactive: false } });
   server = { gradeBands: [{ code: 'grade_10_11', sections: [
@@ -146,4 +147,19 @@ it('restores the mobile catalog and its selected row on Back and reopens the les
     scroll.mockRestore();
     mobile.mockRestore();
   }
+});
+
+it('keeps the chosen grade on remount with one labelled control and no repeated introduction', async () => {
+  const first = view();
+  expect(screen.getByRole('heading', { name: 'Материалы', level: 1 })).toHaveAttribute('tabindex', '-1');
+  expect(screen.queryByText(/Создавайте и редактируйте учебные материалы/)).toBeNull();
+  const grades = screen.getByRole('navigation', { name: 'Классы' });
+  expect(within(grades).getByRole('button', { current: 'page' })).toHaveAccessibleName('10–11 классы');
+  const grade = within(grades).getByRole('button', { name: '8 класс' });
+  expect(grade).toHaveTextContent(/^8$/);
+  fireEvent.click(grade);
+  first.unmount();
+  view();
+  expect(screen.getByRole('button', { name: '8 класс', current: 'page' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Добавить раздел' })).toBeVisible();
 });

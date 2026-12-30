@@ -10,7 +10,27 @@ import BankImportReview from './BankImportReview';
 import BankImportResult from './BankImportResult';
 import styles from './teacher-bank.module.css';
 
-export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBand) => void }) {
+function ImportSummary({ preview, busy, pending, failed, onConfirm }: {
+  preview: AssessmentImportPreview; busy: boolean; pending: boolean; failed: boolean; onConfirm: () => void;
+}) {
+  const counts = { new: 0, changed: 0, unchanged: 0 };
+  preview.items.forEach((item) => counts[item.status]++);
+  const hasChanges = counts.new + counts.changed > 0;
+  const label = hasChanges ? 'Добавить в банк' : 'Продолжить';
+  return <>
+    <div className={styles.importSummary}>
+      <div><h2>{preview.title}</h2><p>Новых: {counts.new} · Новых версий: {counts.changed} · Без изменений: {counts.unchanged}</p></div>
+      <button className={styles.primary} disabled={busy || !preview.id} onClick={onConfirm}>
+        {pending ? 'Добавляем…' : failed ? 'Повторить добавление' : label}
+      </button>
+    </div>
+    <p className={styles.muted}>{hasChanges
+      ? 'Проверьте условия и ответы. До подтверждения банк не изменится.'
+      : 'Этот пакет уже есть в банке. Новые версии не создадутся.'}</p>
+  </>;
+}
+
+export default function BankImportPanel({ onClose }: { onClose: (result?: { grade?: GradeBand }) => void }) {
   const discardRequest = useWriteAction(teacherBankApi.discard);
   const [preview, setPreview] = useState<AssessmentImportPreview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -22,8 +42,6 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
   const view = useBankImportTask(preview?.id ?? null, selected);
   const duplicates = useBankDuplicateHints(preview?.issues.length === 0 && !confirm.data ? preview.id : null);
   const busy = upload.isPending || confirm.isPending || closing;
-  const counts = { new: 0, changed: 0, unchanged: 0 };
-  preview?.items.forEach((item) => counts[item.status]++);
   async function choose(file?: File) {
     if (!file || busy) return;
     setError('');
@@ -38,7 +56,11 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
   async function close() {
     if (busy) return;
     setClosing(true); setError('');
-    try { if (preview?.id) await discardRequest(preview.id); onClose(confirm.data?.gradeBands?.length === 1 ? confirm.data.gradeBands[0] : undefined); }
+    try {
+      if (preview?.id) await discardRequest(preview.id);
+      const bands = confirm.data?.gradeBands;
+      onClose(confirm.data ? { grade: bands?.length === 1 ? bands[0] : undefined } : undefined);
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось закрыть проверку.'); setClosing(false); }
   }
   async function commit() {
@@ -48,7 +70,7 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Результат не подтверждён. Повторите запрос: дубликатов не будет.'); }
   }
   return <section>
-    {!confirm.data && <button className={styles.textButton} disabled={busy} onClick={() => void close()}><ArrowLeft size={17} />Банк заданий</button>}
+    {!confirm.data && <button autoFocus className={styles.textButton} disabled={busy} onClick={() => void close()}><ArrowLeft size={17} />Банк заданий</button>}
     <div className={styles.heading}><div><h1>Загрузить пакет</h1><p>Готовые задания, формулы и рисунки</p></div></div>
     <ol className={styles.steps} aria-label="Этапы импорта">{['Пакет', 'Проверка', 'Результат'].map((step, index) => <li key={step} aria-current={index === (confirm.data ? 2 : preview ? 1 : 0) ? 'step' : undefined}>{index + 1}. {step}</li>)}</ol>
     {confirm.data && preview?.id ? <BankImportResult importId={preview.id} title={preview.title} result={confirm.data} busy={busy} onClose={() => void close()} /> : <>
@@ -58,8 +80,8 @@ export default function BankImportPanel({ onClose }: { onClose: (grade?: GradeBa
       </div>
       {preview && <>
         {preview.issues.length > 0 ? <section role="alert" className={styles.issues}><h2>Пакет не добавлен</h2><p>Исправьте файлы локально и загрузите ZIP ещё раз.</p><ul>{preview.issues.map((issue, index) => <li key={index}><code>{issue.path || 'Архив'}</code><span>{issue.message}</span></li>)}</ul></section> : <>
-          <div className={styles.importSummary}><div><h2>{preview.title}</h2><p>Новых: {counts.new} · Новых версий: {counts.changed} · Без изменений: {counts.unchanged}</p></div><button className={styles.primary} disabled={busy || !preview.id} onClick={() => void commit()}>{confirm.isPending ? 'Добавляем…' : confirm.isError ? 'Повторить добавление' : counts.new + counts.changed ? 'Добавить в банк' : 'Продолжить'}</button></div>
-          <p className={styles.muted}>{counts.new + counts.changed ? 'Проверьте условия и ответы. До подтверждения банк не изменится.' : 'Этот пакет уже есть в банке. Новые версии не создадутся.'}</p>
+          <ImportSummary preview={preview} busy={busy} pending={confirm.isPending}
+            failed={confirm.isError} onConfirm={() => void commit()} />
           <BankImportReview preview={preview} selected={selected} onSelect={setSelected} view={view} duplicates={duplicates} />
         </>}
       </>}

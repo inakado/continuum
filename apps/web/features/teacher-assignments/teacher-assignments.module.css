@@ -3,9 +3,6 @@
 .heading p, .muted { color: var(--catalog-muted); font-size: 14px; line-height: 1.5; }
 .reportIdentity { min-width: 0; max-width: 100%; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; }
-.tabs { composes: surface from "../../components/ui/scrollbar.module.css"; display: flex; gap: 32px; border-bottom: 1px solid var(--catalog-border); margin-bottom: 24px; overflow-x: auto; }
-.tabs a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--catalog-muted); font: inherit; font-size: 14px; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.tabs a[aria-current] { border-bottom-color: var(--catalog-accent); color: var(--catalog-accent); font-weight: 600; }
 .workInfo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--catalog-border); padding: 10px 0 28px; }
 .workInfo h2 { margin: 0 0 10px; font-size: 23px; overflow-wrap: anywhere; }
 .workInfo p { margin: 0; color: var(--catalog-muted); font-size: 14px; }
@@ -46,7 +43,7 @@
 .statusFilter { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-ink); font: inherit; font-size: 13px; cursor: pointer; }
 .statusFilter:hover:not([aria-pressed="true"]) { background: var(--catalog-hover); }
 .statusFilter[aria-pressed="true"] { color: var(--catalog-accent); }
-.statusIndicator { position: absolute; inset: -1px; border: 1px solid var(--catalog-accent); border-radius: inherit; background: var(--catalog-selected); pointer-events: none; }
+.statusIndicator { position: absolute; inset: -1px; border: 1px solid var(--catalog-accent); border-radius: inherit; pointer-events: none; }
 .statusFilter > :not(.statusIndicator) { position: relative; z-index: 1; }
 .statusFilter[data-status="in_progress"] > svg { color: var(--catalog-accent); }
 .statusFilter[data-status="completed"] > svg { color: var(--catalog-success); }
@@ -56,29 +53,29 @@
 .report tbody button { scroll-margin-block-start: calc(var(--teacher-chrome-height, 128px) + 64px); }
 .pagination { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 20px 0; font-size: 13px; color: var(--catalog-muted); }
 .pagination > div { display: flex; align-items: center; gap: 16px; }
+label.assignmentSearch { margin-bottom: 16px; }
 .assignmentList { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--catalog-border); }
 .assignmentList li { border-bottom: 1px solid var(--catalog-border); }
-.assignmentList a { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding: 22px 0; color: inherit; text-decoration: none; }
+.assignmentList a { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; padding: 12px 0; color: inherit; text-decoration: none; }
 .assignmentList a:hover strong { color: var(--catalog-accent); }
 .assignmentList strong { font-size: 17px; overflow-wrap: anywhere; }
-.assignmentList p { margin: 6px 0 0; font-size: 13px; color: var(--catalog-muted); }
+.assignmentList p { overflow-wrap: anywhere; margin: 4px 0 0; font-size: 13px; color: var(--catalog-muted); }
 .assignmentList span { font-size: 14px; color: var(--catalog-muted); }
 .assignmentIdentity { min-width: 0; flex: 1 1 260px; }
-.assignmentProgress { display: grid; gap: 6px; line-height: 1.5; }
+.assignmentProgress { display: grid; gap: 3px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+@media (min-width: 1190px) {
+  .assignmentProgress { grid-auto-flow: column; gap: 24px; align-items: center; }
+}
 @media (max-width: 760px) {
   .heading h1 { font-size: 28px; }
   .workInfo { align-items: flex-start; }
   .workActions, .workActions label { width: 100%; }
-  .tabs { gap: 24px; }
   .classTable th:nth-child(3), .classTable td:nth-child(3) { display: none; }
   .classTable td, .classTable th { padding: 12px 6px; }
   .classTable th:first-child, .classTable td:first-child { width: 32px; padding-left: 0; }
   .classTable td:last-child button { font-size: 12px; gap: 4px; }
   .classTable td:nth-child(4) { font-size: 12px; }
   .roster { grid-template-columns: minmax(0, 1fr); }
-  .filters, .filters label, .filters label:first-child, .filters label:last-child { width: 100%; }
-  .filters label:nth-child(2) { flex: none; max-width: none; }
-  .filters { gap: 16px; }
   .filters input, .filters select { font-size: 16px; }
   .testFilters { display: block; }
   .filterLabel { display: block; margin-bottom: 8px; }
@@ -110,13 +107,20 @@
 @media (hover: hover) and (pointer: fine) { .mobileReport > li:hover { background: var(--catalog-hover); } }
 
 @media (max-width: 760px) {
-  .filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .heading:has(.reportIdentity) { margin: 6px 0 12px; gap: 8px; }
+  .reportIdentity + .actions { gap: 4px 16px; }
+  .filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; margin-bottom: 12px; }
+  .filters label { gap: 4px; }
   .filters .reportSearch { grid-column: 1 / -1; grid-row: 1; }
   .filters > label:only-child, .filters > label:last-child:nth-child(2) { grid-column: 1 / -1; }
   .testFilters > .filterLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .statusOptions { grid-template-columns: repeat(4,minmax(0,1fr)); }
-  .statusFilter { flex-direction: column; gap: 2px; min-width: 0; padding: 6px 4px; font-size: 12px; }
+  .statusOptions { display: grid; grid-template-columns: minmax(44px, .7fr) repeat(3, minmax(0, 1fr)); }
+  .statusFilter { flex-direction: column; gap: 2px; min-width: 0; padding: 6px 2px; font-size: 12px; }
   .statusFilter > svg { display: none; }
+}
+
+@media (max-width: 540px) {
+  .filters { grid-template-columns: minmax(0, 1fr); }
 }
 
 .mobileProgress { display: grid; gap: 8px; min-width: 0; }

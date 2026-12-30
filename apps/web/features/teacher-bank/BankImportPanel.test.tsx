@@ -31,6 +31,7 @@ it('allows confirming while duplicate hints are still loading', async () => {
   const view = render(<BankImportPanel onClose={vi.fn()} />);
   fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(['zip'], 'tasks.zip')] } });
   const add = await screen.findByRole('button', { name: 'Добавить в банк' });
+  expect(screen.getByText('Новых: 1 · Новых версий: 0 · Без изменений: 0')).toBeVisible();
   expect(add).toBeEnabled();
   fireEvent.click(add);
   await waitFor(() => expect(api.confirm).toHaveBeenCalledWith('preview'));
@@ -59,6 +60,8 @@ it('can confirm an entirely unchanged package to use all its tasks in a work', a
   const view = render(<BankImportPanel onClose={vi.fn()} />);
   fireEvent.change(view.container.querySelector('input[type="file"]')!, { target: { files: [new File(['zip'], 'tasks.zip')] } });
   const next = await screen.findByRole('button', { name: 'Продолжить' });
+  expect(screen.getByText('Новых: 0 · Новых версий: 0 · Без изменений: 1')).toBeVisible();
+  expect(screen.getByText(/Этот пакет уже есть в банке/)).toBeVisible();
   expect(next).toBeEnabled();
   fireEvent.click(next);
   await waitFor(() => expect(api.confirm).toHaveBeenCalledWith('preview'));

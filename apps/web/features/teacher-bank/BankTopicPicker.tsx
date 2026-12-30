@@ -10,7 +10,7 @@ import styles from './bank-filters.module.css';
 export default function BankTopicPicker({ paths, value, onChange }: { paths: string[][]; value: string[]; onChange: (path: string[] | undefined) => void }) {
   const options = useMemo(() => topicOptions(value.length ? [...paths, value] : paths), [paths, value]);
   return <div className={styles.field}><span className={styles.label}>Раздел или тема</span>
-    <BankFilterPanel wide title="Раздел или тема" label={<><span className={styles.value} title={topicLabel(value)}>{value.length ? topicLabel(value) : 'Все разделы и темы'}</span><ChevronDown size={16} aria-hidden="true" /></>}>
+    <BankFilterPanel wide title="Раздел или тема" label={<><span className={styles.value} title={topicLabel(value)}>{value.length ? topicLabel(value) : <>Все <span className={styles.topicQualifier}>разделы и</span> темы</>}</span><ChevronDown size={16} aria-hidden="true" /></>}>
       {(close) => <TopicBrowser options={options} value={value} onSelect={(path) => { onChange(path.length ? path : undefined); close(); }} />}
     </BankFilterPanel>
   </div>;

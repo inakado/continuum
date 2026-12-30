@@ -83,3 +83,20 @@ it('reveals the answer and original metadata from one row, switches and collapse
   expect(metadata).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('region', { name: 'Метаданные' })).not.toBeInTheDocument();
 });
+
+it('keeps the selected task and filters when reselecting a grade and cancelling an import', async () => {
+  const user = userEvent.setup();
+  const url = '?grade=grade_8&search=gas&topic=physics&source=school&task=' + task.id;
+  history.replaceState({}, '', '/teacher/bank' + url);
+  setup();
+  const grades = screen.getByRole('navigation', { name: 'Параллели' });
+  expect(within(grades).getByRole('button', { current: 'page' })).toHaveAccessibleName('8 класс');
+  await user.click(within(grades).getByRole('button', { name: '8 класс' }));
+  expect(location.search).toBe(url);
+  await user.click(screen.getByRole('button', { name: 'Загрузить пакет' }));
+  expect(screen.getByRole('button', { name: 'Банк заданий' })).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByRole('button', { name: 'Загрузить пакет' })).toHaveFocus();
+  expect(location.search).toBe(url);
+  expect(screen.getByRole('searchbox')).toHaveValue('gas');
+});

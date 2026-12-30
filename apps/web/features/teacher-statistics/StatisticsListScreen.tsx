@@ -16,7 +16,8 @@ export default function StatisticsListScreen() {
   const classes = [...new Map(query.data?.flatMap((work) => work.classes.map((group) => [group.classId ?? group.id, group] as const))).values()];
   const classId = classes.some((group) => (group.classId ?? group.id) === filters.classId) ? filters.classId : '';
   const rows = query.data?.filter((work) => work.title.toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru')) && (!classId || work.classes.some((group) => (group.classId ?? group.id) === classId))) ?? [];
-  return <WorksShell active="statistics"><div className={ui.heading}><div><h1>Статистика</h1><p>Результаты работ по заданиям, ученикам и классам</p></div></div>
+  return <WorksShell active="statistics" mainClassName={ui.listPage}>
+    <h1 className={ui.srOnly}>Статистика</h1>
     <div className={styles.filters}><label>Поиск<SearchField label="Поиск работы" value={search} onValueChange={(value) => update({ search: value, classId }, true)} placeholder="Название работы" maxLength={200} /></label><label>Класс<WorkSelect aria-label="Класс" value={classId} onChange={(event) => update({ classId: event.target.value })}><option value="">Все классы</option>{classes.map((group) => <option key={group.classId ?? group.id} value={group.classId ?? group.id}>{group.title} · {group.academicYear}–{group.academicYear + 1}</option>)}</WorkSelect></label></div>
     {query.isPending && <p role="status">Загружаем работы…</p>}
     {query.error && <div role="alert"><p>{apiErrorMessage(query.error)}</p><button className={ui.secondary} onClick={() => void query.refetch()}>Повторить</button></div>}

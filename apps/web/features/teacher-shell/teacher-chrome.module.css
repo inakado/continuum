@@ -1,6 +1,7 @@
 :global(body):has(.chrome) { overflow-x: clip; }
-.chrome { container-type: scroll-state; position: sticky; top: 0; z-index: 20; background: var(--catalog-paper); color: var(--catalog-ink); }
-.nav { composes: surface from "../../components/ui/scrollbar.module.css"; position: relative; display: flex; --nav-height: 64px; gap: 40px; min-height: var(--nav-height); padding: 0 48px; border-bottom: 1px solid var(--catalog-border); overflow-x: auto; }
+.chrome { position: sticky; top: 0; z-index: 20; box-shadow: 0 3px 9px -5px rgb(32 38 51 / 20%); background: var(--catalog-paper); color: var(--catalog-ink); }
+.chrome > header { border-bottom: 0; }
+.nav { position: relative; display: flex; gap: 34px; height: 46px; padding: 0 48px; overflow-x: auto; scrollbar-width: none; }
 .nav {
   /* The paper covers travel with the links; the edge hints stay in the viewport. */
   background:
@@ -10,20 +11,23 @@
     linear-gradient(to left, rgb(32 38 51 / 12%), transparent) right / 12px 100% scroll no-repeat,
     var(--catalog-paper);
 }
-@container scroll-state(stuck: top) {
-  .nav { box-shadow: 0 2px 4px rgb(32 38 51 / 9%); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .nav { transition: box-shadow var(--motion-fast) ease-out; }
-}
-.nav a { display: flex; flex: 0 0 auto; align-items: center; min-height: calc(var(--nav-height) - 1px); border-bottom: 3px solid transparent; color: var(--catalog-ink); text-decoration: none; white-space: nowrap; font-size: 15px; }
-.nav a:hover, .nav a[aria-current="page"] { color: var(--catalog-nav-current); }
-.nav a[aria-current="page"] { font-weight: 600; border-bottom-color: var(--catalog-nav-current); }
-.nav a:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: -5px; }
-.chrome ~ main { --teacher-chrome-height: 128px; }
+.nav a { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; color: #48546a; text-decoration: none; white-space: nowrap; font-size: 15px; font-weight: 550; -webkit-tap-highlight-color: transparent; }
+.nav a:hover, .nav a[aria-current="page"] { color: var(--catalog-accent); }
+.indicator { position: absolute; inset: auto 0 0; height: 2px; background: currentColor; transform-origin: left; }
+.nav a:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: -2px; }
+.chrome ~ main { --teacher-chrome-height: 110px; }
 .chrome ~ main :where(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block-start: calc(var(--teacher-chrome-height) + 16px); }
+@media (max-width: 900px) {
+  .nav { gap: 22px; }
+  .nav a { font-size: 14px; gap: 6px; }
+}
 @media (max-width: 700px) {
-  .nav { --nav-height: 48px; gap: 28px; padding: 0 20px; }
-  .nav a { font-size: 14px; }
+  .nav { height: 48px; padding: 0 20px; }
   .chrome ~ main { --teacher-chrome-height: 106px; }
+}
+@media (max-width: 340px) {
+  .chrome > header { padding-inline-end: 8px; }
+}
+@media (forced-colors: active) {
+  .indicator { background: LinkText; forced-color-adjust: none; }
 }
