@@ -55,7 +55,7 @@
 .rowMeta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--catalog-muted); font-size: 11px; line-height: 1.4; }
 .rowMeta > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .rowClassification { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; line-height: 1.4; }
-.rowClassification > :last-child { color: var(--catalog-muted); }
+.rowClassification > :nth-child(2) { color: var(--catalog-muted); }
 .rowMeta time { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .reader { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--catalog-border); padding-left: 24px; }
 .readerHeader { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 2px 0 12px; border-bottom: 1px solid var(--catalog-border); }
@@ -160,4 +160,12 @@
 
 @media (max-width: 600px) {
   .collectionActions button { flex: 1 0 auto; padding-inline: 8px; }
+}
+
+@media (pointer: coarse) {
+  .mobileBack, .readerActions button { min-width: 44px; min-height: 44px; }
+}
+@media (pointer: coarse) and (800px < width <= 950px) {
+  .readerIdentity { flex: 1 1 160px; }
+  .readerIdentity h2 { font-size: 17px; }
 }

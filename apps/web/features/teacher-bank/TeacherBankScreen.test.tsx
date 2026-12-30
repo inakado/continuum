@@ -25,7 +25,7 @@ vi.mock('./BankTaskCorrection', () => ({ default: ({ task, onClose }: { task: { 
 vi.mock('@/components/assessment/AssessmentMarkdown', () => ({ default: ({ text }: { text: string }) => <div>{text}</div> }));
 vi.mock('./use-teacher-bank', () => {
   const source = { provider: 'Школково', externalId: '11121', taskNumber: 86, sectionCode: '7.05', examYear: 2026, examTaskNumber: 7 };
-  const tasks = ['Давление газа', 'Температура'].map((title, index) => ({ id: `00000000-0000-4000-8000-00000000000${index}`, stableId: `sample-${index}`, title, source, version: 1, gradeBand: 'grade_10_11', topicPath: ['МКТ'], type: 'short_number', maxPoints: 1, excerpt: 'Условие задачи' }));
+  const tasks = ['Давление газа', 'Температура'].map((title, index) => ({ id: `00000000-0000-4000-8000-00000000000${index}`, stableId: `sample-${index}`, title, source, version: 1, gradeBand: 'grade_10_11', topicPath: index === 0 ? ['МКТ'] : ['МКТ', title], type: 'short_number', maxPoints: 1, excerpt: 'Условие задачи' }));
   return {
     useRemoveBankTask: () => ({ isPending: false, error: null, reset: vi.fn(), mutate: vi.fn() }),
     useTeacherBank: (query: Record<string, unknown>) => { state.query = query; return { data: { tasks: state.empty ? [] : tasks, total: state.empty ? 0 : 2, topics: ['МКТ', 'Механика', 'Баллистика'], topicPaths: [['МКТ'], ['Механика', 'Кинематика', 'Баллистика']], sources: ['Авторское', 'Школково'], pageSize: 50 }, isPending: false }; },
@@ -54,6 +54,16 @@ it('retries only the selected task without losing its URL context', () => {
   expect(state.refetch).toHaveBeenCalledTimes(1);
   expect(state.viewedId).toBe('00000000-0000-4000-8000-000000000001');
   expect(location.search).toBe(url);
+});
+it('shows the source once and skips the topic only when it repeats the task title', () => {
+  render(<TeacherBankScreen />);
+  const header = screen.getByRole('region', { name: 'Просмотр задания' }).querySelector('header')!;
+  expect(header).toHaveTextContent('Школково · № 11121 · МКТ');
+  const list = screen.getByRole('list', { name: 'Задания банка' });
+  expect(within(list).getAllByText('Температура')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая задача' }));
+  expect(within(header).getByRole('heading', { name: 'Температура' })).toBeVisible();
+  expect(within(header).getByTitle('МКТ → Температура')).toHaveTextContent(/^Школково · № 11121$/);
 });
 it('keeps source visible and separates collection, source section and EGE numbers', () => {
   render(<TeacherBankScreen />);

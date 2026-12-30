@@ -89,6 +89,12 @@ function BankListError({ bank }: { bank: BankListing['bank'] }) {
   return bank.error && <div role="alert" className={styles.message}><p>{bank.error.message}</p><button onClick={() => void bank.refetch()}>Повторить</button></div>;
 }
 
+function BankTopic({ title, path, inline = false }: { title: string; path: string[]; inline?: boolean }) {
+  const topic = path.at(-1)?.trim();
+  if (!topic || topic === title.trim()) return null;
+  return <span>{inline && ' · '}{topic}</span>;
+}
+
 type BankSelection = Pick<ReturnType<typeof useBulkDelete>, 'bar' | 'ids' | 'canSelect' | 'toggle'>;
 function BankResults({ listing, bulk }: { listing: BankListing; bulk: BankSelection }) {
   const { navigation, filters, bank, tasks, mobileWaiting, current, query, change } = listing;
@@ -100,7 +106,7 @@ function BankResults({ listing, bulk }: { listing: BankListing; bulk: BankSelect
       !tasks.length ? <EmptyBank query={query} reset={() => change(clearedFilters)} /> :
       <ul className={styles.taskList} aria-label="Задания банка" tabIndex={0}>{tasks.map(task => <li key={task.id} data-current={task.id === current?.id}>
         <SelectionCheckbox label={`Выбрать задание: ${task.title}`} checked={bulk.ids.has(task.id)} disabled={!bulk.canSelect(task.id)} onChange={() => bulk.toggle(task.id)} />
-        <button data-bank-task={task.id} className={styles.taskRow} aria-pressed={taskId === task.id} onClick={() => navigation.select(task.id)}><span className={styles.rowTitle}><strong title={task.title}>{task.title}</strong><span>{pointsLabel(task.maxPoints)}</span></span><span className={styles.rowMeta}><span title={taskSourceLabel(task.source)}>{taskSourceLabel(task.source)}</span>{task.createdAt && <time dateTime={task.createdAt} title="Дата загрузки" aria-label={`Загружено ${uploadDateLabel(task.createdAt)}`}>{uploadDateLabel(task.createdAt)}</time>}</span><span className={styles.rowClassification}><span>{taskTypeLabels[task.type]}</span><span>{task.topicPath.at(-1)}</span></span></button>
+        <button data-bank-task={task.id} className={styles.taskRow} aria-pressed={taskId === task.id} onClick={() => navigation.select(task.id)}><span className={styles.rowTitle}><strong title={task.title}>{task.title}</strong><span>{pointsLabel(task.maxPoints)}</span></span><span className={styles.rowMeta}><span title={taskSourceLabel(task.source)}>{taskSourceLabel(task.source)}</span>{task.createdAt && <time dateTime={task.createdAt} title="Дата загрузки" aria-label={`Загружено ${uploadDateLabel(task.createdAt)}`}>{uploadDateLabel(task.createdAt)}</time>}</span><span className={styles.rowClassification}><span>{taskTypeLabels[task.type]}</span><BankTopic title={task.title} path={task.topicPath} /></span></button>
       </li>)}</ul>}
     {bank.data && bank.data.total > bank.data.pageSize && <div className={styles.pagination}><button disabled={page === 1} onClick={() => filters.update({ page: page - 1, taskId: null })}>Назад</button><span>{page} / {Math.ceil(bank.data.total / bank.data.pageSize)}</span><button disabled={page * bank.data.pageSize >= bank.data.total} onClick={() => filters.update({ page: page + 1, taskId: null })}>Далее</button></div>}
   </>;
@@ -110,13 +116,19 @@ function BankReader({ listing, focused, onBack, toggleExpanded, actions }: {
   listing: BankListing; focused: boolean; onBack: () => void; toggleExpanded: () => void; actions: ReactNode;
 }) {
   const { bank, tasks, current, mobileWaiting, loadingList, navigation, view, index, query: { page } } = listing;
+  const title = view.data?.task.title ?? current?.title ?? '';
   const backButton = <button className={`${styles.iconButton} ${styles.mobileBack}`} aria-label="К списку" title="К списку" onClick={onBack}><ArrowLeft size={18} /></button>;
   const expandLabel = focused ? 'Свернуть задание' : 'Развернуть задание';
   return <section ref={navigation.reader} className={styles.reader} aria-label="Просмотр задания">
     {current ? <>
       <header className={styles.readerHeader}>
         {backButton}
-        <div data-reading-anchor className={styles.readerIdentity}><AssessmentHeading key={current.id} title={view.data?.task.title ?? current.title} /><p title={current.topicPath.join(' → ')}>{taskSourceLabel(current.source)}<span> · </span>{current.topicPath.at(-1)}</p></div>
+        <div data-reading-anchor className={styles.readerIdentity}>
+          <AssessmentHeading key={current.id} title={title} />
+          <p title={current.topicPath.join(' → ')}>
+            {taskSourceLabel(current.source)}<BankTopic title={title} path={current.topicPath} inline />
+          </p>
+        </div>
         <div data-reading-anchor className={styles.readerActions}>
           <span className={styles.position}>{(page - 1) * (bank.data?.pageSize ?? 50) + index + 1} / {bank.data?.total}</span>
           <button className={styles.iconButton} aria-label="Предыдущая задача" title="Предыдущая задача" disabled={index <= 0} onClick={() => navigation.select(tasks[index - 1].id)}><ChevronLeft size={19} /></button>
