@@ -30,7 +30,7 @@ describe('интерактивный материал преподавателя
   it('offers preview and publication when only the interactive artifact is a new draft', async () => {
     vi.mocked(teacherLibraryApi.publishLesson).mockResolvedValue({ id: lesson.id, status: 'published' } as never);
     view();
-    expect(await screen.findByRole('link', { name: 'Предпросмотр' })).toHaveAttribute('href', '/teacher/materials/interactive/interactive-id');
+    expect(await screen.findByRole('link', { name: 'Предпросмотр · Интерактивная лекция' })).toHaveAttribute('href', '/teacher/materials/interactive/interactive-id');
     fireEvent.click(screen.getByRole('button', { name: 'Опубликовать' }));
     await waitFor(() => expect(teacherLibraryApi.publishLesson).toHaveBeenCalledWith(null, lesson.id, expect.anything()));
     expect(screen.queryByText(/Публикация и просмотр учениками появятся/)).not.toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('интерактивный материал преподавателя
     const file = new File(['bad zip'], 'replacement.zip', { type: 'application/zip' });
     fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Контрольная сумма HTML не совпадает.');
-    expect(screen.getByRole('link', { name: 'Предпросмотр' })).toHaveAttribute('href', '/teacher/materials/interactive/interactive-id');
+    expect(screen.getByRole('link', { name: 'Предпросмотр · Интерактивная лекция' })).toHaveAttribute('href', '/teacher/materials/interactive/interactive-id');
     expect(teacherLibraryApi.uploadArtifact).toHaveBeenCalledWith(null, { lessonId: lesson.id, type: 'interactive', file }, expect.anything());
   });
 });

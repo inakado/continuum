@@ -58,7 +58,7 @@ it.each(formats)('reloads a changed %s and waits for a new publication click', a
   expect(await screen.findByRole('alert')).toHaveTextContent(/изменил/);
   expect(teacherLibraryApi.publishLesson).not.toHaveBeenCalled();
   expect(screen.getByText(second.filename)).toBeVisible();
-  if (type === 'interactive') expect(screen.getByRole('link', { name: 'Предпросмотр' })).toHaveAttribute('href', '/teacher/materials/interactive/' + second.id);
+  if (type === 'interactive') expect(screen.getByRole('link', { name: 'Предпросмотр · Интерактивная лекция' })).toHaveAttribute('href', '/teacher/materials/interactive/' + second.id);
   publish();
   await waitFor(() => expect(teacherLibraryApi.publishLesson).toHaveBeenCalledOnce());
   expect(vi.mocked(teacherLibraryApi.getLesson).mock.invocationCallOrder[2]).toBeLessThan(vi.mocked(teacherLibraryApi.publishLesson).mock.invocationCallOrder[0]);
@@ -413,7 +413,7 @@ it.each(formats)('closes the placeholder and lets the teacher retry opening the 
   vi.mocked(teacherLibraryApi.getArtifactView).mockRejectedValueOnce(new TypeError('offline')).mockResolvedValue({ url: 'about:blank#material' });
   const material = file(type, 1, 'published');
   view([material]);
-  const open = await screen.findByRole('button', { name: type === 'interactive' ? 'Скачать пакет' : 'Открыть PDF' });
+  const open = await screen.findByRole('button', { name: type === 'interactive' ? 'Скачать пакет' : /^Открыть PDF · / });
   fireEvent.click(open);
   expect(await screen.findByRole('alert')).toHaveTextContent(type === 'interactive' ? 'Не удалось скачать пакет' : 'Не удалось открыть PDF');
   expect(tab.close).toHaveBeenCalledOnce();
@@ -458,3 +458,50 @@ it.each(['createLesson', 'createSection', 'updateLesson', 'updateSection'] as co
     expect(teacherLibraryApi[action]).toHaveBeenCalledOnce();
   },
 );
+
+it('offers a single file picker per empty material, without another keyboard stop', async () => {
+  view([]);
+  await screen.findByRole('button', { name: /Конспект PDF/ });
+  const panel = within(screen.getByRole('complementary'));
+  const rows = [
+    ['Конспект PDF', 'Загрузить PDF', '.pdf'],
+    ['Интерактивная лекция', 'Загрузить ZIP', '.zip'],
+    ['Задачи PDF', 'Загрузить PDF', '.pdf'],
+  ];
+  expect(panel.getAllByRole('button', { name: /Загрузить/ })).toHaveLength(3);
+  for (const [title, action, extension] of rows) {
+    const input = panel.getByLabelText(title + ': выберите файл');
+    expect(input).not.toBeVisible();
+    expect(input.getAttribute('accept')).toContain(extension);
+    const picker = vi.spyOn(input, 'click');
+    fireEvent.click(panel.getByRole('button', { name: title + ' ' + action }));
+    expect(picker).toHaveBeenCalledOnce();
+  }
+  expect(teacherLibraryApi.uploadArtifact).not.toHaveBeenCalled();
+});
+
+it('keeps one row for the latest version and distinguishes both PDFs and the lecture', async () => {
+  view([file('pdf', 2, 'draft'), ...formats.map(type => file(type, 1, 'published'))]);
+  await screen.findByText('pdf-2.pdf');
+  const panel = within(screen.getByRole('complementary'));
+  expect(panel.queryByText('pdf-1.pdf')).toBeNull();
+  expect(panel.getByText('Есть изменения')).toBeVisible();
+  expect(panel.queryByText('Опубликовано')).toBeNull();
+  expect(panel.getByRole('button', { name: 'Открыть PDF · Конспект PDF' })).toHaveAccessibleDescription(/pdf-2.pdf · Версия 2 · черновик/);
+  expect(panel.getByRole('button', { name: 'Открыть PDF · Задачи PDF' })).toHaveAccessibleDescription(/tasks_pdf-1.pdf/);
+  expect(panel.getByRole('link', { name: 'Предпросмотр · Интерактивная лекция' })).toHaveAccessibleDescription(/interactive-1.zip/);
+  expect(panel.queryByRole('button', { name: /Загрузить/ })).toBeNull();
+  expect(panel.getAllByRole('button', { name: /Заменить/ })).toHaveLength(3);
+  const pickers = panel.getAllByLabelText(/выберите файл/).map(input => vi.spyOn(input, 'click'));
+  fireEvent.click(panel.getByRole('button', { name: 'Заменить · Задачи PDF' }));
+  expect(pickers.map(picker => picker.mock.calls.length)).toEqual([0, 0, 1]);
+});
+
+it('keeps a single create action in a grade without sections', async () => {
+  vi.mocked(teacherLibraryApi.getLibrary).mockResolvedValue({ gradeBands: [{ code: section.gradeBand, sections: [] }] });
+  view([]);
+  await screen.findByText('В этом классе пока нет разделов');
+  expect(screen.getAllByRole('button', { name: /Добавить .*раздел/ })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить раздел' }));
+  expect(screen.getByRole('textbox', { name: 'Название раздела' })).toHaveFocus();
+});

@@ -104,9 +104,11 @@ export default function LibraryDeleteAction({ target, title, icon = false, disab
   const item = snapshot ?? { kind: target.kind, title };
   const noun = nouns[item.kind];
   const close = () => { if (!mutation.isPending) setSnapshot(null); };
+  const label = `Удалить ${nouns[target.kind]} «${title}»`;
   return <Dialog.Root open={snapshot !== null} onOpenChange={(open) => { if (open) { mutation.reset(); setSnapshot({ ...target, title, visit: target.kind === 'section' ? crypto.randomUUID() : undefined, expectedIds: [...target.expectedIds] }); } else close(); }}>
-    <Dialog.Trigger asChild><button data-library-delete type="button" className={icon ? styles.icon : styles.link} disabled={disabled || mutation.isPending} aria-label={`Удалить ${nouns[target.kind]} «${title}»`}>
-      {icon ? <Trash2 aria-hidden="true" size={16} /> : target.kind === 'lesson' ? 'Удалить занятие' : 'Удалить'}
+    <Dialog.Trigger asChild><button data-library-delete type="button" className={icon ? styles.icon : styles.link} disabled={disabled || mutation.isPending} aria-label={label} title={icon ? label : undefined}>
+      <Trash2 aria-hidden="true" size={16} strokeWidth={1.7} />
+      {!icon && (target.kind === 'lesson' ? 'Удалить занятие' : 'Удалить')}
     </button></Dialog.Trigger>
     <SessionDialogPortal><Dialog.Overlay className={styles.overlay} /><Dialog.Content
       className={styles.dialog}
