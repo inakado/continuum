@@ -302,12 +302,13 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
           </span>
           {hasDraft ? (
             <button
+              className={styles.publishButton}
               disabled={publishLesson.isPending || publishLesson.uploading || sectionStatus !== "published"}
               onClick={() => publishLesson.publish(lessonId)}
               title={sectionStatus === "draft" ? "Сначала опубликуйте раздел" : undefined}
               type="button"
             >
-              {publishLesson.isPending ? "Публикуем…" : "Опубликовать"}
+              <span>{publishLesson.isPending ? "Публикуем…" : "Опубликовать"}</span>
             </button>
           ) : null}
         </div>

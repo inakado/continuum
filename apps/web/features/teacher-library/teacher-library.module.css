@@ -37,8 +37,7 @@
 .primaryButton,
 .sectionForm > button[type="submit"],
 .inlineEdit button[type="submit"],
-.inspectorTitleEdit button[type="submit"],
-.inspectorState button {
+.inspectorTitleEdit button[type="submit"] {
   min-height: 42px;
   padding: 0 18px;
   border: 1px solid var(--catalog-accent);
@@ -59,9 +58,7 @@
 .primaryButton:not(:disabled):hover,
 .primaryButton:not(:disabled):focus-visible,
 .sectionForm > button[type="submit"]:not(:disabled):hover,
-.sectionForm > button[type="submit"]:not(:disabled):focus-visible,
-.inspectorState button:not(:disabled):hover,
-.inspectorState button:not(:disabled):focus-visible {
+.sectionForm > button[type="submit"]:not(:disabled):focus-visible {
   border-color: var(--catalog-accent-hover);
   background: var(--catalog-accent-hover);
 }
@@ -352,13 +349,13 @@
   overflow-wrap: anywhere;
   margin: 0;
   color: var(--catalog-heading);
-  font-size: 23px;
-  font-weight: 690;
+  font-size: 22px;
+  font-weight: 650;
   line-height: 1.18;
   letter-spacing: -0.035em;
 }
 
-.inspectorTitle .iconButton { flex: 0 0 44px; height: 44px; }
+.inspectorTitle .iconButton { flex: 0 0 44px; height: 44px; margin-inline-start: auto; color: var(--catalog-muted); }
 .sectionTitleLine .iconButton { flex: 0 0 28px; }
 
 .inspectorTitleEdit {
@@ -371,10 +368,11 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  min-height: 44px;
+  gap: 4px 8px;
 }
 
-.inspectorState span {
+.inspectorState > span {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -383,26 +381,49 @@
   font-size: 13px;
 }
 
-.inspectorState span svg { color: var(--catalog-accent); }
+.inspectorState > span svg { color: var(--catalog-accent); }
 
-.inspectorState button {
+.publishButton {
+  display: inline-grid;
+  align-items: center;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0;
+  border: 0;
   background: transparent;
   color: var(--catalog-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.publishButton > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding-inline: 12px;
+  border: 1px solid var(--catalog-action-border);
+  border-radius: var(--catalog-control-radius);
+}
+
+@media (hover: hover) {
+  .publishButton:hover:not(:disabled) > span {
+    border-color: var(--catalog-accent);
+    background: var(--catalog-hover);
+  }
 }
 
 .materialRows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 21px 0 23px;
+  gap: 4px;
+  margin: 12px 0 16px;
 }
 
 .materialRow {
   display: flex;
   align-items: center;
-  min-height: 70px;
 }
 
 .materialMain,
@@ -463,8 +484,8 @@
 }
 
 .inspector > [data-library-delete] {
-  gap: 9px;
-  padding: 0 5px;
+  gap: 16px;
+  padding: 0 8px;
 }
 
 .materialRow button:disabled { opacity: .55; cursor: default; }
@@ -478,10 +499,12 @@
   .materialRow [data-library-delete]:hover:not(:disabled) { color: var(--catalog-danger); }
 }
 
-@container (max-width: 335px) {
+@container (max-width: 400px) {
   .inspectorTitle h2 { font-size: 20px; }
+}
+
+@container (max-width: 335px) {
   .materialText strong { font-size: 15px; }
-  .materialMain { gap: 9px; }
 }
 
 @container (max-width: 300px) {
@@ -579,7 +602,6 @@
 }
 
 .page :is(button, input, a):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 3px; }
-.inspectorState button:is(:hover, :focus-visible):not(:disabled) { color: var(--catalog-on-accent); }
 
 .previewState { width: calc(100% - 40px); max-width: 960px; margin: 32px auto; }
 .previewState > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--catalog-accent); }
@@ -617,18 +639,18 @@
   .lessonPane { position: relative; }
   .lessonPane :is(.inspector, .inspectorEmpty) { padding-top: 20px; }
   .lessonPane .inspectorHeader { min-height: 44px; }
-  .lessonPane :is(.inspectorTitle, .inspectorTitleEdit, .inspectorEmpty) { padding-left: 48px; }
+  .lessonPane :is(.inspectorTitle, .inspectorTitleEdit, .inspectorState, .inspectorEmpty) { padding-inline-start: 40px; }
   .lessonPane .inspectorTitle { min-height: 44px; }
   .lessonPane .inspectorEmpty { margin-left: 34px; min-height: 70px; }
   .mobileBack {
-    position: absolute; top: 20px; left: 34px; display: inline-grid; place-items: center;
+    position: absolute; top: 20px; left: 14px; display: inline-grid; place-items: center;
     width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--catalog-control-radius);
     background: transparent; color: var(--catalog-accent); cursor: pointer;
   }
 }
 @media (hover: hover) { .mobileBack:hover { background: var(--catalog-hover); } }
 @media (max-width: 680px) {
-  .mobileBack { left: 16px; }
+
   .lessonPane .inspectorEmpty { margin-left: 20px; }
 }
 
