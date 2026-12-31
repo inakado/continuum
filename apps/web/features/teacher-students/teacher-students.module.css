@@ -1,5 +1,5 @@
 .page { --control-radius: var(--catalog-control-radius); min-height: 100vh; background: var(--catalog-paper); color: var(--catalog-ink); }
-.main { width: calc(100% - 96px); margin: 0 auto; padding: 20px 0 72px; }
+.main { width: calc(100% - 2 * var(--catalog-gutter)); margin: 0 auto; padding: 20px 0 72px; }
 .title:not(:focus) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; margin: 0; overflow: hidden; white-space: nowrap; }
 .title:focus { margin: 8px 0; font-size: 18px; outline: 2px solid var(--catalog-accent); outline-offset: 3px; }
 .roster { margin-top: 8px; }
@@ -29,7 +29,7 @@
   .rowActions { grid-column: 4; grid-row: 1; }
 }
 @media (max-width: 700px) {
-  .main { width: calc(100% - 40px); padding: 16px 0 56px; }
+  .main { padding: 16px 0 56px; }
 
   .students li { grid-template-columns: 36px minmax(0, 1fr) 44px; gap: 10px; padding: 14px 0; }
   .students li > span:has(select) { grid-column: 2; grid-row: 2; }

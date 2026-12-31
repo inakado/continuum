@@ -9,8 +9,9 @@
 .source { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--catalog-muted); font-size: 13px; }
 .header p, .upload p { margin: 0; color: var(--catalog-muted, #647084); line-height: 1.5; }
 .primary { composes: primary from "../../components/ui/catalog-action.module.css"; }
-.secondary, .fileButton { composes: secondary from "../../components/ui/catalog-action.module.css"; }
-.dialog button, .fileButton { min-height: 44px; padding: 10px 14px; border: 1px solid var(--catalog-button-border, var(--catalog-action-border)); border-radius: var(--catalog-control-radius); font: inherit; font-size: 14px; color: var(--catalog-button-text, var(--catalog-accent)); background: var(--catalog-button-bg, var(--catalog-paper)); cursor: pointer; }
+.fileButton { composes: secondary from "../../components/ui/catalog-action.module.css"; }
+.secondary { composes: secondary from "../../components/ui/catalog-action.module.css"; }
+.dialog :where(button:not(.primary, .secondary)) { min-height: var(--catalog-hit-size); padding: var(--catalog-space-2) var(--catalog-action-padding); border: 1px solid var(--catalog-action-border); border-radius: var(--catalog-control-radius); font: inherit; font-size: var(--catalog-type-control); color: var(--catalog-accent); background: var(--catalog-paper); cursor: pointer; }
 .dialog button:disabled { cursor: default; }
 .dialog :is(button, input):focus-visible, .fileButton:focus-within { outline: 2px solid var(--catalog-accent, #3f5e9b); outline-offset: 3px; }
 .upload { display: flex; align-items: center; gap: 14px; padding: 18px 0; margin-top: 14px; border-block: 1px solid var(--catalog-border, #dce1e8); }

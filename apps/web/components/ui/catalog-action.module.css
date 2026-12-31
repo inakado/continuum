@@ -1,36 +1,110 @@
-.primary, .secondary {
-  background: var(--catalog-button-bg);
-  border-color: var(--catalog-button-border);
-  color: var(--catalog-button-text);
+.primary, .secondary, .danger, .neutral, .text, .icon, .compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--catalog-space-2);
+  min-height: var(--catalog-hit-size);
+  padding: var(--catalog-space-2) var(--catalog-action-padding);
+  border: 1px solid transparent;
   border-radius: var(--catalog-control-radius);
+  background: transparent;
+  color: var(--catalog-accent);
+  font: inherit;
+  font-size: var(--catalog-type-control);
+  font-weight: var(--catalog-weight-control);
+  line-height: 1.4;
   text-decoration: none;
+  cursor: pointer;
 }
+
 .primary {
-  --catalog-button-bg: var(--catalog-accent);
-  --catalog-button-border: var(--catalog-accent);
-  --catalog-button-text: var(--catalog-on-accent);
+  background: var(--catalog-accent);
+  border-color: var(--catalog-accent);
+  color: var(--catalog-on-accent);
 }
 .primary:hover:not(:disabled) {
-  --catalog-button-bg: var(--catalog-accent-hover);
-  --catalog-button-border: var(--catalog-accent-hover);
+  background: var(--catalog-accent-hover);
+  border-color: var(--catalog-accent-hover);
 }
-.secondary {
-  --catalog-button-bg: var(--catalog-paper);
-  --catalog-button-border: var(--catalog-action-border);
-  --catalog-button-text: var(--catalog-accent);
+
+.secondary, .neutral {
+  background: var(--catalog-paper);
+  border-color: var(--catalog-action-border);
 }
 .secondary:hover:not(:disabled):not(:has(input:disabled)) {
-  --catalog-button-bg: var(--catalog-selected);
-  --catalog-button-border: var(--catalog-accent);
-  --catalog-button-text: var(--catalog-accent-hover);
+  background: var(--catalog-selected);
+  border-color: var(--catalog-accent);
+  color: var(--catalog-accent-hover);
 }
-.primary:disabled, .secondary:disabled, .secondary:has(input:disabled) {
-  --catalog-button-bg: var(--catalog-disabled-bg);
-  --catalog-button-border: var(--catalog-disabled-border);
-  --catalog-button-text: var(--catalog-disabled-text);
+.neutral {
+  color: var(--catalog-ink);
+  border-color: var(--catalog-control-border);
+}
+.neutral:hover:not(:disabled) { background: var(--catalog-hover); }
+
+.danger {
+  background: var(--catalog-danger);
+  border-color: var(--catalog-danger);
+  color: var(--catalog-on-accent);
+}
+.danger:hover:not(:disabled) {
+  background: var(--catalog-danger-hover);
+  border-color: var(--catalog-danger-hover);
+}
+
+.text {
+  padding-inline: 0;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.text:hover:not(:disabled) { color: var(--catalog-accent-hover); }
+.icon {
+  min-width: var(--catalog-hit-size);
+  padding: 0;
+  color: var(--catalog-muted);
+}
+.icon:hover:not(:disabled) { background: var(--catalog-hover); color: var(--catalog-accent); }
+
+/* Рамка внутри нативной кнопки. Высота области нажатия сохраняется и между строками. */
+.compact {
+  min-width: var(--catalog-hit-size);
+  padding: 0;
+  border: 0;
+  font-size: var(--catalog-type-caption);
+  font-weight: 600;
+}
+.compact > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--catalog-compact-height);
+  padding-inline: var(--catalog-space-3);
+  border: 1px solid var(--catalog-action-border);
+  border-radius: inherit;
+}
+@media (hover: hover) {
+  .compact:hover:not(:disabled) > span {
+    border-color: var(--catalog-accent);
+    background: var(--catalog-hover);
+  }
+}
+
+.primary:disabled, .secondary:disabled, .secondary:has(input:disabled),
+.danger:disabled, .neutral:disabled, .compact:disabled > span {
+  background: var(--catalog-disabled-bg);
+  border-color: var(--catalog-disabled-border);
+  color: var(--catalog-disabled-text);
   cursor: default;
 }
-.primary:focus-visible, .secondary:focus-visible {
-  outline: 2px solid var(--catalog-accent);
-  outline-offset: 3px;
+.text:disabled, .icon:disabled, .compact:disabled {
+  color: var(--catalog-disabled-text);
+  text-decoration: none;
+  cursor: default;
+}
+
+:is(.primary, .secondary, .danger, .neutral, .text, .icon, .compact):focus-visible,
+.secondary:has(input:focus-visible) {
+  outline: var(--catalog-focus-width) solid var(--catalog-accent);
+  outline-offset: var(--catalog-focus-offset);
 }

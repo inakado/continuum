@@ -1,0 +1,58 @@
+/* Общие параметры рабочих экранов. Примеры и состояния доступны на /design-system. */
+:root {
+  --catalog-paper: #ffffff;
+  --catalog-ink: #202633;
+  --catalog-heading: #080c13;
+  --catalog-muted: #626b78;
+  --catalog-accent: #445f92;
+  --catalog-accent-hover: #354d7b;
+  --catalog-border: #dfe2e5;
+  --catalog-border-strong: #cfd3d8;
+  --catalog-selected: #edf2fa;
+  --catalog-hover: #f5f7fb;
+  --catalog-action-border: #7b8ba8;
+  --catalog-selected-border: #7d91b5;
+  --catalog-nav-current: #252e3c;
+  --catalog-disabled-bg: #f5f6f8;
+  --catalog-disabled-text: #9299a5;
+  --catalog-disabled-border: #dfe2e8;
+  --catalog-success: #0b6b4f;
+  --catalog-success-surface: #eef6f2;
+  --catalog-danger: #a33a32;
+  --catalog-danger-hover: #822e28;
+  --catalog-warning: #805816;
+  --catalog-control-border: #cbd0d6;
+  --catalog-on-accent: #ffffff;
+  --font-ui: "Medeo Sans";
+  --font-logo: "Unbounded";
+  --catalog-nav-text: #48546a;
+  --catalog-nav-secondary: #505b6e;
+
+  --catalog-type-caption: 13px;
+  --catalog-type-control: 14px;
+  --catalog-type-body: 16px;
+  --catalog-type-title: 20px;
+  --catalog-type-panel: 22px;
+  --catalog-weight-control: 500;
+  --catalog-weight-title: 650;
+
+  --catalog-space-1: 4px;
+  --catalog-space-2: 8px;
+  --catalog-space-3: 12px;
+  --catalog-space-4: 16px;
+  --catalog-space-5: 20px;
+  --catalog-space-6: 24px;
+
+  --catalog-control-radius: 4px;
+  --catalog-hit-size: 44px;
+  --catalog-compact-height: 32px;
+  --catalog-field-height: calc(var(--catalog-hit-size) + 2px);
+  --catalog-action-padding: var(--catalog-space-4);
+  --catalog-focus-width: 2px;
+  --catalog-focus-offset: 3px;
+  --catalog-gutter: 48px;
+}
+
+@media (max-width: 900px) {
+  :root { --catalog-gutter: var(--catalog-space-5); }
+}

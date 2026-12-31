@@ -26,7 +26,7 @@
 .questionSheet .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .answerRow { display: flex; align-items: stretch; gap: 12px; }
 .answerRow input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: var(--catalog-paper); color: var(--catalog-ink); font: inherit; font-size: 16px; }
-.questionSubmit { composes: primary from '../../ui/catalog-action.module.css'; min-height: 44px; padding: 10px 18px; border-width: 1px; border-style: solid; font: inherit; font-size: 15px; cursor: pointer; }
+.questionSubmit { composes: primary from "../../ui/catalog-action.module.css"; }
 .questionFeedback { margin: 0; padding-right: 30px; font-size: 15px; }
 .questionFeedback:empty { display: none; }
 .questionCorrect { display: flex; align-items: center; gap: 7px; color: var(--catalog-success); }

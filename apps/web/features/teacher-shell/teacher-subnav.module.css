@@ -1,7 +1,7 @@
 .tabs {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: var(--catalog-space-2);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -12,13 +12,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--catalog-hit-size);
   padding: 0 18px;
   border: 0;
   background: transparent;
-  color: #505b6e;
+  color: var(--catalog-nav-secondary);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--catalog-type-control);
   font-weight: 550;
   white-space: nowrap;
   text-decoration: none;

@@ -14,9 +14,9 @@
 .selectWrap > svg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--catalog-ink); }
 .selectWrap:has(select:disabled) > svg { opacity: .5; }
 .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-bottom: 28px; }
-.wizard label, .workspace label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
-.wizard input, .wizard select, .wizard textarea, .workspace input, .workspace select { width: 100%; min-width: 0; padding: 10px 12px; min-height: 42px; background: white; border: 1px solid var(--catalog-border-strong); border-radius: var(--catalog-control-radius); color: var(--catalog-ink); font: inherit; }
-.wizard input::placeholder, .wizard textarea::placeholder, .workspace input::placeholder { color: #68717f; }
+.wizard label, .workspace label { display: grid; gap: var(--catalog-space-2); min-width: 0; font-size: var(--catalog-type-control); }
+.wizard input, .wizard select, .wizard textarea, .workspace input, .workspace select { width: 100%; min-width: 0; padding: 10px 12px; min-height: var(--catalog-hit-size); background: var(--catalog-paper); border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); color: var(--catalog-ink); font: inherit; }
+.wizard input::placeholder, .wizard textarea::placeholder, .workspace input::placeholder { color: var(--catalog-muted); }
 .wizard :is(button, input, textarea, select):focus-visible, .workspace :is(button, input, select):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
 .pasteGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; }
 .pasteGrid h2 { font-size: 23px; }
@@ -30,11 +30,10 @@
 .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; flex-wrap: wrap; }
 .sectionHeading > span, .sectionHeading p { color: var(--catalog-muted); font-size: 14px; margin: 6px 0 0; }
 .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 10px 17px; border: 1px solid var(--catalog-button-border, transparent); border-radius: var(--catalog-control-radius); color: var(--catalog-button-text, var(--catalog-accent)); background: var(--catalog-button-bg, transparent); font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; }
 .primary { composes: primary from "../../components/ui/catalog-action.module.css"; }
 .secondary { composes: secondary from "../../components/ui/catalog-action.module.css"; }
 
-.wizard button:disabled, .workspace button:disabled { opacity: .5; cursor: default; }
+:where(.wizard, .workspace) button:disabled:not(.primary, .secondary, .danger) { opacity: .5; cursor: default; }
 .footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--catalog-border); }
 .footer > span { color: var(--catalog-muted); font-size: 13px; }
 .footer .hint { max-width: 54ch; margin: 0; }
@@ -52,17 +51,20 @@
 .error { color: var(--catalog-danger); font-size: 13px; line-height: 1.5; }
 .notice { margin: 20px 0; padding: 16px 0; border-block: 1px solid var(--catalog-border); color: #4c5562; font-size: 14px; line-height: 1.6; max-width: 85ch; }
 .empty { margin: 14px 0; padding: 24px 0; border-top: 1px solid var(--catalog-border); color: var(--catalog-muted); font-size: 14px; }
-.filters { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 420px) auto; gap: 12px 16px; align-items: end; }
+.filters { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 420px) auto; gap: var(--catalog-space-3) var(--catalog-space-4); align-items: end; }
 .filters .actions { justify-self: end; flex-wrap: nowrap; }
-.filters .actions button, .filters select { min-height: 46px; }
+.filters .actions button, .filters select { min-height: var(--catalog-field-height); }
 .filters .actions button { white-space: nowrap; }
 @media (max-width: 940px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters .actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px; align-items: stretch; }
-  .filters .actions button { min-height: 44px; padding: 8px 4px; white-space: normal; line-height: 1.25; text-wrap: balance; }
+  .filters .actions button { min-height: var(--catalog-hit-size); padding: var(--catalog-space-2) var(--catalog-space-1); white-space: normal; line-height: 1.25; text-wrap: balance; }
 }
 @media (max-width: 520px) {
   .filters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 350px) {
+  .filters .actions button { font-size: var(--catalog-type-caption); }
 }
 .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin-top: 30px; padding: 18px 0; border-block: 1px solid var(--catalog-border); }
 .toolbar label:first-child { flex: 1 1 220px; max-width: 360px; }
@@ -72,8 +74,7 @@
 .classHeading p { margin: 5px 0; font-size: 14px; color: var(--catalog-muted); }
 .printArea { display: none; }
 .dangerLink { border: 0; background: none; color: var(--catalog-danger); font: inherit; font-size: 14px; cursor: pointer; }
-.danger { composes: primary; --catalog-button-text: var(--catalog-on-accent); border-color: var(--catalog-danger); background: var(--catalog-danger); }
-.danger:not(:disabled):hover { background: var(--catalog-danger); filter: brightness(.9); }
+.danger { composes: danger from "../../components/ui/catalog-action.module.css"; }
 .deletion { margin: 22px 0; padding: 20px; border: 1px solid var(--catalog-border-strong); }
 .deletion p { margin: 12px 0; max-width: 75ch; font-size: 14px; line-height: 1.55; }
 .workspace .deletion label { display: flex; align-items: center; gap: 10px; margin: 16px 0; }
@@ -97,7 +98,6 @@
   .footer { align-items: stretch; }
   .footer .actions { width: 100%; }
   .footer .primary { flex: 1; }
-  .primary, .secondary { min-height: 44px; }
   .table th, .table td { padding: 10px 4px; }
 }
 @media print {

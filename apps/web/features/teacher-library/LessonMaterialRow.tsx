@@ -3,18 +3,13 @@
 import { type ChangeEvent, useId, useRef, useState } from "react";
 import Link from "next/link";
 import type { LessonArtifact, LessonArtifactType } from "@continuum/shared";
-import { Download, FileText, ListChecks, Plus, Presentation, RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
+import MaterialSummary, { materials } from "./MaterialSummary";
 import LibraryDeleteAction from "./LibraryDeleteAction";
 import { teacherLibraryApi } from "./teacher-library.api";
 import { useUploadLessonArtifact } from "./use-teacher-library";
 import styles from "./teacher-library.module.css";
-
-const materials = {
-  pdf: { title: "Конспект PDF", Icon: FileText, action: "Загрузить PDF" },
-  interactive: { title: "Интерактивная лекция", Icon: Presentation, action: "Загрузить ZIP" },
-  tasks_pdf: { title: "Задачи PDF", Icon: ListChecks, action: "Загрузить PDF" },
-};
 
 type Props = {
   artifact?: LessonArtifact;
@@ -58,29 +53,6 @@ function uploadMessage(error: Error | null, interactive: boolean) {
   if (!error) return null;
   if (error instanceof ApiError && (interactive || error.code === 'REQUEST_NOT_SENT')) return error.message;
   return "Не удалось загрузить файл.";
-}
-
-function MaterialSummary({ type, artifact, pending, descriptionId }: {
-  type: LessonArtifactType;
-  artifact?: LessonArtifact;
-  pending: boolean;
-  descriptionId: string;
-}) {
-  const { title, Icon, action } = materials[type];
-  return (
-    <>
-      <Icon size={23} strokeWidth={1.65} aria-hidden="true" />
-      <span className={styles.materialText}>
-        <strong>{title}</strong>{" "}
-        <span id={descriptionId} aria-live="polite">
-          {pending ? "Загружаем…" : artifact ? (
-            <><span>{artifact.filename}</span> · Версия {artifact.version}{artifact.status === "draft" && " · черновик"}</>
-          ) : action}
-        </span>
-      </span>
-      {!artifact && <Plus size={20} strokeWidth={1.65} aria-hidden="true" />}
-    </>
-  );
 }
 
 export default function LessonMaterialRow({ artifact, lessonId, type, publishing, versions }: Props) {

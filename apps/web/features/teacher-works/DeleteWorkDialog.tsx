@@ -18,7 +18,7 @@ export default function DeleteWorkDialog({ work, onClose, onDeleted, returnFocus
       <Dialog.Title>Удалить черновик?</Dialog.Title>
       <Dialog.Description>«{snapshot.title}» удалится навсегда. Задания в банке и созданные копии останутся.</Dialog.Description>
       {remove.error && <p role="alert" className={styles.error}>{apiErrorMessage(remove.error, 'Не удалось удалить черновик. Повторите попытку.')}</p>}
-      <div className={styles.deleteButtons}><button ref={cancel} type="button" disabled={remove.isPending} onClick={close}>Отмена</button><button className={styles.deleteConfirm} type="button" disabled={remove.isPending} onClick={() => { if (!remove.isPending) remove.mutate({ id: snapshot.id, input: { expectedRevision: snapshot.expectedRevision, expectedLifecycleRevision: snapshot.expectedLifecycleRevision } }); }}>{remove.isPending ? 'Удаляем…' : 'Удалить черновик'}</button></div>
+      <div className={styles.deleteButtons}><button className={styles.deleteCancel} ref={cancel} type="button" disabled={remove.isPending} onClick={close}>Отмена</button><button className={styles.deleteConfirm} type="button" disabled={remove.isPending} onClick={() => { if (!remove.isPending) remove.mutate({ id: snapshot.id, input: { expectedRevision: snapshot.expectedRevision, expectedLifecycleRevision: snapshot.expectedLifecycleRevision } }); }}>{remove.isPending ? 'Удаляем…' : 'Удалить черновик'}</button></div>
     </Dialog.Content>
   </SessionDialogPortal></Dialog.Root>;
 }

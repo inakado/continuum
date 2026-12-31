@@ -1,11 +1,9 @@
 .heading, .importSummary { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .heading h1 { margin: 0; color: var(--catalog-heading); font-size: 36px; font-weight: 700; letter-spacing: -.035em; line-height: 1.18; }
 .heading p { margin: 6px 0 0; color: var(--catalog-muted); font-size: 16px; }
-.primary, .secondary, .textButton { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 18px; border: 1px solid var(--catalog-button-border, transparent); border-radius: var(--catalog-control-radius); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
 .primary { composes: primary from "../../components/ui/catalog-action.module.css"; }
 .secondary { composes: secondary from "../../components/ui/catalog-action.module.css"; }
-.textButton { background: transparent; color: var(--catalog-accent); padding: 8px 2px; }
-.textButton:hover:not(:disabled) { color: var(--catalog-accent-hover); text-decoration: underline; text-underline-offset: 4px; }
+.textButton { composes: text from "../../components/ui/catalog-action.module.css"; }
 .muted { color: var(--catalog-muted); font-size: 13px; line-height: 1.5; }
 .source { color: #606a7a; font-size: 12px; overflow-wrap: anywhere; }
 .previewColumn { composes: preview from "../../components/ui/task-workspace.module.css"; container-type: inline-size; }

@@ -1,8 +1,6 @@
-.primary, .secondary, .textButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--catalog-button-border, transparent); border-radius: var(--catalog-control-radius); padding: 10px 16px; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; background: var(--catalog-button-bg, transparent); color: var(--catalog-button-text, var(--catalog-accent)); }
 .primary { composes: primary from "../ui/catalog-action.module.css"; }
 .secondary { composes: secondary from "../ui/catalog-action.module.css"; }
-.textButton { padding-left: 0; padding-right: 0; }
-.textButton:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.textButton { composes: text from "../ui/catalog-action.module.css"; }
 .questions { border: 0; padding: 0; margin: 0; min-width: 0; }
 .questions > article { padding: 0; }
 .questionTitle { margin: 0 0 20px; font-size: 21px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -62,9 +60,5 @@
   .workspace .questions .shortAnswer input, .workspace .questions .matchingSelect select { font-size: 16px; }
 }
 
-.workspace button:disabled { opacity: .5; cursor: default; }
+.workspace button:disabled:not(.primary, .secondary, .textButton) { opacity: .5; cursor: default; }
 .workspace :is(button, input, select):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 3px; }
-
-.textButton { text-decoration: underline; text-underline-offset: 3px; }
-
-.workspace .textButton:disabled { color: var(--catalog-disabled-text); text-decoration: none; }

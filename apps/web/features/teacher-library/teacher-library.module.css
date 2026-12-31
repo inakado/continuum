@@ -4,17 +4,13 @@
   color: var(--catalog-ink);
 }
 
-.page .primaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 44px;
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 500;
-}
+.primaryButton { composes: primary from "../../components/ui/catalog-action.module.css"; }
+.save { composes: primary from "../../components/ui/catalog-action.module.css"; }
+.cancelButton { composes: text from "../../components/ui/catalog-action.module.css"; }
+.editLesson { composes: icon from "../../components/ui/catalog-action.module.css"; }
+.materialAction { composes: icon from "../../components/ui/catalog-action.module.css"; }
+
+.primaryButton { flex-shrink: 0; white-space: nowrap; }
 
 .workspace {
   display: grid;
@@ -24,7 +20,7 @@
 
 .catalogPane {
   min-width: 0;
-  padding: 6px 28px 56px 48px;
+  padding: 6px 28px 56px var(--catalog-gutter);
 }
 
 .catalogTitle:focus {
@@ -32,35 +28,6 @@
   font-size: 18px;
   outline: 2px solid var(--catalog-accent);
   outline-offset: 2px;
-}
-
-.primaryButton,
-.sectionForm > button[type="submit"],
-.inlineEdit button[type="submit"],
-.inspectorTitleEdit button[type="submit"] {
-  min-height: 42px;
-  padding: 0 18px;
-  border: 1px solid var(--catalog-accent);
-  border-radius: var(--catalog-control-radius);
-  background: var(--catalog-accent);
-  color: var(--catalog-on-accent);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.page button:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.primaryButton:not(:disabled):hover,
-.primaryButton:not(:disabled):focus-visible,
-.sectionForm > button[type="submit"]:not(:disabled):hover,
-.sectionForm > button[type="submit"]:not(:disabled):focus-visible {
-  border-color: var(--catalog-accent-hover);
-  background: var(--catalog-accent-hover);
 }
 
 .sectionForm {
@@ -74,14 +41,14 @@
 
 .sectionForm label {
   color: var(--catalog-muted);
-  font-size: 13px;
+  font-size: var(--catalog-type-caption);
 }
 
 .sectionForm input,
 .lessonForm input,
 .inlineEdit input,
 .inspectorTitleEdit input {
-  min-height: 38px;
+  min-height: var(--catalog-hit-size);
   min-width: 0;
   padding: 0 11px;
   border: 1px solid var(--catalog-border-strong);
@@ -100,15 +67,7 @@
   outline-offset: 1px;
 }
 
-.cancelButton {
-  min-height: 36px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--catalog-muted);
-  font: inherit;
-  cursor: pointer;
-}
+.page .cancelButton { color: var(--catalog-muted); }
 
 .sections {
   container-type: inline-size;
@@ -143,7 +102,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #2f3746;
+  color: var(--catalog-nav-current);
   cursor: pointer;
 }
 
@@ -252,7 +211,7 @@
 
 .lessonTitle {
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: var(--catalog-type-control);
   font-weight: 530;
   line-height: 1.4;
 }
@@ -282,25 +241,13 @@
 }
 
 .lessonForm input {
-  min-height: 34px;
   border-color: transparent;
-  font-size: 12px;
+  font-size: var(--catalog-type-caption);
 }
 
 .lessonForm input:hover,
 .lessonForm input:focus-visible {
   border-color: var(--catalog-border-strong);
-}
-
-.lessonForm button {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--catalog-accent);
-  background: transparent;
-  color: var(--catalog-accent);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
 }
 
 .inlineEdit,
@@ -317,9 +264,8 @@
 
 .inlineEdit button,
 .inspectorTitleEdit button {
-  min-height: 34px;
-  padding: 0 9px;
-  font-size: 11px;
+  padding-inline: var(--catalog-space-2);
+  font-size: var(--catalog-type-caption);
 }
 
 .inspector,
@@ -329,6 +275,7 @@
 }
 
 .inspector {
+  --lesson-indent: 40px;
   container-type: inline-size;
   padding: 20px 26px 28px;
 }
@@ -336,7 +283,7 @@
 .inspectorEmpty {
   padding: 52px 34px;
   color: var(--catalog-muted);
-  font-size: 13px;
+  font-size: var(--catalog-type-caption);
 }
 
 .inspectorTitle {
@@ -349,13 +296,13 @@
   overflow-wrap: anywhere;
   margin: 0;
   color: var(--catalog-heading);
-  font-size: 22px;
-  font-weight: 650;
+  font-size: var(--catalog-type-panel);
+  font-weight: var(--catalog-weight-title);
   line-height: 1.18;
   letter-spacing: -0.035em;
 }
 
-.inspectorTitle .iconButton { flex: 0 0 44px; height: 44px; margin-inline-start: auto; color: var(--catalog-muted); }
+.inspectorTitle .editLesson { flex: none; margin-inline-start: auto; }
 .sectionTitleLine .iconButton { flex: 0 0 28px; }
 
 .inspectorTitleEdit {
@@ -368,8 +315,8 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  min-height: 44px;
-  gap: 4px 8px;
+  min-height: var(--catalog-hit-size);
+  gap: var(--catalog-space-1) var(--catalog-space-2);
 }
 
 .inspectorState > span {
@@ -378,47 +325,16 @@
   min-height: 24px;
   gap: 7px;
   color: var(--catalog-muted);
-  font-size: 13px;
+  font-size: var(--catalog-type-caption);
 }
 
 .inspectorState > span svg { color: var(--catalog-accent); }
 
-.publishButton {
-  display: inline-grid;
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--catalog-accent);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.publishButton > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding-inline: 12px;
-  border: 1px solid var(--catalog-action-border);
-  border-radius: var(--catalog-control-radius);
-}
-
-@media (hover: hover) {
-  .publishButton:hover:not(:disabled) > span {
-    border-color: var(--catalog-accent);
-    background: var(--catalog-hover);
-  }
-}
-
 .materialRows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  margin: 12px 0 16px;
+  gap: var(--catalog-space-1);
+  margin: var(--catalog-space-3) 0 var(--catalog-space-4);
 }
 
 .materialRow {
@@ -426,8 +342,7 @@
   align-items: center;
 }
 
-.materialMain,
-.materialAction {
+.materialMain {
   display: flex;
   align-items: center;
   padding: 0;
@@ -443,10 +358,10 @@
 
 .materialMain {
   flex: 1;
-  gap: 13px;
+  gap: calc(var(--lesson-indent) - 23px - var(--catalog-space-1));
   min-width: 0;
   min-height: 64px;
-  padding: 5px 4px;
+  padding: 5px var(--catalog-space-1);
 }
 
 .materialMain svg { flex: none; }
@@ -458,41 +373,39 @@
   min-width: 0;
   gap: 5px;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--catalog-type-caption);
   line-height: 1.36;
 }
 
 .materialText strong {
   color: var(--catalog-heading);
-  font-size: 16px;
+  font-size: var(--catalog-type-body);
   font-weight: 600;
   line-height: 1.23;
   letter-spacing: -.018em;
 }
 
 .materialMain[aria-describedby] .materialText,
-.materialAction,
 .inspector [data-library-delete] {
   color: var(--catalog-muted);
 }
 
 .materialAction,
 .materialRow [data-library-delete] {
-  flex: 0 0 44px;
+  flex: 0 0 var(--catalog-hit-size);
   justify-content: center;
-  min-height: 44px;
+  min-height: var(--catalog-hit-size);
 }
 
 .inspector > [data-library-delete] {
-  gap: 16px;
-  padding: 0 8px;
+  gap: calc(var(--lesson-indent) - 16px - var(--catalog-space-2));
+  padding: 0 var(--catalog-space-2);
 }
 
 .materialRow button:disabled { opacity: .55; cursor: default; }
 
 @media (hover: hover) {
-  .materialMain:hover:not(:disabled),
-  .materialAction:hover:not(:disabled) {
+  .materialMain:hover:not(:disabled) {
     color: var(--catalog-accent);
     background: var(--catalog-hover);
   }
@@ -500,7 +413,7 @@
 }
 
 @container (max-width: 400px) {
-  .inspectorTitle h2 { font-size: 20px; }
+  .inspectorTitle h2 { font-size: var(--catalog-type-title); }
 }
 
 @container (max-width: 335px) {
@@ -515,7 +428,7 @@
 .emptyState {
   padding: 50px 0;
   color: var(--catalog-muted);
-  font-size: 13px;
+  font-size: var(--catalog-type-caption);
 }
 
 .state {
@@ -564,7 +477,7 @@
 }
 
 @media (max-width: 900px) {
-  .catalogPane { padding-inline: 20px; }
+  .catalogPane { padding-inline-end: var(--catalog-gutter); }
   .workspace {
     display: block;
   }
@@ -575,15 +488,9 @@
     min-height: 44px;
     font-size: 16px;
   }
-
-  .page :is(.sectionForm, .lessonForm, .inlineEdit, .inspectorTitleEdit) button {
-    min-height: 44px;
-    font-size: 13px;
-  }
 }
 
 @media (max-width: 680px) {
-  .inspector { padding: 20px 20px 54px; }
   .catalogPane { padding-bottom: 54px; }
 
   .sectionForm {
@@ -609,7 +516,7 @@
 .orderInfo { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; padding: 0; color: var(--catalog-muted); font-size: 12px; line-height: 1.5; }
 .orderInfo:has([role="status"]:not(:empty)) { padding: 12px 0; }
 .orderInfo [role="status"] { color: var(--catalog-accent); }
-.orderError { margin: 0 0 12px; color: var(--catalog-danger); font-size: 13px; }
+.orderError { margin: 0 0 12px; color: var(--catalog-danger); font-size: var(--catalog-type-caption); }
 .orderHandle { display: inline-grid; place-items: center; width: 28px; min-height: 40px; padding: 0; border: 0; border-radius: var(--catalog-control-radius); background: transparent; color: var(--catalog-muted); cursor: grab; }
 .orderHandle:active { cursor: grabbing; }
 .orderHandle:hover:not(:disabled), .orderHandle[data-state="open"] { background: var(--catalog-selected); color: var(--catalog-accent); }
@@ -623,7 +530,7 @@
 @media (pointer: coarse) and (min-width: 681px) { .sectionHeading { grid-template-columns: 44px 28px minmax(0, 1fr) auto auto 44px; } .lessons li { grid-template-columns: 44px minmax(0, 1fr); } }
 .orderHandle[aria-disabled="true"] { opacity: .45; cursor: default; }
 
-.lessonPane { min-width: 0; }
+.lessonPane { position: relative; min-width: 0; }
 @media (min-width: 901px) {
   .lessonPane { box-shadow: -5px 0 16px rgb(28 38 61 / 4.5%); }
   .inspector, .inspectorEmpty {
@@ -636,23 +543,32 @@
 @media (max-width: 900px) {
   .page:not([data-mobile-detail]) .lessonPane,
   .page[data-mobile-detail] .catalogPane { display: none; }
-  .lessonPane { position: relative; }
-  .lessonPane :is(.inspector, .inspectorEmpty) { padding-top: 20px; }
-  .lessonPane .inspectorHeader { min-height: 44px; }
-  .lessonPane :is(.inspectorTitle, .inspectorTitleEdit, .inspectorState, .inspectorEmpty) { padding-inline-start: 40px; }
-  .lessonPane .inspectorTitle { min-height: 44px; }
-  .lessonPane .inspectorEmpty { margin-left: 34px; min-height: 70px; }
-  .mobileBack {
-    position: absolute; top: 20px; left: 14px; display: inline-grid; place-items: center;
-    width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--catalog-control-radius);
-    background: transparent; color: var(--catalog-accent); cursor: pointer;
-  }
+  .lessonPane .inspectorEmpty { margin-left: var(--catalog-gutter); padding: var(--catalog-space-5) 0 0 40px; min-height: 70px; }
 }
-@media (hover: hover) { .mobileBack:hover { background: var(--catalog-hover); } }
-@media (max-width: 680px) {
 
-  .lessonPane .inspectorEmpty { margin-left: 20px; }
+.mobileBack {
+  position: absolute;
+  top: var(--catalog-space-5);
+  left: calc(var(--catalog-space-5) + 16px - var(--catalog-hit-size) / 2);
+  display: inline-grid;
+  place-items: center;
+  width: var(--catalog-hit-size);
+  height: var(--catalog-hit-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--catalog-control-radius);
+  background: transparent;
+  color: var(--catalog-accent);
+  cursor: pointer;
+  z-index: 1;
 }
+.mobileBack + .inspector {
+  position: static;
+  max-height: none;
+  padding: var(--catalog-space-5) var(--catalog-space-5) 54px;
+}
+.mobileBack + .inspector .inspectorHeader { padding-inline-start: var(--lesson-indent); }
+@media (hover: hover) { .mobileBack:hover { background: var(--catalog-hover); } }
 
 @container (max-width: 725px) {
   .sectionHeading { column-gap: 5px; }

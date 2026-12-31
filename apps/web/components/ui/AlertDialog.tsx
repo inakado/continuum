@@ -51,13 +51,13 @@ export default function AlertDialog({
           {error && <p className={styles.error} role="alert">{error}</p>}
           <div className={styles.actions}>
             <AlertDialogPrimitive.Cancel asChild>
-              <button ref={cancel} type="button" disabled={busy}>
+              <button className={styles.cancel} ref={cancel} type="button" disabled={busy}>
                 {cancelText}
               </button>
             </AlertDialogPrimitive.Cancel>
             <AlertDialogPrimitive.Action asChild onClick={(event) => { event.preventDefault(); if (!busy && !confirmDisabled) void onConfirm(); }}>
               <button type="button"
-                className={`${styles.confirmButton} ${destructive ? styles.confirmButtonDanger : ""}`}
+                className={destructive ? styles.confirmButtonDanger : styles.confirmButton}
                 disabled={confirmDisabled || busy}
               >
                 {busy ? busyText : confirmText}
