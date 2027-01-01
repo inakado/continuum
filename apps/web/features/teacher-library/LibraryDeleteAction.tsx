@@ -122,7 +122,7 @@ export default function LibraryDeleteAction({ target, title, icon = false, disab
         {preview.status}
       </DeletionNotice>
       <div className={styles.actions}>
-        <button ref={cancel} autoFocus type="button" disabled={mutation.isPending} onClick={close}>{conflict ? 'Закрыть' : 'Отмена'}</button>
+        <button className={styles.cancel} ref={cancel} autoFocus type="button" disabled={mutation.isPending} onClick={close}>{conflict ? 'Закрыть' : 'Отмена'}</button>
         {!conflict && <button type="button" className={styles.confirm} disabled={mutation.isPending || !preview.ready} onClick={submit}>
           {mutation.isPending ? 'Удаляем…' : `Удалить ${noun}`}
         </button>}

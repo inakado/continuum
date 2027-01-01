@@ -1,7 +1,7 @@
 :global(body):has(.chrome) { overflow-x: clip; }
 .chrome { position: sticky; top: 0; z-index: 20; box-shadow: 0 3px 9px -5px rgb(32 38 51 / 20%); background: var(--catalog-paper); color: var(--catalog-ink); }
 .chrome > header { border-bottom: 0; }
-.nav { position: relative; display: flex; gap: 31px; height: 46px; padding: 0 48px; overflow-x: auto; scrollbar-width: none; }
+.nav { position: relative; display: flex; gap: 31px; height: 46px; padding: 0 var(--catalog-gutter); overflow-x: auto; scrollbar-width: none; }
 .nav {
   /* The paper covers travel with the links; the edge hints stay in the viewport. */
   background:
@@ -11,7 +11,7 @@
     linear-gradient(to left, rgb(32 38 51 / 12%), transparent) right / 12px 100% scroll no-repeat,
     var(--catalog-paper);
 }
-.nav a { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; color: #48546a; text-decoration: none; white-space: nowrap; font-size: 15px; font-weight: 550; -webkit-tap-highlight-color: transparent; }
+.nav a { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: var(--catalog-space-2); color: var(--catalog-nav-text); text-decoration: none; white-space: nowrap; font-size: 15px; font-weight: 550; -webkit-tap-highlight-color: transparent; }
 /* Reserve the wider of Medeo Sans and the fallback, including the icon.
    Longer translations and user text spacing can still expand the link. */
 .materials, .statistics { min-inline-size: 7.45em; }
@@ -26,10 +26,10 @@
 .chrome ~ main :where(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-block-start: calc(var(--teacher-chrome-height) + 16px); }
 @media (max-width: 900px) {
   .nav { gap: 19px; }
-  .nav a { font-size: 14px; gap: 6px; }
+  .nav a { font-size: var(--catalog-type-control); gap: 6px; }
 }
 @media (max-width: 700px) {
-  .nav { height: 48px; padding: 0 20px; }
+  .nav { height: 48px; }
   .chrome ~ main { --teacher-chrome-height: 106px; }
 }
 @media (max-width: 340px) {

@@ -1,10 +1,10 @@
 .page { overflow-x: clip; min-height: 100vh; background: var(--catalog-paper); color: var(--catalog-ink); }
-.gradeNav { display: flex; align-items: stretch; height: 71px; padding: 0 48px; gap: 43px; border-bottom: 1px solid var(--catalog-border); background: var(--catalog-paper); }
+.gradeNav { display: flex; align-items: stretch; height: 71px; padding: 0 var(--catalog-gutter); gap: 43px; border-bottom: 1px solid var(--catalog-border); background: var(--catalog-paper); }
 .gradeNav button { position: relative; padding: 2px 2px 0; border: 0; background: transparent; color: var(--catalog-ink); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
 .gradeNav button:hover, .gradeNav .activeGrade { color: var(--catalog-accent); }
 .gradeNav .activeGrade { font-weight: 650; }
 .gradeNav .activeGrade::after { position: absolute; inset: auto 0 -1px; height: 3px; background: var(--catalog-accent); content: ''; }
-.main, .lessonMain { width: calc(100% - 96px); max-width: 1600px; margin: 0 auto; padding: 32px 0 54px; }
+.main, .lessonMain { width: calc(100% - 2 * var(--catalog-gutter)); max-width: 1600px; margin: 0 auto; padding: 32px 0 54px; }
 .lessonMain { max-width: 850px; }
 .lessonMain .state { width: 100%; margin: 0; }
 .catalogHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
@@ -27,7 +27,7 @@
 .formatSlot button { border: 0; padding: 0; background: transparent; cursor: pointer; }
 .formatSlot button:disabled { cursor: wait; opacity: .6; }
 .fileError, .gradeEmpty { color: var(--catalog-muted); font-size: 15px; line-height: 1.6; }
-.state { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: calc(100% - 96px); max-width: 1600px; margin: 32px auto; color: var(--catalog-muted); }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: calc(100% - 2 * var(--catalog-gutter)); max-width: 1600px; margin: 32px auto; color: var(--catalog-muted); }
 .state :is(button, a) { min-height: 44px; padding: 8px 0; border: 0; background: transparent; color: var(--catalog-accent); font: inherit; cursor: pointer; }
 .empty { padding: 26px 0; border-block: 1px solid var(--catalog-border); color: var(--catalog-muted); }
 .empty h2 { margin: 0; font-size: 22px; }
@@ -54,7 +54,6 @@
 @media (max-width: 980px) { .sections { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .gradeNav { display: none; }
-  .main, .lessonMain, .state { width: calc(100% - 40px); }
   .main, .lessonMain { padding-top: 24px; }
   .mobileGrade { display: block; }
   .mobileGrade select { max-width: 100%; min-height: 44px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); padding: 8px 12px; background: #fff; color: var(--catalog-ink); font: inherit; font-size: 16px; }

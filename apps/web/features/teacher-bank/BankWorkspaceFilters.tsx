@@ -45,7 +45,7 @@ function FilterFields({ query, sources, onApply }: { query: AssessmentBankQuery;
     <label>Тип задания<FilterSelect value={draft.type ?? ''} onChange={event => setDraft({ ...draft, type: event.target.value as AssessmentBankQuery['type'] || undefined })}><option value="">Все типы</option>{Object.entries(taskTypeLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</FilterSelect></label>
     <label>ЕГЭ / не ЕГЭ<FilterSelect value={draft.exam ?? ''} onChange={event => setDraft({ ...draft, exam: event.target.value as AssessmentBankQuery['exam'] || undefined })}><option value="">ЕГЭ и не ЕГЭ</option><option value="ege">ЕГЭ</option><option value="none">Не ЕГЭ</option></FilterSelect></label>
     <label>Источник<FilterSelect value={draft.source ?? ''} onChange={event => setDraft({ ...draft, source: event.target.value || undefined })}><option value="">Все источники</option>{[...new Set([...sources, ...(draft.source ? [draft.source] : [])])].map(source => <option key={source}>{source}</option>)}</FilterSelect></label>
-    <div className={styles.filterActions}><button type="button" onClick={() => setDraft({ ...draft, ...clearedFilters })}>Сбросить</button><button type="submit">Показать задачи</button></div>
+    <div className={styles.filterActions}><button className={styles.resetFilters} type="button" onClick={() => setDraft({ ...draft, ...clearedFilters })}>Сбросить</button><button className={styles.applyFilters} type="submit">Показать задачи</button></div>
   </form>;
 }
 

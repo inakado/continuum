@@ -1,7 +1,7 @@
-.root { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 46px; padding: 0 4px 0 14px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: #fff; color: var(--catalog-ink); color-scheme: light; }
+.root { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: var(--catalog-field-height); padding: 0 4px 0 14px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: var(--catalog-paper); color: var(--catalog-ink); color-scheme: light; }
 .root:focus-within { border-color: var(--catalog-accent); box-shadow: 0 0 0 1px var(--catalog-accent); }
 .root > svg { flex: 0 0 auto; color: var(--catalog-muted); }
-.root .input[type="search"] { appearance: none; flex: 1; width: 100%; min-width: 0; min-height: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--catalog-ink); font: inherit; font-size: 14px; line-height: 24px; }
+.root .input[type="search"] { appearance: none; flex: 1; width: 100%; min-width: 0; min-height: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--catalog-ink); font: inherit; font-size: var(--catalog-type-control); line-height: 24px; }
 .root .input[type="search"]:focus-visible { outline: none; box-shadow: none; }
 .input::-webkit-search-cancel-button, .input::-webkit-search-decoration { appearance: none; display: none; }
 .root .input::placeholder { color: var(--catalog-muted); opacity: 1; }
@@ -11,4 +11,7 @@
 .root .clear:focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: -3px; }
 .root .clear:disabled { opacity: .5; cursor: default; }
 .root .clear[data-empty] { visibility: hidden; }
-@media (max-width: 800px) { .root .input[type="search"] { font-size: 16px; } }
+@media (max-width: 800px), (pointer: coarse) {
+  .root .input[type="search"] { font-size: var(--catalog-type-body); }
+  .root .clear { flex-basis: var(--catalog-hit-size); width: var(--catalog-hit-size); height: var(--catalog-hit-size); }
+}

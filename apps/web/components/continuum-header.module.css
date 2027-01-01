@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: space-between;
   height: 64px;
-  padding: 0 47px;
+  padding: 0 var(--catalog-gutter);
   border-bottom: 1px solid var(--catalog-border);
   background: var(--catalog-paper);
   color: var(--catalog-ink);
@@ -44,13 +44,13 @@
 .profile {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--catalog-space-4);
   position: relative;
 }
 
 .profileButton {
   gap: 17px;
-  min-height: 44px;
+  min-height: var(--catalog-hit-size);
   padding: 0;
   border: 0;
   background: transparent;
@@ -70,7 +70,6 @@
 @media (max-width: 700px) {
   .header {
     height: 58px;
-    padding: 0 20px;
   }
 
   .brand {

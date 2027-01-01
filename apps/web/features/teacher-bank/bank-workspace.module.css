@@ -1,21 +1,22 @@
-.page { height: 100dvh; min-height: 560px; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; color: var(--catalog-ink); color-scheme: light; }
+.page { height: 100dvh; min-height: 560px; display: flex; flex-direction: column; box-sizing: border-box; background: var(--catalog-paper); color: var(--catalog-ink); color-scheme: light; }
 .page > :first-child { flex-shrink: 0; }
-.workspace button, .filterFields button, .filterFields input, .filterFields select { font: inherit; }
+:where(.workspace) button, .filterFields input, .filterFields select { font: inherit; }
 .page button, .filterFields button { cursor: pointer; }
-.page button:disabled { opacity: .4; cursor: default; }
+.page button:disabled:not(.uploadButton, .exportButton) { opacity: .4; cursor: default; }
 .page :is(button, input, select, a, summary, [tabindex]):focus-visible, .filterFields :is(button, input, select):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 2px; }
-.workspace { width: calc(100% - 96px); margin: 0 auto; padding: 12px 0; flex: 1; min-height: 0; display: grid; grid-template-columns: 350px minmax(0, 1fr); column-gap: 24px; }
+.workspace { width: calc(100% - 2 * var(--catalog-gutter)); margin: 0 auto; padding: 12px 0; flex: 1; min-height: 0; display: grid; grid-template-columns: 350px minmax(0, 1fr); column-gap: 24px; }
 .sidebar { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .collectionHeading { margin: 0 0 8px; font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
 .collectionHeading:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.collectionActions { display: flex; gap: 10px; }
-.collectionActions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: white; color: var(--catalog-accent); font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.collectionActions { display: flex; gap: var(--catalog-space-2); }
+.collectionActions button { white-space: nowrap; }
 .collectionActions .exportButton { display: inline-grid; }
 .exportButton > span { grid-area: 1 / 1; }
 .exportMeasure { visibility: hidden; }
 .collectionActions .exportButton:active:not(:disabled), .collectionActions .exportButton[aria-busy="true"] { background: var(--catalog-selected); }
 .collectionActions .exportButton[aria-busy="true"] { cursor: progress; }
-.collectionActions .uploadButton { background: var(--catalog-accent); border-color: var(--catalog-accent); color: white; }
+.uploadButton { composes: primary from "../../components/ui/catalog-action.module.css"; }
+.exportButton { composes: secondary from "../../components/ui/catalog-action.module.css"; }
 .importing { height: auto; min-height: 100dvh; }
 .importPage { width: calc(100% - 64px); max-width: 1600px; margin: 0 auto; padding: 24px 0 40px; }
 .notices { flex-shrink: 0; }
@@ -23,18 +24,17 @@
 .filterRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .filterRow > :first-child { gap: 0; container: bank-topic / inline-size; }
 .filterRow > :first-child > span { display: none; }
-.extra button { gap: 6px; justify-content: center; font-size: 12px; white-space: nowrap; }
+.extra button { gap: 6px; justify-content: center; font-size: var(--catalog-type-control); white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 6px; max-width: 100%; border: 1px solid var(--catalog-border); border-radius: 4px; background: var(--catalog-hover); color: var(--catalog-ink); font-size: 11px; overflow-wrap: anywhere; }
+.chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 6px; max-width: 100%; border: 1px solid var(--catalog-border); border-radius: var(--catalog-control-radius); background: var(--catalog-hover); color: var(--catalog-ink); font-size: 11px; overflow-wrap: anywhere; }
 .chips button > svg { flex-shrink: 0; }
 .chips .reset { background: transparent; border-color: transparent; color: var(--catalog-muted); }
 .filterFields { display: grid; gap: 14px; padding: 14px; font: 13px/1.45 var(--font-ui), system-ui, sans-serif; }
 .filterFields label { display: grid; gap: 6px; color: var(--catalog-muted); font-size: 12px; }
-.filterFields input, .filterFields select { box-sizing: border-box; min-width: 0; width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--catalog-control-border); border-radius: 4px; background: white; color: var(--catalog-ink); font-size: 14px; }
+.filterFields input, .filterFields select { box-sizing: border-box; min-width: 0; width: 100%; min-height: var(--catalog-hit-size); padding: 8px 10px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: white; color: var(--catalog-ink); font-size: 14px; }
 .filterActions { display: flex; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--catalog-border); }
-.filterActions button { min-height: 38px; border: 0; background: transparent; color: var(--catalog-muted); border-radius: 4px; padding: 8px 10px; }
-.filterActions button[type="submit"] { background: var(--catalog-accent); color: white; }
-.filterActions button[type="submit"]:hover:not(:disabled) { background: var(--catalog-accent-hover); color: var(--catalog-on-accent); }
+.applyFilters { composes: primary from "../../components/ui/catalog-action.module.css"; }
+.resetFilters { composes: text from "../../components/ui/catalog-action.module.css"; }
 .selectWrap { position: relative; display: block; min-width: 0; }
 .filterFields .selectWrap select { appearance: none; padding-right: 40px; text-overflow: ellipsis; }
 .selectWrap > svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--catalog-ink); }
@@ -64,7 +64,7 @@
 .readerIdentity p { margin: 5px 0 0; color: var(--catalog-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .readerActions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .position { padding: 0 6px; color: var(--catalog-muted); white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
-.iconButton { display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 36px; padding: 0; border: 1px solid var(--catalog-control-border); border-radius: 4px; background: white; color: var(--catalog-accent); }
+.iconButton { display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 36px; padding: 0; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: white; color: var(--catalog-accent); }
 .readerBody { composes: surface from "../../components/ui/scrollbar.module.css"; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 8px 8px 4px; }
 @media (width > 800px) {
   .taskList { padding-inline-end: 8px; }
@@ -100,7 +100,7 @@
 @keyframes showLoadingLines { from { visibility: hidden; } to { visibility: visible; } }
 .message { padding: 20px 8px; font-size: 13px; color: var(--catalog-muted); }
 .message h2 { font-size: 17px; }
-.message button, .pagination button { padding: 8px 10px; border: 1px solid var(--catalog-control-border); border-radius: 4px; background: white; color: var(--catalog-accent); font-size: 12px; }
+.message button, .pagination button { padding: 8px 10px; border: 1px solid var(--catalog-control-border); border-radius: var(--catalog-control-radius); background: white; color: var(--catalog-accent); font-size: 12px; }
 .pagination { display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: 12px; padding-top: 8px; font-size: 12px; }
 .error { color: var(--catalog-danger); font-size: 13px; }
 .expanded > :first-child > nav { position: absolute; inset: 100% 0 auto; visibility: hidden; }
@@ -134,7 +134,6 @@
   .collectionActions button.uploadButton:hover:not(:disabled) { background: var(--catalog-accent-hover); }
 }
 @media (max-width: 1150px) { .workspace { grid-template-columns: 320px minmax(0, 1fr); gap: 16px; } .reader { padding-left: 16px; } .readerHeader { flex-wrap: wrap; gap: 8px; } .readerActions { margin-left: auto; } }
-@media (max-width: 900px) { .workspace { width: calc(100% - 40px); } }
 @media (max-width: 800px) {
   .page { height: auto; min-height: 100dvh;  }
   .workspace { display: block; flex: none; padding-top: 12px; }

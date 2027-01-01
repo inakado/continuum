@@ -15,6 +15,8 @@ import {
   Pencil,
   Plus,
 } from "lucide-react";
+import CompactAction from "@/components/ui/CompactAction";
+import LessonPanelHeader from "./LessonPanelHeader";
 import TeacherChrome from '@/features/teacher-shell/TeacherChrome';
 import TeacherGradeBar from '@/features/teacher-shell/TeacherGradeBar';
 import {
@@ -82,9 +84,9 @@ function NewLessonForm({ sectionId, catalogError }: { sectionId: string; catalog
         placeholder="Добавить занятие"
         maxLength={200}
       />
-      <button disabled={catalogError || createLesson.isPending || title.trim().length === 0} type="submit">
+      <CompactAction disabled={catalogError || createLesson.isPending || title.trim().length === 0} type="submit">
         {createLesson.isPending ? "Добавляем…" : "Добавить"}
-      </button>
+      </CompactAction>
       {createLesson.isError ? (
         <span className={styles.formError} role="alert">
           {createLesson.uncertain ? "Ответ не получен. Проверьте список занятий перед повтором." : "Не удалось добавить занятие."}
@@ -120,7 +122,7 @@ function SectionTitle({ section }: { section: LibrarySection }) {
             onChange={(event) => edit(event.target.value)}
             value={title}
           />
-          <button disabled={updateSection.isPending || !title.trim()} type="submit">Сохранить</button>
+          <button className={styles.save} disabled={updateSection.isPending || !title.trim()} type="submit">Сохранить</button>
           <button className={styles.cancelButton} onClick={cancel} type="button">Отмена</button>
         </div>
         {updateSection.isError && <p className={styles.formError} role="alert">Не удалось сохранить название раздела.</p>}
@@ -257,7 +259,7 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
   const { artifacts, status } = query.data;
   const latest = latestArtifacts(artifacts);
   const hasDraft = status === "draft" || Object.values(latest).some((artifact) => artifact.status === "draft");
-  const stateLabel = status === "draft" ? "Черновик" : hasDraft ? "Есть изменения" : "Опубликовано";
+  const state = status === "draft" ? "draft" : hasDraft ? "changed" : "published";
 
   const saveTitle = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -271,47 +273,26 @@ function LessonInspector({ lessonId, sectionStatus }: { lessonId: string | null;
 
   return (
     <aside className={styles.inspector}>
-      <div className={styles.inspectorHeader}>
-        {editing ? (
+      <LessonPanelHeader
+        title={query.data.title}
+        state={state}
+        sectionStatus={sectionStatus}
+        pending={publishLesson.isPending}
+        uploading={publishLesson.uploading}
+        onPublish={() => publishLesson.publish(lessonId)}
+        onEdit={() => {
+          if (updateLesson.isError) updateLesson.reset();
+          edit(query.data.title);
+        }}
+        editor={editing ? (
           <form className={styles.inspectorTitleEdit} onSubmit={saveTitle}>
             <input aria-label="Название занятия" autoFocus maxLength={200} onChange={(event) => edit(event.target.value)} value={title} />
-            <button disabled={updateLesson.isPending || !title.trim()} type="submit">Сохранить</button>
+            <button className={styles.save} disabled={updateLesson.isPending || !title.trim()} type="submit">Сохранить</button>
             <button className={styles.cancelButton} onClick={cancel} type="button">Отмена</button>
             {updateLesson.isError && <p className={styles.formError} role="alert">Не удалось сохранить название занятия.</p>}
           </form>
-        ) : (
-          <div className={styles.inspectorTitle}>
-            <h2>{query.data.title}</h2>
-            <button
-              aria-label="Переименовать занятие"
-              className={styles.iconButton}
-              onClick={() => {
-                if (updateLesson.isError) updateLesson.reset();
-                edit(query.data.title);
-              }}
-              type="button"
-            >
-              <Pencil aria-hidden="true" size={17} strokeWidth={1.7} />
-            </button>
-          </div>
-        )}
-        <div className={styles.inspectorState}>
-          <span>
-            {!hasDraft && <CircleCheck size={15} aria-hidden="true" />}
-            {stateLabel}
-          </span>
-          {hasDraft ? (
-            <button
-              disabled={publishLesson.isPending || publishLesson.uploading || sectionStatus !== "published"}
-              onClick={() => publishLesson.publish(lessonId)}
-              title={sectionStatus === "draft" ? "Сначала опубликуйте раздел" : undefined}
-              type="button"
-            >
-              {publishLesson.isPending ? "Публикуем…" : "Опубликовать"}
-            </button>
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+      />
       {query.isError && readError}
       {publishLesson.error && <p className={styles.formError} role="alert">{publishLesson.error}</p>}
 
@@ -367,7 +348,7 @@ function NewSectionForm({ form, grade, catalogError, onCreated }: NewSectionProp
         placeholder="Например, Механика"
         value={form.title}
       />
-      <button disabled={catalogError || createSection.isPending || !form.title.trim()} type="submit">
+      <button className={styles.save} disabled={catalogError || createSection.isPending || !form.title.trim()} type="submit">
         {createSection.isPending ? "Создаём…" : "Создать"}
       </button>
       <button className={styles.cancelButton} onClick={form.cancel} type="button">Отмена</button>
