@@ -46,6 +46,7 @@
   --catalog-control-radius: 4px;
   --catalog-hit-size: 44px;
   --catalog-compact-height: 32px;
+  --catalog-material-gap: var(--catalog-space-1);
   --catalog-field-height: calc(var(--catalog-hit-size) + 2px);
   --catalog-action-padding: var(--catalog-space-4);
   --catalog-focus-width: 2px;

@@ -11,7 +11,7 @@ import { useTeacherNavigation } from '@/features/teacher-shell/TeacherNavigation
 import { sections } from '@/features/teacher-shell/teacher-sections';
 import chrome from '@/features/teacher-shell/teacher-chrome.module.css';
 import subnav from '@/features/teacher-shell/teacher-subnav.module.css';
-import { palette, type Values } from './settings';
+import { palette, spaces, type Values } from './settings';
 import styles from './guide.module.css';
 
 const works = [
@@ -99,8 +99,8 @@ export function Reference({ values }: { values: Values }) {
     <p className={styles.explanation}>Medeo Sans для интерфейса. Unbounded 300 для надписи «Континуум».</p>
     <h2>Интервалы</h2>
     <div className={styles.spacing}>
-      {[1, 2, 3, 4, 5, 6].map(n => <div key={n}>
-        <i aria-hidden="true" style={{ width: 'var(--catalog-space-' + n + ')' }} />{n * 4} px
+      {spaces.map(key => <div key={key}>
+        <i aria-hidden="true" style={{ width: values[key] }} />{values[key]}
       </div>)}
     </div>
     <h2>Палитра</h2>

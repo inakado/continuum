@@ -296,7 +296,7 @@
   overflow-wrap: anywhere;
   margin: 0;
   color: var(--catalog-heading);
-  font-size: var(--catalog-type-panel);
+  font-size: calc(var(--catalog-type-title) + 2px);
   font-weight: var(--catalog-weight-title);
   line-height: 1.18;
   letter-spacing: -0.035em;
@@ -330,10 +330,16 @@
 
 .inspectorState > span svg { color: var(--catalog-accent); }
 
+.publishHint {
+  margin: var(--catalog-space-1) 0 0;
+  color: var(--catalog-muted);
+  font-size: var(--catalog-type-caption);
+}
+
 .materialRows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--catalog-space-1);
+  gap: var(--catalog-material-gap);
   margin: var(--catalog-space-3) 0 var(--catalog-space-4);
 }
 
@@ -421,7 +427,7 @@
 }
 
 @container (max-width: 300px) {
-  .inspectorTitle h2 { font-size: 17px; }
+  .inspectorTitle h2 { font-size: max(16px, var(--catalog-type-title) - 3px); }
 }
 
 .state,
@@ -508,7 +514,7 @@
   }
 }
 
-.page :is(button, input, a):focus-visible { outline: 2px solid var(--catalog-accent); outline-offset: 3px; }
+.page :is(button, input, a):focus-visible { outline: var(--catalog-focus-width) solid var(--catalog-accent); outline-offset: var(--catalog-focus-offset); }
 
 .previewState { width: calc(100% - 40px); max-width: 960px; margin: 32px auto; }
 .previewState > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--catalog-accent); }

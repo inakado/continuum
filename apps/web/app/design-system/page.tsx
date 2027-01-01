@@ -7,7 +7,9 @@ export const metadata = {
 };
 
 export default async function DesignSystemPage() {
-  if (process.env.NODE_ENV !== 'development') notFound();
-  const { default: DesignSystem } = await import('./DesignSystem');
-  return <DesignSystem />;
+  if (process.env.NODE_ENV === 'development') {
+    const { default: DesignSystem } = await import('./DesignSystem');
+    return <DesignSystem />;
+  }
+  notFound();
 }

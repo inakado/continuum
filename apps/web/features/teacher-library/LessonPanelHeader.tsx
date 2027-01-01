@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { CircleCheck, Pencil } from 'lucide-react';
 import CompactAction from '@/components/ui/CompactAction';
 import styles from './teacher-library.module.css';
@@ -17,6 +17,8 @@ type Props = {
 };
 
 export default function LessonPanelHeader({ title, state, pending, uploading, sectionStatus, onEdit, onPublish, editor }: Props) {
+  const hintId = useId();
+  const blocked = state !== 'published' && sectionStatus === 'draft';
   return (
     <div className={styles.inspectorHeader}>
       {editor ?? (
@@ -37,12 +39,13 @@ export default function LessonPanelHeader({ title, state, pending, uploading, se
             disabled={pending || uploading || sectionStatus !== 'published'}
             aria-busy={pending || undefined}
             onClick={onPublish}
-            title={sectionStatus === 'draft' ? 'Сначала опубликуйте раздел' : undefined}
+            aria-describedby={blocked ? hintId : undefined}
           >
             {pending ? 'Публикуем…' : 'Опубликовать'}
           </CompactAction>
         )}
       </div>
+      {blocked && <p id={hintId} className={styles.publishHint}>Сначала опубликуйте раздел</p>}
     </div>
   );
 }

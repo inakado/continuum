@@ -2,6 +2,7 @@ export const dimensions = [
   ['compact-height', 'Высота компактной кнопки', 26, 40],
   ['control-radius', 'Скругление', 0, 12],
   ['action-padding', 'Поля обычной кнопки', 8, 24],
+  ['material-gap', 'Интервал между материалами', 0, 12],
   ['type-title', 'Заголовок занятия', 18, 24],
   ['type-control', 'Текст кнопок и полей', 13, 16],
   ['type-caption', 'Подпись и версия', 12, 16],
@@ -21,13 +22,17 @@ export const palette = [
   ['warning', 'Предупреждение'], ['danger', 'Удаление и ошибка'],
 ] as const;
 
-export const parameters = [...dimensions, ...palette] as const;
+export const spaces = ['space-1', 'space-2', 'space-3', 'space-4', 'space-5', 'space-6'] as const;
+export const parameters = [...dimensions, ...palette, ...spaces.map(key => [key] as const)] as const;
 export type Parameter = typeof parameters[number][0];
 export type Values = Partial<Record<Parameter, string>>;
 
 export function readValues(root: HTMLElement): Values {
   const style = getComputedStyle(root);
-  return Object.fromEntries(parameters.map(([name]) => [name, style.getPropertyValue('--catalog-' + name).trim()]));
+  return Object.fromEntries(parameters.map(([name]) => {
+    const value = style.getPropertyValue('--catalog-' + name).trim();
+    return [name, value.replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/i, '#$1$1$2$2$3$3')];
+  }));
 }
 
 export function declarations(values: Values) {
